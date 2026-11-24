@@ -26,6 +26,7 @@ const estado = (over: object = {}) => ({
   fraccionamiento: { nombre: 'Fracc Demo' },
   moroso: false,
   pin: '4839',
+  mostrar_pin: true,
   botones: [boton(1), boton(2), boton(3)],
   ...over,
 })
@@ -37,13 +38,19 @@ const yo = (n = 1) => ({
   ].slice(0, n),
 })
 
-type Rutas = { yo?: unknown; estado?: (id: string) => Response; apertura?: () => Response | Promise<Response> }
+type Rutas = {
+  yo?: unknown
+  estado?: (id: string) => Response
+  apertura?: () => Response | Promise<Response>
+  pin?: () => Response | Promise<Response>
+}
 function servir(r: Rutas = {}) {
   fetchMock.mockImplementation(async (url: string) => {
     if (url.endsWith('/api/app/yo')) return respuesta(200, r.yo ?? yo())
     const m = url.match(/domicilios\/(\d+)\/(\w+)$/)
     if (m?.[2] === 'estado') return r.estado ? r.estado(m[1]) : respuesta(200, estado())
     if (m?.[2] === 'aperturas') return r.apertura ? r.apertura() : respuesta(200, { status: 'opened' })
+    if (m?.[2] === 'pin') return r.pin ? r.pin() : respuesta(201, { pin: '5521' })
     return respuesta(404, { error: 'x' })
   })
 }
@@ -143,24 +150,101 @@ test.each([
   expect(await screen.findByText(mensaje)).toBeTruthy()
 })
 
-test('moroso: aviso y Con adeudo', async () => {
+test('inactivo por adeudo: Inactivo y aviso de adeudos', async () => {
   servir({
-    estado: () => respuesta(200, estado({ moroso: true, botones: [boton(1, { habilitado: false })] })),
+    estado: () =>
+      respuesta(200, estado({ moroso: true, acceso: 'inactivo', motivo: 'adeudo', botones: [boton(1, { habilitado: false })] })),
   })
   await montar()
-  expect(screen.getByTestId('aviso-moroso')).toBeTruthy()
-  expect(screen.getByText('Tu domicilio tiene adeudos. Los accesos remotos se reactivan al ponerte al corriente.')).toBeTruthy()
-  expect(screen.getByText('Con adeudo')).toBeTruthy()
+  expect(screen.getByTestId('aviso-inactivo')).toBeTruthy()
+  expect(screen.getByText('Tu domicilio tiene adeudos. Los accesos se reactivan al ponerte al corriente.')).toBeTruthy()
+  expect(screen.getByText('Inactivo')).toBeTruthy()
+})
+
+test('inactivo por la administración: no menciona adeudos', async () => {
+  servir({
+    estado: () =>
+      respuesta(
+        200,
+        estado({ moroso: true, acceso: 'inactivo', motivo: 'administracion', botones: [boton(1, { habilitado: false })] }),
+      ),
+  })
+  await montar()
+  expect(screen.getByText('Inactivo')).toBeTruthy()
+  expect(
+    screen.getByText('Tu acceso fue desactivado por la administración. Para más información, contacta a la administración.'),
+  ).toBeTruthy()
+  expect(screen.queryByText(/adeudo/)).toBeNull()
+})
+
+test('servidor viejo (solo moroso): Inactivo con aviso de adeudo', async () => {
+  servir({ estado: () => respuesta(200, estado({ moroso: true, botones: [boton(1, { habilitado: false })] })) })
+  await montar()
+  expect(screen.getByText('Inactivo')).toBeTruthy()
+  expect(screen.getByTestId('aviso-inactivo')).toBeTruthy()
 })
 
 test('al corriente y PIN oculto que se muestra con el ojo', async () => {
   servir()
   await montar()
-  expect(screen.getByText('Al corriente')).toBeTruthy()
-  expect(screen.queryByTestId('aviso-moroso')).toBeNull()
+  expect(screen.getByText('Activo')).toBeTruthy()
+  expect(screen.queryByTestId('aviso-inactivo')).toBeNull()
   expect(screen.getByTestId('pin').props.children).toBe('••••')
   await fireEvent.press(screen.getByLabelText('Mostrar PIN'))
   expect(screen.getByTestId('pin').props.children).toBe('4839')
+})
+
+test('oculta la tarjeta del PIN si el tipo de cuota no incluye PIN', async () => {
+  servir({ estado: () => respuesta(200, estado({ mostrar_pin: false, pin: null })) })
+  await montar()
+  expect(screen.getByText('Activo')).toBeTruthy()
+  expect(screen.queryByTestId('pin')).toBeNull()
+  expect(screen.queryByLabelText('Mostrar PIN')).toBeNull()
+})
+
+test('principal sin PIN: Generar mi PIN muestra el PIN y recarga el estado', async () => {
+  let generado = false
+  servir({
+    estado: () =>
+      respuesta(200, generado ? estado({ pin: '5521' }) : estado({ pin: null, puede_generar_pin: true, pin_disponible: true })),
+    pin: () => {
+      generado = true
+      return respuesta(201, { pin: '5521' })
+    },
+  })
+  await montar()
+  expect(screen.queryByTestId('pin')).toBeNull()
+  await fireEvent.press(screen.getByText('Generar mi PIN'))
+  expect((await screen.findByTestId('pin')).props.children).toBe('5521')
+  expect(llamadas('/pin')).toHaveLength(1)
+  expect(llamadas('/pin')[0][1]).toMatchObject({ method: 'POST' })
+  expect(llamadas('/estado').length).toBeGreaterThanOrEqual(2)
+  expect(screen.queryByText('Generar mi PIN')).toBeNull()
+})
+
+test('Generar mi PIN: error del servidor se muestra y sigue el botón', async () => {
+  servir({
+    estado: () => respuesta(200, estado({ pin: null, puede_generar_pin: true, pin_disponible: true })),
+    pin: () => respuesta(429, { error: 'Demasiados intentos, espera un momento' }),
+  })
+  await montar()
+  await fireEvent.press(screen.getByText('Generar mi PIN'))
+  expect(await screen.findByText('Demasiados intentos, espera un momento')).toBeTruthy()
+  expect(screen.getByText('Generar mi PIN')).toBeTruthy()
+})
+
+test('sin PIN y sin sincronizar: aviso de no disponible', async () => {
+  servir({ estado: () => respuesta(200, estado({ pin: null, puede_generar_pin: false, pin_disponible: false })) })
+  await montar()
+  expect(screen.getByText('Tu PIN aún no está disponible. Contacta a la administración.')).toBeTruthy()
+  expect(screen.queryByText('Generar mi PIN')).toBeNull()
+})
+
+test('no principal sin PIN: Sin PIN y sin botón', async () => {
+  servir({ estado: () => respuesta(200, estado({ pin: null, puede_generar_pin: false, pin_disponible: true })) })
+  await montar()
+  expect(screen.getByTestId('pin').props.children).toBe('Sin PIN')
+  expect(screen.queryByText('Generar mi PIN')).toBeNull()
 })
 
 test('cambiar de domicilio recarga el estado', async () => {

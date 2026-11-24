@@ -8,6 +8,8 @@ function isPublicPath(pathname: string): boolean {
   // `/api/app/*`: token del residente (app móvil). `/api/sincronizacion/procesar`: CRON_SECRET.
   return (
     pathname === '/login' ||
+    // Manifiesto de la PWA: el navegador lo pide sin sesión para ofrecer "Instalar".
+    pathname === '/manifest.webmanifest' ||
     pathname.startsWith('/api/auth') ||
     pathname.startsWith('/api/app/') ||
     pathname === '/api/sincronizacion/procesar'

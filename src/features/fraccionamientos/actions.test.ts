@@ -11,6 +11,7 @@ import {
   MSG_FRACCIONAMIENTO_NO_EXISTE,
   MSG_INSTALACION_DUPLICADA,
   MSG_INSTALACION_EN_USO,
+  MSG_SINCRONIZACION_EN_CURSO,
   MSG_SLUG_DUPLICADO,
 } from './messages'
 
@@ -35,13 +36,14 @@ const ADMIN: TenantContext = {
   fraccionamiento: { id: 7, nombre: 'Fracc Demo' },
 }
 const UUID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
-const input = { nombre: ' Lomas del Río ', slug: 'lomas-del-rio', instalacionId: UUID, instalacionNombre: 'Norte', activo: true }
+const input = { nombre: ' Lomas del Río ', slug: 'lomas-del-rio', instalacionId: UUID, instalacionNombre: 'Norte', activo: true, maxDomicilios: 150 }
 const fila = {
   nombre: 'Lomas del Río',
   slug: 'lomas-del-rio',
   instalacion_id: UUID,
   instalacion_nombre: 'Norte',
   activo: true,
+  max_domicilios: 150,
 }
 const OTRO = '9a1b2c3d-4e5f-41a2-8b3c-0123456789ab'
 
@@ -224,17 +226,27 @@ describe('actualizarFraccionamiento', () => {
     const { update } = usarActualizar({ domicilios: [fakeQuery({ count: 1 })] })
     const r = await actualizarFraccionamiento(4, { ...input, instalacionId: OTRO })
     expect(r).toEqual({ ok: false, error: MSG_INSTALACION_EN_USO })
-    expect(MSG_INSTALACION_EN_USO).toBe('Este fraccionamiento ya tiene domicilios sincronizados con su instalación')
+    expect(MSG_INSTALACION_EN_USO).toMatch(/Primero desvincúlala/)
     expect(update.calls).toHaveLength(0)
     expect(encolar).not.toHaveBeenCalled()
   })
 
-  test('quitar la instalación con un domicilio sincronizado → MSG_INSTALACION_EN_USO', async () => {
-    usarActualizar({ domicilios: [fakeQuery({ count: 2 })] })
-    expect(await actualizarFraccionamiento(4, { ...input, instalacionId: '', instalacionNombre: null })).toEqual({
-      ok: false,
-      error: MSG_INSTALACION_EN_USO,
-    })
+  test('quitar la instalación con domicilios sincronizados la desvincula (olvida enlaces) y guarda', async () => {
+    const { sb, update } = usarActualizar({})
+    const r = await actualizarFraccionamiento(4, { ...input, instalacionId: '', instalacionNombre: null })
+    expect(r.ok).toBe(true)
+    expect(sb.rpc).toHaveBeenCalledWith('desvincular_instalacion', { p_fraccionamiento_id: 4 })
+    expect(sb.rpc).not.toHaveBeenCalledWith('cancelar_sincronizaciones', expect.anything())
+    expect(callsOf(update, 'update')[0].args[0]).toMatchObject({ instalacion_id: null })
+    expect(encolar).not.toHaveBeenCalled()
+  })
+
+  test('desvincular con una sincronización en curso → aviso y no guarda', async () => {
+    const { sb, update } = usarActualizar({})
+    sb.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'sincronización en curso' } })
+    const r = await actualizarFraccionamiento(4, { ...input, instalacionId: '', instalacionNombre: null })
+    expect(r).toEqual({ ok: false, error: MSG_SINCRONIZACION_EN_CURSO })
+    expect(update.calls).toHaveLength(0)
   })
 
   test('cambiar la instalación sin domicilios sincronizados guarda', async () => {
@@ -310,11 +322,12 @@ describe('actualizarFraccionamiento', () => {
     expect(sb.rpc.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(encolar).mock.invocationCallOrder[0])
   })
 
-  test('quitar la instalación cancela las tareas y no encola', async () => {
-    const { sb } = usarActualizar({})
-    await actualizarFraccionamiento(4, { ...input, instalacionId: '', instalacionNombre: null })
-    expect(sb.rpc).toHaveBeenCalledWith('cancelar_sincronizaciones', { p_fraccionamiento_id: 4 })
-    expect(encolar).not.toHaveBeenCalled()
+  test('volver a vincular tras desvincular encola la creación completa de los domicilios', async () => {
+    const lista = fakeQuery({ data: [{ id: 8, direccion: 'LAGO 1', observaciones: null }] })
+    usarActualizar({ actual: { instalacion_id: null }, domicilios: [lista, fakeQuery({ data: [] })] })
+    expect((await actualizarFraccionamiento(4, input)).ok).toBe(true)
+    expect(callsOf(lista, 'is')[0].args).toEqual(['titular_id', null])
+    expect(encolar).toHaveBeenCalled()
   })
 
   test('si el RPC de cancelar falla no encola', async () => {

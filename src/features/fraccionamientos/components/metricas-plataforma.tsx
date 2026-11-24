@@ -1,6 +1,6 @@
 'use client'
 
-import { Activity, Building2, CreditCard, Home, PieChart, Phone, UserCheck, Users } from 'lucide-react'
+import { Activity, Building2, CreditCard, Home, PieChart, RadioTower, UserCheck, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { DataTable, type Column } from '@/components/data-table'
@@ -48,7 +48,7 @@ const columns: Column<MetricasFraccionamiento>[] = [
   num('residentes', 'Residentes', Users),
   num('usuariosActivos', 'Usuarios activos', UserCheck),
   num('tarjetas', 'Tarjetas', CreditCard),
-  num('telefonos', 'Teléfonos', Phone),
+  num('controles', 'Controles', RadioTower),
 ]
 
 export function MetricasPlataforma({ rows }: { rows: MetricasFraccionamiento[] }) {
@@ -59,7 +59,7 @@ export function MetricasPlataforma({ rows }: { rows: MetricasFraccionamiento[] }
         items={[
           {
             label: 'Fraccionamientos',
-            value: `${t.activos} de ${t.fraccionamientos}`,
+            value: String(t.fraccionamientos),
             icon: Building2,
           },
           {
@@ -86,9 +86,9 @@ export function MetricasPlataforma({ rows }: { rows: MetricasFraccionamiento[] }
             tone: 'neutral',
           },
           {
-            label: 'Teléfonos de acceso',
-            value: String(t.telefonos),
-            icon: Phone,
+            label: 'Controles de acceso',
+            value: String(t.controles),
+            icon: RadioTower,
             tone: 'neutral',
           },
         ]}

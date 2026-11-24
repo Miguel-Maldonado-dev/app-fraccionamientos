@@ -10,7 +10,7 @@ import { ReciboButton } from './recibo-button'
 const columns: Column<PagoInfo>[] = [
   {
     key: 'referencia',
-    header: 'Referencia',
+    header: 'Referencia', tarjeta: false,
     cell: (r) =>
       r.referencia ? (
         <div className="flex items-center gap-1">
@@ -25,7 +25,7 @@ const columns: Column<PagoInfo>[] = [
       ),
   },
   { key: 'concepto', header: 'Concepto', cell: (r) => r.concepto, sortValue: (r) => r.concepto ?? '' },
-  { key: 'direccion', header: 'Domicilio', cell: (r) => r.direccion, sortValue: (r) => r.direccion ?? '' },
+  { key: 'direccion', header: 'Domicilio', tarjeta: 'titulo', cell: (r) => r.direccion, sortValue: (r) => r.direccion ?? '' },
   {
     key: 'importe',
     header: 'Importe',

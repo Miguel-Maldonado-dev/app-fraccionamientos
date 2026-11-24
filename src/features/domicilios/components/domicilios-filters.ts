@@ -2,34 +2,38 @@ import { matches } from '@/lib/search'
 import { percentOf } from '@/lib/percent'
 import type { DomicilioInfo } from '../queries'
 
-export type FechaFiltro = 'todas' | 'ultimo-mes' | 'ultimo-anio'
+/** Valor del filtro de tipo de cuota para domicilios sin tipo asignado. */
+export const SIN_TIPO_CUOTA = '__sin_tipo__'
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
-export function shiftISO(iso: string, delta: { months?: number; years?: number }): string {
-  const [y, m, d] = iso.split('-').map(Number)
-  const total = y * 12 + (m - 1) + (delta.months ?? 0) + (delta.years ?? 0) * 12
-  const ny = Math.floor(total / 12)
-  const nm = (total % 12) + 1
-  const lastDay = new Date(Date.UTC(ny, nm, 0)).getUTCDate()
-  return `${ny}-${pad(nm)}-${pad(Math.min(d, lastDay))}`
+/** Opciones del filtro de tipo de cuota a partir de los domicilios (orden alfabético; "Sin asignar" al final). */
+export function opcionesTipoCuota(rows: DomicilioInfo[]): { value: string; label: string }[] {
+  const nombres = [...new Set(rows.map((r) => r.tipo_cuota).filter((t): t is string => !!t))].sort((a, b) =>
+    a.localeCompare(b, 'es'),
+  )
+  const opciones = nombres.map((n) => ({ value: n, label: n }))
+  if (rows.some((r) => !r.tipo_cuota)) opciones.push({ value: SIN_TIPO_CUOTA, label: 'Sin asignar' })
+  return opciones
 }
+
+/** Opciones del filtro de acceso; `manual` = con ajuste manual de un administrador. */
+export const ACCESO_OPTIONS = [
+  { value: 'Activo', label: 'Activo' },
+  { value: 'Inactivo', label: 'Inactivo' },
+  { value: 'Sin sincronizar', label: 'Sin sincronizar' },
+  { value: 'manual', label: 'Ajuste manual' },
+]
 
 export function filterDomicilios(
   rows: DomicilioInfo[],
-  f: { query: string; estatus: string | null; fecha: FechaFiltro; today: string },
+  f: { query: string; estatus: string | null; tipoCuota?: string | null; acceso?: string | null },
 ): DomicilioInfo[] {
-  const desde =
-    f.fecha === 'ultimo-mes'
-      ? shiftISO(f.today, { months: -1 })
-      : f.fecha === 'ultimo-anio'
-        ? shiftISO(f.today, { years: -1 })
-        : null
   return rows.filter(
     (r) =>
       matches([r.direccion, r.residente_principal], f.query) &&
       (f.estatus === null || r.estatus === f.estatus) &&
-      (desde === null || (r.fecha_alta ?? '') >= desde),
+      (f.acceso == null || (f.acceso === 'manual' ? r.acceso_manual === true : r.acceso === f.acceso)) &&
+      (f.tipoCuota == null ||
+        (f.tipoCuota === SIN_TIPO_CUOTA ? !r.tipo_cuota : r.tipo_cuota === f.tipoCuota)),
   )
 }
 

@@ -1,7 +1,14 @@
 import { unstable_rethrow } from 'next/navigation'
 import { fail, type ActionResult } from '@/lib/action-result'
 import type { CurrentUser } from '@/lib/auth/tenant-context'
-import { AuthorizationError, requireRole, requireSuperAdmin, requireUser } from '@/lib/auth/require-role'
+import {
+  AuthorizationError,
+  requireCobranza,
+  requireRole,
+  requireSuperAdmin,
+  requireSuperAdminEstricto,
+  requireUser,
+} from '@/lib/auth/require-role'
 import type { RoleName } from '@/lib/constants'
 
 export const MSG_SESION = 'Tu sesión expiró. Inicia sesión de nuevo.'
@@ -31,6 +38,30 @@ export async function runSuperAdminAction<T>(
   try {
     const admin = await requireSuperAdmin()
     return await fn(admin)
+  } catch (error) {
+    return manejarError(error)
+  }
+}
+
+/** Como `runSuperAdminAction`, pero solo el super admin (soporte no): usuarios de la consola. */
+export async function runSuperAdminEstrictoAction<T>(
+  fn: (admin: { id: string; email: string }) => Promise<ActionResult<T>>,
+): Promise<ActionResult<T>> {
+  try {
+    const admin = await requireSuperAdminEstricto()
+    return await fn(admin)
+  } catch (error) {
+    return manejarError(error)
+  }
+}
+
+/** Como `runSuperAdminAction`, pero para la cobranza de la plataforma: super admin o cobranza. */
+export async function runCobranzaAction<T>(
+  fn: (usuario: { id: string; email: string }) => Promise<ActionResult<T>>,
+): Promise<ActionResult<T>> {
+  try {
+    const usuario = await requireCobranza()
+    return await fn(usuario)
   } catch (error) {
     return manejarError(error)
   }

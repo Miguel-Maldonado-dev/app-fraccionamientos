@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 
 const getCurrentUser = vi.fn()
 const getPinDomicilio = vi.fn()
@@ -41,7 +41,13 @@ vi.mock('@/features/cuotas/queries', () => ({
   listMeses: vacio(),
 }))
 vi.mock('@/features/domicilios/components/acceso-forzado', () => ({ AccesoForzado: (p: Record<string, unknown>) => AccesoForzado(p) }))
-vi.mock('@/features/domicilios/components/domicilio-info-card', () => ({ DomicilioInfoCard: nada }))
+const infoCard = vi.fn()
+vi.mock('@/features/domicilios/components/domicilio-info-card', () => ({
+  DomicilioInfoCard: (p: Record<string, unknown>) => {
+    infoCard(p)
+    return null
+  },
+}))
 vi.mock('@/features/domicilios/components/edit-domicilio-dialog', () => ({ EditDomicilioDialog: nada }))
 vi.mock('@/features/domicilios/queries', () => ({
   getDomicilioConcepto: vi.fn().mockResolvedValue(null),
@@ -60,6 +66,9 @@ vi.mock('@/features/pagos/queries', () => ({
   listPagosExtraDomicilio: vacio(),
 }))
 vi.mock('@/features/residentes/components/residentes-section', () => ({ ResidentesSection: nada }))
+vi.mock('@/features/fraccionamientos/queries', () => ({
+  getLimitesDeDomicilio: vi.fn().mockResolvedValue({ maxResidentes: 5, maxTarjetas: 5, maxControles: 2 }),
+}))
 vi.mock('@/features/residentes/queries', () => ({
   listResidentesDomicilio: vacio(),
   getMaxResidentesApp: vi.fn().mockResolvedValue(5),
@@ -71,6 +80,8 @@ vi.mock('@/features/sincronizacion/queries', () => ({
 }))
 
 import DomicilioDetallePage from './page'
+import { getPermisoDomicilio } from '@/features/domicilios/queries'
+import { estadoDomicilio } from '@/features/sincronizacion/queries'
 
 const usuario = (roleName: string) => ({ id: 'u1', email: 'a@b.c', userName: 'Ana', roleName, isActive: true })
 const props = { params: Promise.resolve({ id: '8' }) }
@@ -117,6 +128,19 @@ describe('detalle de domicilio · controles y PIN', () => {
     getCurrentUser.mockResolvedValue(usuario(rol))
     render(await DomicilioDetallePage(props))
     expect(AccesoForzado).toHaveBeenCalledWith(expect.objectContaining({ domicilioId: 8, puedeAjustar: puede }))
+  })
+
+  it('con el permiso pendiente no muestra el "Sincronizado" de la última tarea', async () => {
+    vi.mocked(getPermisoDomicilio).mockResolvedValueOnce({ nombre: 'Moroso', pendiente: true })
+    vi.mocked(estadoDomicilio).mockResolvedValueOnce({ estado: 'ok', error: null, tareaId: 't1' })
+    render(await DomicilioDetallePage(props))
+    expect(infoCard.mock.calls.at(-1)![0].sincronizacion).toBeUndefined()
+  })
+
+  it('el detalle ya no ofrece eliminar el domicilio (solo desde el listado)', async () => {
+    getCurrentUser.mockResolvedValue(usuario('administrador'))
+    render(await DomicilioDetallePage(props))
+    expect(screen.queryByRole('button', { name: /Eliminar domicilio/i })).not.toBeInTheDocument()
   })
 
   it.each(['comite', 'vigilancia'])('%s no ve el bloque de acceso ni llama la RPC', async (rol) => {

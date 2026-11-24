@@ -7,6 +7,7 @@ import { StatChip } from '@/components/stat-chip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
+import { LIMITES_DEFAULT, textoConteo } from '@/features/fraccionamientos/limites'
 import { formatDate } from '@/lib/dates'
 import type { Tables } from '@/lib/supabase/types'
 import type { DispositivoLigado } from '../queries'
@@ -22,6 +23,7 @@ export function ResidentesSection({
   puedeAgregar = true,
   dispositivos,
   puedeDesligar = false,
+  max = LIMITES_DEFAULT.maxResidentes,
 }: {
   domicilioId: number
   residentes: Tables<'residentes'>[]
@@ -38,21 +40,30 @@ export function ResidentesSection({
   dispositivos?: DispositivoLigado[]
   /** Solo el administrador desliga dispositivos. */
   puedeDesligar?: boolean
+  /** Tope de residentes por domicilio del fraccionamiento. */
+  max?: number
 }) {
   const conAcceso = residentes.filter((r) => r.user_id !== null).length
+  const enTope = residentes.length >= max
+  const total = textoConteo(residentes.length, max)
   return (
     <SectionCard
       title="Residentes"
       icon={Users}
       flush
-      description={accesoApp ? `Acceso a la app: ${conAcceso} de ${accesoApp.max}` : undefined}
+      description={accesoApp ? `${total} · Acceso a la app: ${conAcceso} de ${accesoApp.max}` : total}
       stats={
         accesoApp ? (
           <StatChip icon={Smartphone} valor={`${conAcceso} / ${accesoApp.max}`} etiqueta="con acceso" />
         ) : undefined
       }
       action={
-        puedeAgregar ? (
+        !puedeAgregar ? undefined : enTope ? (
+          <Button size="sm" disabled title={`Máximo ${max} residentes`}>
+            <Plus />
+            Agregar Residente
+          </Button>
+        ) : (
           <ResidenteDialog
             domicilioId={domicilioId}
             acciones={acciones}
@@ -64,7 +75,7 @@ export function ResidentesSection({
               </Button>
             }
           />
-        ) : undefined
+        )
       }
     >
       {residentes.length === 0 ? (
@@ -90,14 +101,16 @@ export function ResidentesSection({
             <TableBody>
               {residentes.map((r) => (
                 <TableRow key={r.id}>
-                  <TableCell>
+                  <TableCell data-titulo="">
                     <div className="flex items-center gap-3">
                       <Avatar name={r.nombre} size="sm" />
                       <span className="font-medium">{r.nombre}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="tabular-nums">{r.telefono ?? '—'}</TableCell>
-                  <TableCell>
+                  <TableCell data-label="Teléfono" className="tabular-nums">
+                    {r.telefono ?? '—'}
+                  </TableCell>
+                  <TableCell data-label="Residente principal">
                     {r.es_principal ? (
                       <Badge variant="success">
                         <Check aria-hidden="true" />
@@ -108,16 +121,18 @@ export function ResidentesSection({
                     )}
                   </TableCell>
                   {accesoApp && (
-                    <TableCell>
-                      <Badge variant={r.user_id !== null ? 'success' : 'neutral'}>
-                        {r.user_id !== null ? 'Con acceso' : 'Sin acceso'}
-                      </Badge>
-                      {dispositivos && r.user_id !== null && (
-                        <DispositivoInsignia dispositivo={dispositivos.find((d) => d.user_id === r.user_id)} />
-                      )}
+                    <TableCell data-label="App">
+                      <div className="flex flex-col items-end gap-1 sm:items-start">
+                        <Badge variant={r.user_id !== null ? 'success' : 'neutral'}>
+                          {r.user_id !== null ? 'Con acceso' : 'Sin acceso'}
+                        </Badge>
+                        {dispositivos && r.user_id !== null && (
+                          <DispositivoInsignia dispositivo={dispositivos.find((d) => d.user_id === r.user_id)} />
+                        )}
+                      </div>
                     </TableCell>
                   )}
-                  <TableCell>
+                  <TableCell data-acciones="">
                     <ResidenteActions
                       domicilioId={domicilioId}
                       residente={r}
@@ -138,7 +153,7 @@ export function ResidentesSection({
 
 function DispositivoInsignia({ dispositivo }: { dispositivo: DispositivoLigado | undefined }) {
   return (
-    <p className="mt-1 text-xs text-muted-foreground">
+    <p className="text-xs text-muted-foreground">
       {dispositivo
         ? `Dispositivo: ${dispositivo.nombre || 'Sin nombre'} · ligado el ${formatDate(dispositivo.ligado_en.slice(0, 10))}`
         : 'Sin dispositivo'}

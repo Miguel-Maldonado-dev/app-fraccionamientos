@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Tables } from '@/lib/supabase/types'
 import { AccesoAppDialog } from './acceso-app-dialog'
 
-const { refresh, darAccesoApp, restablecer, success } = vi.hoisted(() => ({
+const { refresh, darAccesoApp, restablecer, success, warning, telefonoTieneCuenta } = vi.hoisted(() => ({
+  telefonoTieneCuenta: vi.fn(),
+  warning: vi.fn(),
   refresh: vi.fn(),
   darAccesoApp: vi.fn(),
   restablecer: vi.fn(),
@@ -12,10 +14,11 @@ const { refresh, darAccesoApp, restablecer, success } = vi.hoisted(() => ({
 }))
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
-vi.mock('sonner', () => ({ toast: { success, error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success, warning, error: vi.fn() } }))
 vi.mock('../cuentas-actions', () => ({
   darAccesoApp,
   restablecerPasswordResidente: restablecer,
+  telefonoTieneCuenta,
 }))
 
 const residente: Tables<'residentes'> = {
@@ -37,7 +40,28 @@ async function abrir(modo: 'dar' | 'restablecer') {
 }
 
 describe('AccesoAppDialog', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    telefonoTieneCuenta.mockResolvedValue({ ok: true, data: false })
+  })
+
+  it('si el teléfono ya tiene cuenta avisa, oculta la contraseña y vincula sin contraseña', async () => {
+    telefonoTieneCuenta.mockResolvedValue({ ok: true, data: true })
+    darAccesoApp.mockResolvedValue({ ok: true, data: { cuentaCreada: false } })
+    const user = await abrir('dar')
+    expect(await screen.findByText(/ya tiene cuenta en la app/, {}, { timeout: 2000 })).toBeInTheDocument()
+    expect(telefonoTieneCuenta).toHaveBeenCalledWith('3312345678')
+    expect(screen.queryByLabelText('Contraseña')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(darAccesoApp).toHaveBeenCalledWith(3, { telefono: '3312345678', password: undefined })
+  })
+
+  it('sin cuenta previa no muestra el aviso', async () => {
+    await abrir('dar')
+    await waitFor(() => expect(telefonoTieneCuenta).toHaveBeenCalled(), { timeout: 2000 })
+    expect(screen.queryByText(/ya tiene cuenta en la app/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Contraseña')).toBeInTheDocument()
+  })
 
   it('en modo dar muestra teléfono y contraseña', async () => {
     await abrir('dar')
@@ -51,6 +75,19 @@ describe('AccesoAppDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByText('La contraseña debe tener al menos 8 caracteres')).toBeInTheDocument()
     expect(darAccesoApp).not.toHaveBeenCalled()
+  })
+
+  it('teléfono omitido por el tope: guarda con aviso', async () => {
+    darAccesoApp.mockResolvedValue({ ok: true, data: { cuentaCreada: true, telefonoOmitido: 5 } })
+    const user = await abrir('dar')
+    await user.type(screen.getByLabelText('Contraseña'), 'secreta123')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() =>
+      expect(warning).toHaveBeenCalledWith(
+        'Residente guardado; no se registró su teléfono de acceso porque el domicilio llegó al máximo (5).',
+      ),
+    )
+    expect(success).not.toHaveBeenCalled()
   })
 
   it('llama a darAccesoApp con teléfono y contraseña', async () => {

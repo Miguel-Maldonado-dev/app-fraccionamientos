@@ -33,13 +33,15 @@ describe('GET /api/app/yo', () => {
     })
     admin.mockReturnValue(
       fakeSupabase({
-        domicilios: fakeQuery({ data: [{ id: 5, direccion: 'Lago 1', fraccionamientos: { nombre: 'Lago Amadeo' } }] }),
+        domicilios: fakeQuery({ data: [{ id: 5, direccion: 'Lago 1', fraccionamientos: { nombre: 'Lago Amadeo', max_residentes: 7 } }] }),
       }),
     )
     const res = await GET(new Request('http://x'))
     expect(await res.json()).toEqual({
       telefono: '3300000001',
-      domicilios: [{ id: 5, direccion: 'Lago 1', fraccionamiento: 'Lago Amadeo', es_principal: true, nombre: 'Ana Pérez' }],
+      domicilios: [
+        { id: 5, direccion: 'Lago 1', fraccionamiento: 'Lago Amadeo', es_principal: true, nombre: 'Ana Pérez', max_residentes: 7 },
+      ],
     })
   })
 })

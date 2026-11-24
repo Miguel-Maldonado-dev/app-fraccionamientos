@@ -9,6 +9,7 @@ import {
   MSG_TELEFONO_INVALIDO,
   MSG_TELEFONO_YA_EN_DOMICILIO,
 } from './messages'
+import { mensajeTope, msgTelefonoOmitido } from '@/features/fraccionamientos/limites'
 import { normalizarTelefono } from './telefono'
 
 /*
@@ -84,7 +85,7 @@ export async function agregarResidentePorPrincipal(
   userId: string,
   domicilioId: number,
   input: AgregarInput,
-): Promise<Resultado<{ id: number; cuentaCreada: boolean }>> {
+): Promise<Resultado<{ id: number; cuentaCreada: boolean; aviso?: string }>> {
   const permiso = await exigirPrincipal(supabase, userId, domicilioId)
   if (!permiso.ok) return permiso
   const fraccionamientoId = permiso.data.fraccionamiento_id
@@ -123,7 +124,11 @@ export async function agregarResidentePorPrincipal(
     .insert({ nombre, telefono, domicilio_id: domicilioId, fraccionamiento_id: fraccionamientoId })
     .select('id')
     .single()
-  if (insertError) throw new Error(insertError.message)
+  if (insertError) {
+    const tope = mensajeTope(insertError)
+    if (tope) return falla(422, tope)
+    throw new Error(insertError.message)
+  }
 
   const residente = { id: nuevo.id, telefono, domicilio_id: domicilioId, fraccionamiento_id: fraccionamientoId, user_id: null }
   let vinculo: Awaited<ReturnType<typeof vincularCuenta>>
@@ -138,7 +143,15 @@ export async function agregarResidentePorPrincipal(
     if (error) console.error('agregarResidentePorPrincipal: no se pudo revertir el alta', error)
     return falla(422, vinculo.error)
   }
-  return { ok: true, data: { id: nuevo.id, cuentaCreada: vinculo.data.cuentaCreada } }
+  const omitido = vinculo.data.telefonoOmitido
+  return {
+    ok: true,
+    data: {
+      id: nuevo.id,
+      cuentaCreada: vinculo.data.cuentaCreada,
+      ...(omitido !== undefined && { aviso: msgTelefonoOmitido(omitido) }),
+    },
+  }
 }
 
 export async function quitarResidentePorPrincipal(

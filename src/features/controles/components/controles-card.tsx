@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { SyncEstado } from '@/features/accesos/components/sync-estado'
 import type { EstadoEntidad } from '@/features/sincronizacion/queries'
 import type { ActionResult } from '@/lib/action-result'
-import { LIMITES } from '@/lib/constants'
+import { LIMITES_DEFAULT, textoConteo } from '@/features/fraccionamientos/limites'
 import type { Tables } from '@/lib/supabase/types'
 import { actualizarControl, crearControl, eliminarControl } from '../actions'
 import { MSG_CONTROL_ELIMINADO, MSG_SIN_BOTONES_CONFIGURADOS } from '../messages'
@@ -24,7 +24,7 @@ export type AccionesControles = AccionesControl & {
 const ACCIONES_FRACCIONAMIENTO: AccionesControles = { crearControl, actualizarControl, eliminarControl }
 
 /**
- * Controles RF del domicilio (máximo `LIMITES.CONTROLES`). Sin botones con salida configurada en el
+ * Controles RF del domicilio (hasta `max`, el tope del fraccionamiento). Sin botones con salida configurada en el
  * fraccionamiento no se pueden agregar: el super admin debe configurarlos antes.
  */
 export function ControlesCard({
@@ -35,6 +35,7 @@ export function ControlesCard({
   puedeReintentar = true,
   reintentar,
   acciones = ACCIONES_FRACCIONAMIENTO,
+  max = LIMITES_DEFAULT.maxControles,
 }: {
   domicilioId: number
   controles: Tables<'controles_acceso'>[]
@@ -46,9 +47,13 @@ export function ControlesCard({
   /** Por defecto, el reintento del fraccionamiento. */
   reintentar?: (id: string) => Promise<ActionResult>
   acciones?: AccionesControles
+  /** Tope de controles por domicilio del fraccionamiento. */
+  max?: number
 }) {
   const sinBotones = botonesConfigurados.length === 0
-  const agregar = <Button size="sm" disabled={sinBotones} title={sinBotones ? MSG_SIN_BOTONES_CONFIGURADOS : undefined}>
+  const enTope = controles.length >= max
+  const titulo = sinBotones ? MSG_SIN_BOTONES_CONFIGURADOS : enTope ? `Máximo ${max} controles` : undefined
+  const agregar = <Button size="sm" disabled={sinBotones || enTope} title={titulo}>
     <Plus />
     Agregar control
   </Button>
@@ -56,11 +61,10 @@ export function ControlesCard({
   return (
     <SectionCard
       title="Controles"
-      description={`Máximo ${LIMITES.CONTROLES} controles`}
+      description={textoConteo(controles.length, max)}
       icon={RadioTower}
       action={
-        controles.length < LIMITES.CONTROLES &&
-        (sinBotones ? (
+        sinBotones || enTope ? (
           agregar
         ) : (
           <ControlDialog
@@ -69,7 +73,7 @@ export function ControlesCard({
             acciones={acciones}
             trigger={agregar}
           />
-        ))
+        )
       }
     >
       {sinBotones && <p className="mb-3 text-xs text-muted-foreground">{MSG_SIN_BOTONES_CONFIGURADOS}</p>}
@@ -127,7 +131,8 @@ function ControlItem({
 
   return (
     <li className="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2">
-      <div className="flex min-w-0 items-center gap-2">
+      {/* En celular el estado baja de línea en lugar de comprimir el nombre y los botones. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <RadioTower className="size-4 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-medium">{nombre}</span>

@@ -3,9 +3,11 @@
 import { useRouter } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { msgTelefonoOmitido } from '@/features/fraccionamientos/limites'
 import { FormDialog } from '@/components/form-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/password-input'
 import { Label } from '@/components/ui/label'
 import type { Tables } from '@/lib/supabase/types'
 import { darAccesoApp, restablecerPasswordResidente } from '../cuentas-actions'
@@ -17,6 +19,7 @@ import {
   MSG_TELEFONO_INVALIDO,
 } from '../messages'
 import { normalizarTelefono } from '../telefono'
+import { MSG_TELEFONO_CON_CUENTA, useCuentaExistente } from './use-cuenta-existente'
 
 const FORM_ID = 'acceso-app-form'
 
@@ -40,6 +43,7 @@ export function AccesoAppDialog({
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const dar = modo === 'dar'
+  const cuentaExiste = useCuentaExistente(telefono, open && dar)
 
   function handleOpenChange(next: boolean) {
     if (next) {
@@ -54,20 +58,27 @@ export function AccesoAppDialog({
     e.preventDefault()
     if (dar && normalizarTelefono(telefono) === null) return setError(MSG_TELEFONO_INVALIDO)
     if (!dar && password.length < 8) return setError(MSG_PASSWORD_CORTA)
-    if (dar && password !== '' && password.length < 8) return setError(MSG_PASSWORD_CORTA)
+    if (dar && !cuentaExiste && password !== '' && password.length < 8) return setError(MSG_PASSWORD_CORTA)
     setError(null)
     setEnviando(true)
     try {
       const result = dar
-        ? await darAccesoApp(residente.id, { telefono, password: password || undefined })
+        ? await darAccesoApp(residente.id, {
+            telefono,
+            password: cuentaExiste ? undefined : password || undefined,
+          })
         : await restablecerPasswordResidente(residente.id, password)
       if (!result.ok) {
         setError(result.error)
         return
       }
       if (dar) {
-        const data = result.data as { cuentaCreada: boolean }
-        toast.success(data.cuentaCreada ? MSG_ACCESO_APP_DADO : MSG_CUENTA_VINCULADA)
+        const data = result.data as {
+          cuentaCreada: boolean
+          telefonoOmitido?: number
+        }
+        if (data.telefonoOmitido !== undefined) toast.warning(msgTelefonoOmitido(data.telefonoOmitido))
+        else toast.success(data.cuentaCreada ? MSG_ACCESO_APP_DADO : MSG_CUENTA_VINCULADA)
       } else {
         toast.success(MSG_PASSWORD_RESTABLECIDA)
       }
@@ -112,21 +123,27 @@ export function AccesoAppDialog({
               value={telefono}
               onChange={(e) => setTelefono(e.target.value)}
             />
+            {cuentaExiste && (
+              <p role="status" className="text-xs text-primary">
+                {MSG_TELEFONO_CON_CUENTA}
+              </p>
+            )}
           </div>
         )}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="acceso-password" className="text-xs font-medium">
-            Contraseña
-          </Label>
-          <Input
-            id="acceso-password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <p className="text-xs text-secondary-foreground">Mínimo 8 caracteres.</p>
-        </div>
+        {!(dar && cuentaExiste) && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="acceso-password" className="text-xs font-medium">
+              Contraseña
+            </Label>
+            <PasswordInput
+              id="acceso-password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <p className="text-xs text-secondary-foreground">Mínimo 8 caracteres.</p>
+          </div>
+        )}
         {error && <p className="text-xs text-danger-foreground">{error}</p>}
       </form>
     </FormDialog>

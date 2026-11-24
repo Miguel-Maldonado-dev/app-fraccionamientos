@@ -33,6 +33,19 @@ describe('crearResidente', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/residentes')
   })
 
+  test('el tope del domicilio (trigger) llega como error; otros errores no se filtran', async () => {
+    const msg = 'Este domicilio ya tiene el máximo de residentes (5).'
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase({ residentes: fakeQuery({ error: { code: 'P0001', message: msg } }) }) as never,
+    )
+    expect(await crearResidente(9, { nombre: 'Ana', telefono: '' })).toEqual({ ok: false, error: msg })
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase({ residentes: fakeQuery({ error: { code: '42501', message: 'permission denied for table' } }) }) as never,
+    )
+    const r = await crearResidente(9, { nombre: 'Ana', telefono: '' })
+    expect(r.ok ? '' : r.error).not.toContain('permission')
+  })
+
   test('rechaza datos inválidos sin insertar', async () => {
     const q = fakeQuery({})
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({ residentes: q }) as never)
@@ -93,17 +106,16 @@ describe('eliminarResidente', () => {
     expect(createAdminClient).not.toHaveBeenCalled()
   })
 
-  test('con acceso a la app borra su teléfono autoregistrado y desactiva la cuenta sin domicilios', async () => {
+  test('con acceso a la app borra su teléfono autoregistrado y el usuario sin domicilios', async () => {
     const q = fakeQuery({})
     const actual = fakeQuery({ data: { id: 3, telefono: '5512345678', user_id: 'c1' } })
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({ residentes: [actual, q] }) as never)
     const ta = fakeQuery({})
-    const cuentas = fakeQuery({})
-    const updateUserById = vi.fn().mockResolvedValue({ data: {}, error: null })
+    const deleteUser = vi.fn().mockResolvedValue({ error: null })
     vi.mocked(createAdminClient).mockReturnValue(
       fakeSupabase(
-        { telefonos_acceso: ta, residentes: fakeQuery({ count: 0 }), cuentas_residente: cuentas },
-        { auth: { admin: { updateUserById } } },
+        { telefonos_acceso: ta, residentes: fakeQuery({ count: 0 }), perfiles: fakeQuery({ count: 0 }) },
+        { auth: { admin: { deleteUser } } },
       ) as never,
     )
     const r = await eliminarResidente(3, 9)
@@ -111,8 +123,7 @@ describe('eliminarResidente', () => {
     expect(callsOf(ta, 'delete')).toHaveLength(1)
     expect(callsOf(ta, 'eq')[0].args).toEqual(['residente_id', 3])
     expect(callsOf(q, 'delete')).toHaveLength(1)
-    expect(callsOf(cuentas, 'update')[0].args).toEqual([{ activo: false }])
-    expect(updateUserById).toHaveBeenCalledWith('c1', { ban_duration: '876000h' })
+    expect(deleteUser).toHaveBeenCalledWith('c1')
   })
 
   test('residente no visible ⇒ no encontrado sin service-role', async () => {

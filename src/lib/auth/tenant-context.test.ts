@@ -75,6 +75,11 @@ describe('estadoAcceso', () => {
     expect(estadoAcceso(ctx({ perfil, fraccionamiento: null }))).toBe('super_admin')
   })
 
+  it('soporte activo → super_admin (consola)', () => {
+    const perfil: Perfil = { ...ADMIN, rol: 'soporte', fraccionamientoId: null }
+    expect(estadoAcceso(ctx({ perfil, fraccionamiento: null }))).toBe('super_admin')
+  })
+
   it('super admin inactivo → sin_acceso', () => {
     const perfil: Perfil = { ...ADMIN, rol: 'super_admin', activo: false, fraccionamientoId: null }
     expect(estadoAcceso(ctx({ perfil, fraccionamiento: null }))).toBe('sin_acceso')

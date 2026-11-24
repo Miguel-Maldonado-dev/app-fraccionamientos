@@ -1,18 +1,29 @@
 'use client'
 
+import { useCallback, useState } from 'react'
 import Link from 'next/link'
-import { Eye } from 'lucide-react'
+import { Eye, Trash2 } from 'lucide-react'
 import { DataTable, type Column } from '@/components/data-table'
 import { PersonCell } from '@/components/person-cell'
-import { RowActions } from '@/components/row-actions'
+import { RowActions, type RowActionItem } from '@/components/row-actions'
 import { StatusBadge } from '@/components/status-badge'
+import { Badge } from '@/components/ui/badge'
 import { formatDate } from '@/lib/dates'
-import type { DomicilioInfo } from '../queries'
+import type { ActionResult } from '@/lib/action-result'
+import type { DomicilioInfo, ResumenEliminar } from '../queries'
+import { EliminarDomicilioDialog } from './eliminar-domicilio-dialog'
+
+export type AccionesDomicilios = {
+  eliminar: (id: number) => Promise<ActionResult>
+  cargarResumen: (id: number) => Promise<ActionResult<ResumenEliminar | null>>
+}
 
 function columnas(
   detalleHref: (id: number) => string,
   mostrarEstatus: boolean,
   mostrarTipoCuota: boolean,
+  mostrarAcceso: boolean,
+  onEliminar?: (r: DomicilioInfo) => void,
 ): Column<DomicilioInfo>[] {
   return [
     {
@@ -36,13 +47,15 @@ function columnas(
       header: 'Fecha de Registro',
       cell: (r) => (r.fecha_alta ? formatDate(r.fecha_alta) : ''),
       sortValue: (r) => r.fecha_alta ?? '',
-      hideBelow: 'md',
+      hideBelow: 'lg',
     },
     {
       key: 'residente',
       header: 'Residente Principal',
       cell: (r) => <PersonCell name={r.residente_principal} />,
       sortValue: (r) => r.residente_principal ?? '',
+      // En celular se prioriza dirección, estatus y acceso.
+      hideBelow: 'sm',
     },
     ...(mostrarTipoCuota
       ? [
@@ -65,6 +78,25 @@ function columnas(
           },
         ]
       : []),
+    ...(mostrarAcceso
+      ? [
+          {
+            key: 'acceso',
+            header: 'Acceso',
+            cell: (r: DomicilioInfo) => (
+              <span className="inline-flex items-center gap-1.5">
+                <StatusBadge status={r.acceso} />
+                {r.acceso_manual ? (
+                  <Badge variant="info" title="Ajuste manual de un administrador">
+                    Manual
+                  </Badge>
+                ) : null}
+              </span>
+            ),
+            sortValue: (r: DomicilioInfo) => r.acceso ?? '',
+          },
+        ]
+      : []),
     {
       key: 'acciones',
       header: 'Acciones',
@@ -72,7 +104,12 @@ function columnas(
       cell: (r) => (
         <RowActions
           label={`Acciones de ${r.direccion ?? 'domicilio'}`}
-          items={[{ label: 'Ver detalle', icon: Eye, href: detalleHref(r.id!) }]}
+          items={[
+            { label: 'Ver detalle', icon: Eye, href: detalleHref(r.id!) },
+            ...(onEliminar && r.id != null
+              ? [{ label: 'Eliminar', icon: Trash2, tone: 'danger', onSelect: () => onEliminar(r) } as RowActionItem]
+              : []),
+          ]}
         />
       ),
     },
@@ -83,20 +120,33 @@ export function DomiciliosTable({
   rows,
   mostrarEstatus = true,
   mostrarTipoCuota = false,
+  mostrarAcceso = false,
   hrefBase = '/domicilios',
   emptyDescription = 'Registra el primer domicilio con el botón Nuevo Domicilio.',
+  acciones,
 }: {
   rows: DomicilioInfo[]
   /** La consola del super admin no muestra el estado de pago. */
   mostrarEstatus?: boolean
   mostrarTipoCuota?: boolean
+  /** Columna del acceso aplicado en access-core (solo con instalación). */
+  mostrarAcceso?: boolean
   /** Prefijo de los enlaces al detalle (`<hrefBase>/<id>`); es texto para poder venir de un Server Component. */
   hrefBase?: string
   emptyDescription?: string
+  /** Con acciones (solo roles que pueden eliminar) las filas ofrecen "Eliminar". */
+  acciones?: AccionesDomicilios
 }) {
+  const [objetivo, setObjetivo] = useState<DomicilioInfo | null>(null)
+  const [abierto, setAbierto] = useState(false)
+  const onEliminar = useCallback((r: DomicilioInfo) => {
+    setObjetivo(r)
+    setAbierto(true)
+  }, [])
   const detalleHref = (id: number) => `${hrefBase}/${id}`
-  const columns = columnas(detalleHref, mostrarEstatus, mostrarTipoCuota)
+  const columns = columnas(detalleHref, mostrarEstatus, mostrarTipoCuota, mostrarAcceso, acciones ? onEliminar : undefined)
   return (
+    <>
     <DataTable
       columns={columns}
       rows={rows}
@@ -106,5 +156,16 @@ export function DomiciliosTable({
       emptyTitle="Sin domicilios"
       emptyDescription={emptyDescription}
     />
+    {acciones && objetivo?.id != null ? (
+      <EliminarDomicilioDialog
+        open={abierto}
+        onOpenChange={setAbierto}
+        domicilioId={objetivo.id}
+        direccion={objetivo.direccion ?? ''}
+        cargarResumen={acciones.cargarResumen}
+        eliminar={acciones.eliminar}
+      />
+    ) : null}
+    </>
   )
 }

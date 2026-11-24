@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
+import { msgTelefonoOmitido } from '@/features/fraccionamientos/limites'
 import { FormDialog } from '@/components/form-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/password-input'
 import { Label } from '@/components/ui/label'
 import type { ActionResult } from '@/lib/action-result'
 import type { Tables } from '@/lib/supabase/types'
@@ -23,6 +25,7 @@ import { z } from 'zod'
 import { residenteSchema } from '../schemas'
 import { normalizarTelefono } from '../telefono'
 import type { AccionesResidentes } from './acciones'
+import { MSG_TELEFONO_CON_CUENTA, useCuentaExistente } from './use-cuenta-existente'
 
 const FORM_ID = 'residente-form'
 
@@ -68,6 +71,8 @@ export function ResidenteDialog({
 
   const darAcceso = useWatch({ control, name: 'darAcceso' }) === true
   const mostrarAcceso = accesoApp && !residente
+  const telefonoActual = useWatch({ control, name: 'telefono' }) ?? ''
+  const cuentaExiste = useCuentaExistente(telefonoActual, open && mostrarAcceso)
 
   async function onSubmit({ darAcceso: dar, password, ...values }: Campos) {
     const conAcceso = mostrarAcceso && dar === true
@@ -75,15 +80,17 @@ export function ResidenteDialog({
       toast.error(MSG_TELEFONO_INVALIDO)
       return
     }
-    const result: ActionResult<{ cuentaCreada?: boolean } | void> = residente
+    const result: ActionResult<{ cuentaCreada?: boolean; telefonoOmitido?: number } | void> = residente
       ? await acciones.actualizar(residente.id, domicilioId, values)
       : await acciones.crear(
           domicilioId,
-          conAcceso ? { ...values, darAcceso: true, password: password || undefined } : values,
+          conAcceso ? { ...values, darAcceso: true, password: cuentaExiste ? undefined : password || undefined } : values,
         )
     if (result.ok) {
       const vinculada = conAcceso && result.data?.cuentaCreada === false
-      toast.success(vinculada ? MSG_CUENTA_VINCULADA : residente ? MSG_RESIDENTE_ACTUALIZADO : MSG_RESIDENTE_AGREGADO)
+      const omitido = result.data?.telefonoOmitido
+      if (omitido !== undefined) toast.warning(msgTelefonoOmitido(omitido))
+      else toast.success(vinculada ? MSG_CUENTA_VINCULADA : residente ? MSG_RESIDENTE_ACTUALIZADO : MSG_RESIDENTE_AGREGADO)
       setOpen(false)
       router.refresh()
     } else {
@@ -133,6 +140,11 @@ export function ResidenteDialog({
           </Label>
           <Input id="telefono" inputMode="numeric" maxLength={10} {...register('telefono')} />
           {errors.telefono && <p className="text-xs text-danger-foreground">{errors.telefono.message}</p>}
+          {cuentaExiste && (
+            <p role="status" className="text-xs text-primary">
+              {MSG_TELEFONO_CON_CUENTA}
+            </p>
+          )}
         </div>
         {residente && (
           <div className="flex items-center gap-2">
@@ -166,12 +178,12 @@ export function ResidenteDialog({
               />
               <Label htmlFor="darAcceso">Dar acceso a la app</Label>
             </div>
-            {darAcceso && (
+            {darAcceso && !cuentaExiste && (
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="password" className="text-xs font-medium">
                   Contraseña
                 </Label>
-                <Input id="password" type="password" autoComplete="new-password" {...register('password')} />
+                <PasswordInput id="password" autoComplete="new-password" {...register('password')} />
                 <p className="text-xs text-secondary-foreground">
                   Mínimo 8 caracteres. Si el teléfono ya tiene cuenta, se vincula y esta contraseña se ignora.
                 </p>

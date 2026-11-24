@@ -13,7 +13,7 @@ import {
   eliminarTarjeta,
   eliminarTelefono,
 } from './actions'
-import { MSG_ACCESO_NO_ENCONTRADO, MSG_MAX_TARJETAS, MSG_MAX_TELEFONOS } from './messages'
+import { MSG_ACCESO_NO_ENCONTRADO } from './messages'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -38,12 +38,19 @@ const usar = (tables: Parameters<typeof fakeSupabase>[0]) => {
 }
 
 describe('crearTelefono', () => {
-  test('falla sin insertar si ya hay 2', async () => {
-    const q = fakeQuery({ count: 2 })
+  test('el tope del domicilio (trigger) llega como error de usuario', async () => {
+    const q = fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de teléfonos (5).' } })
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({ telefonos_acceso: q }) as never)
     const r = await crearTelefono(9, '5512345678')
-    expect(r).toEqual({ ok: false, error: MSG_MAX_TELEFONOS })
-    expect(callsOf(q, 'insert')).toHaveLength(0)
+    expect(r).toEqual({ ok: false, error: 'Este domicilio ya tiene el máximo de teléfonos (5).' })
+  })
+
+  test('otro error de la base no se filtra al usuario', async () => {
+    const q = fakeQuery({ error: { code: '23503', message: 'violates foreign key' } })
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ telefonos_acceso: q }) as never)
+    const r = await crearTelefono(9, '5512345678')
+    expect(r.ok).toBe(false)
+    expect(r.ok ? '' : r.error).not.toContain('foreign')
   })
 
   test('inserta si hay menos del límite', async () => {
@@ -77,12 +84,10 @@ describe('eliminarTelefono', () => {
 })
 
 describe('crearTarjeta', () => {
-  test('falla sin insertar si ya hay 3', async () => {
-    const q = fakeQuery({ count: 3 })
-    usar({ tarjetas_acceso: q })
+  test('el tope del domicilio (trigger) llega como error sin encolar', async () => {
+    usar({ tarjetas_acceso: fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de tarjetas (5).' } }) })
     const r = await crearTarjeta(9, { numero: '123' })
-    expect(r).toEqual({ ok: false, error: MSG_MAX_TARJETAS })
-    expect(callsOf(q, 'insert')).toHaveLength(0)
+    expect(r).toEqual({ ok: false, error: 'Este domicilio ya tiene el máximo de tarjetas (5).' })
     expect(encolar).not.toHaveBeenCalled()
   })
 
@@ -101,9 +106,8 @@ describe('crearTarjeta', () => {
   })
 
   test('inserta con descripción y encola tarjeta crear con el id nuevo', async () => {
-    const conteo = fakeQuery({ count: 1 })
     const insert = fakeQuery({ data: { id: 31 } })
-    usar({ tarjetas_acceso: [conteo, insert] })
+    usar({ tarjetas_acceso: [insert] })
     const r = await crearTarjeta(9, { numero: '4294967295', descripcion: ' Auto ' })
     expect(r).toEqual({ ok: true, data: undefined })
     expect(callsOf(insert, 'insert')[0].args).toEqual([{ domicilio_id: 9, numero: '4294967295', descripcion: 'Auto' }])
@@ -118,7 +122,7 @@ describe('crearTarjeta', () => {
     vi.mocked(encolar).mockRejectedValue(new Error('cola caída'))
     const insert = fakeQuery({ data: { id: 31 } })
     const borrar = fakeQuery()
-    usar({ tarjetas_acceso: [fakeQuery({ count: 0 }), insert, borrar] })
+    usar({ tarjetas_acceso: [insert, borrar] })
     expect((await crearTarjeta(9, { numero: '123' })).ok).toBe(false)
     expect(callsOf(borrar, 'delete')).toHaveLength(1)
     expect(callsOf(borrar, 'eq')[0].args).toEqual(['id', 31])
@@ -126,7 +130,7 @@ describe('crearTarjeta', () => {
 
   test('sin instalación inserta sin encolar', async () => {
     vi.mocked(instalacionDe).mockResolvedValue(null)
-    usar({ tarjetas_acceso: [fakeQuery({ count: 0 }), fakeQuery({ data: { id: 31 } })] })
+    usar({ tarjetas_acceso: [fakeQuery({ data: { id: 31 } })] })
     expect((await crearTarjeta(9, { numero: '123' })).ok).toBe(true)
     expect(encolar).not.toHaveBeenCalled()
     expect(dispararSincronizacion).not.toHaveBeenCalled()

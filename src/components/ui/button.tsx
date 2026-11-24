@@ -14,7 +14,7 @@ const buttonVariants = cva(
           "border-border bg-card text-brand-navy hover:bg-muted aria-expanded:bg-muted",
         tertiary: "bg-tertiary text-tertiary-foreground hover:bg-tertiary/90",
         ghost: "text-foreground hover:bg-muted aria-expanded:bg-muted",
-        destructive: "bg-danger-foreground text-white hover:bg-danger-foreground/90",
+        destructive: "bg-danger-foreground text-white hover:bg-danger-foreground/90 dark:bg-danger dark:hover:bg-danger/90",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

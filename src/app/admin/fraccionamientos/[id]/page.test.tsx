@@ -21,7 +21,9 @@ vi.mock('@/features/fraccionamientos/queries', () => ({
   getFraccionamiento: (...a: unknown[]) => getFraccionamiento(...a),
   listMedios: (...a: unknown[]) => listMedios(...a),
   listBotones: (...a: unknown[]) => listBotones(...a),
+  getLimitesDomicilio: vi.fn().mockResolvedValue({ maxResidentes: 6, maxTarjetas: 4, maxControles: 2 }),
 }))
+vi.mock('@/features/fraccionamientos/limites-actions', () => ({ guardarLimitesDomicilio: vi.fn() }))
 vi.mock('@/features/fraccionamientos/access-core', () => ({
   listarInstalacionesDisponibles: (...a: unknown[]) => listarInstalacionesDisponibles(...a),
   listarSalidasDe: (...a: unknown[]) => listarSalidasDe(...a),
@@ -46,8 +48,17 @@ vi.mock('@/features/domicilios/queries', () => ({
   listDomiciliosConsola: (...a: unknown[]) => listDomiciliosConsola(...a),
   listTiposCuotaConsola: (...a: unknown[]) => listTiposCuotaConsola(...a),
 }))
-vi.mock('@/features/fraccionamientos/operacion-actions', () => ({ crearDomicilioEnFraccionamiento: vi.fn() }))
-vi.mock('@/features/domicilios/actions', () => ({ crearDomicilio: vi.fn(), actualizarDomicilio: vi.fn() }))
+vi.mock('@/features/fraccionamientos/operacion-actions', () => ({
+  crearDomicilioEnFraccionamiento: vi.fn(),
+  eliminarDomicilioEnFraccionamiento: vi.fn(),
+  resumenEliminarDomicilioEnFraccionamiento: vi.fn(),
+}))
+vi.mock('@/features/domicilios/actions', () => ({
+  crearDomicilio: vi.fn(),
+  actualizarDomicilio: vi.fn(),
+  eliminarDomicilio: vi.fn(),
+  resumenEliminarDomicilio: vi.fn(),
+}))
 vi.mock('@/features/usuarios/queries', () => ({ listUsuarios: (...a: unknown[]) => listUsuarios(...a) }))
 vi.mock('@/features/fraccionamientos/actions', () => ({ crearFraccionamiento: vi.fn(), actualizarFraccionamiento: vi.fn() }))
 vi.mock('@/features/fraccionamientos/usuarios-actions', () => ({
@@ -65,7 +76,23 @@ vi.mock('next/navigation', () => ({
 const obtenerReglasCobro = vi.fn()
 const listConceptosRecargo = vi.fn()
 vi.mock('@/features/reglas-cobro/queries', () => ({ obtenerReglasCobro: (...a: unknown[]) => obtenerReglasCobro(...a) }))
+vi.mock('@/features/carga-masiva/actions', () => ({
+  previsualizarCarga: vi.fn(),
+  ejecutarBloque: vi.fn(),
+  datosExportacion: vi.fn(),
+}))
 vi.mock('@/features/reglas-cobro/actions', () => ({ guardarReglasCobroConsola: vi.fn() }))
+const { listTiposCuota, listMediosHabilitados, listarPerfilesDe } = vi.hoisted(() => ({
+  listTiposCuota: vi.fn().mockResolvedValue([]),
+  listMediosHabilitados: vi.fn().mockResolvedValue([]),
+  listarPerfilesDe: vi.fn().mockResolvedValue(null),
+}))
+vi.mock('@/features/catalogos/queries', () => ({
+  listTiposCuota: (...a: unknown[]) => listTiposCuota(...a),
+  listMediosHabilitados: (...a: unknown[]) => listMediosHabilitados(...a),
+}))
+vi.mock('@/features/catalogos/access-core', () => ({ listarPerfilesDe: (...a: unknown[]) => listarPerfilesDe(...a) }))
+vi.mock('@/features/catalogos/actions', () => ({ guardarTipoCuotaConsola: vi.fn(), guardarRecargoConsola: vi.fn() }))
 vi.mock('@/features/cuotas/queries', () => ({ listConceptosRecargo: (...a: unknown[]) => listConceptosRecargo(...a) }))
 
 const consultarRegistros = vi.fn()
@@ -86,6 +113,7 @@ const fracc: FraccionamientoResumen = {
   instalacionNombre: null,
   usuarios: 1,
   domicilios: 0,
+  maxDomicilios: 150,
 }
 const usuario = { id: 'u1', user_name: 'Ana Pérez', email: 'ana@x.com', rol: 'administrador', is_active: true }
 
@@ -204,7 +232,7 @@ describe('detalle de fraccionamiento', () => {
     ).toBeInTheDocument()
   })
 
-  it('pestaña Reglas de cobro: solo el formulario, sin datos de pagos', async () => {
+  it('pestaña Cobro: tipos de cuota del fraccionamiento y reglas, sin datos de pagos', async () => {
     obtenerReglasCobro.mockResolvedValue({
       diaGeneracion: null,
       diaVencimiento: 31,
@@ -214,13 +242,25 @@ describe('detalle de fraccionamiento', () => {
     })
     listConceptosRecargo.mockResolvedValue([{ id: 3, nombre: 'Recargo', monto_recargo: 100 }])
     render(await FraccionamientoPage(props('5', { tab: 'cobro' })))
-    expect(screen.getByRole('tab', { name: 'Reglas de cobro' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Cobro' })).toHaveAttribute('aria-selected', 'true')
+    expect(listTiposCuota).toHaveBeenCalledWith({}, 5)
+    expect(listMediosHabilitados).toHaveBeenCalledWith({}, 5)
+    expect(screen.getByText('Tipos de cuota mensual')).toBeInTheDocument()
     expect(obtenerReglasCobro).toHaveBeenCalledWith(5)
     expect(listConceptosRecargo).toHaveBeenCalledWith({}, 5)
+    expect(screen.getByRole('heading', { name: 'Recargos' })).toBeInTheDocument()
     expect(screen.getByLabelText('Día de vencimiento')).toHaveValue(31)
     expect(screen.getByRole('button', { name: 'Guardar reglas' })).toBeInTheDocument()
     expect(listDomiciliosConsola).not.toHaveBeenCalled()
     expect(screen.queryByText(/moroso(s)?$/i, { selector: 'th,td' })).not.toBeInTheDocument()
+  })
+
+  it('pestaña Carga masiva: aviso de orden y un bloque por tipo', async () => {
+    render(await FraccionamientoPage(props('5', { tab: 'carga' })))
+    expect(screen.getByRole('tab', { name: 'Carga masiva' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(/Orden sugerido/)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Descargar plantilla' })).toHaveLength(3)
+    expect(listDomiciliosConsola).not.toHaveBeenCalled()
   })
 
   it('pestaña App de residentes: constructor con vista previa, sin consultar salidas sin instalación', async () => {
@@ -241,27 +281,44 @@ describe('detalle de fraccionamiento', () => {
     expect(listarSalidasApp).toHaveBeenCalledWith('i-1')
   })
 
-  it('pestaña accesos sin instalación: medios y aviso para vincular, sin consultar salidas', async () => {
-    render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'sincronizacion' })))
+  it('accesos · Configuración sin instalación: medios y aviso para vincular, sin consultar salidas ni sincronización', async () => {
+    render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'configuracion' })))
     expect(screen.getByRole('tab', { name: 'Accesos' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Configuración' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText('Medios habilitados')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Tarjeta' })).toBeChecked()
+    expect(screen.getByText('Límites por domicilio')).toBeInTheDocument()
+    expect(screen.getByLabelText('Residentes por domicilio')).toHaveValue(6)
+    expect(screen.getByLabelText('Tarjetas por domicilio')).toHaveValue(4)
     expect(screen.getByText('Botones de los controles')).toBeInTheDocument()
     expect(screen.getByText('Vincula una instalación de access-core para configurar los botones.')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Botón 1' })).not.toBeInTheDocument()
-    expect(screen.getByText('Vincula una instalación de access-core para sincronizar.')).toBeInTheDocument()
     expect(listarSalidasDe).not.toHaveBeenCalled()
+    expect(listTareasAbiertas).not.toHaveBeenCalled()
     expect(screen.queryByText('Acceso vehicular')).not.toBeInTheDocument()
     expect(screen.queryByText('Tarjetas de acceso')).not.toBeInTheDocument()
   })
 
-  it('pestaña accesos con instalación: consulta salidas y muestra los botones', async () => {
+  it('accesos · Configuración con instalación: consulta salidas y muestra los botones', async () => {
     getFraccionamiento.mockResolvedValue({ ...fracc, instalacionId: 'i-1', instalacionNombre: 'Norte' })
-    render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'sincronizacion' })))
+    render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'configuracion' })))
     expect(listarSalidasDe).toHaveBeenCalledWith('i-1')
     expect(screen.getByRole('combobox', { name: 'Botón 1' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Procesar ahora' })).not.toBeInTheDocument()
+  })
+
+  it('accesos · Sincronización: solo el estado con access-core, sin medios ni botones', async () => {
+    getFraccionamiento.mockResolvedValue({ ...fracc, instalacionId: 'i-1', instalacionNombre: 'Norte' })
+    render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'sincronizacion' })))
     expect(screen.getByRole('button', { name: 'Procesar ahora' })).toBeInTheDocument()
     expect(listTareasAbiertas).toHaveBeenCalledWith(expect.anything(), 5, { consola: true })
+    expect(screen.queryByText('Medios habilitados')).not.toBeInTheDocument()
+    expect(listarSalidasDe).not.toHaveBeenCalled()
+  })
+
+  it('accesos · Sincronización sin instalación: aviso para vincular', async () => {
+    render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'sincronizacion' })))
+    expect(screen.getByText('Vincula una instalación de access-core para sincronizar.')).toBeInTheDocument()
   })
 
   it('pestaña accesos no revela el pago: asignar se muestra genérico', async () => {
@@ -277,14 +334,14 @@ describe('detalle de fraccionamiento', () => {
   it('pestaña accesos con la API caída: botones deshabilitados con aviso', async () => {
     getFraccionamiento.mockResolvedValue({ ...fracc, instalacionId: 'i-1', instalacionNombre: 'Norte' })
     listarSalidasDe.mockResolvedValue(null)
-    render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'sincronizacion' })))
+    render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'configuracion' })))
     expect(screen.getByText('No se pudo consultar access-core')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Botón 1' })).toBeDisabled()
   })
 
   it('no hay pestañas de catálogos y ?tab=cuotas cae en domicilios', async () => {
     render(await FraccionamientoPage(props('5', { tab: 'cuotas' })))
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Domicilios', 'Usuarios', 'Accesos', 'App de residentes', 'Reglas de cobro'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Domicilios', 'Usuarios', 'Accesos', 'App de residentes', 'Cobro', 'Carga masiva'])
     expect(screen.getByRole('tab', { name: 'Domicilios' })).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -293,7 +350,7 @@ describe('detalle de fraccionamiento', () => {
     opcionesRegistros.mockResolvedValue({ domicilios: [], paneles: [] })
     render(await FraccionamientoPage(props('5', { tab: 'accesos' })))
     expect(screen.getByRole('tab', { name: 'Registros' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Sincronización' })).toBeInTheDocument()
+    expect(screen.getAllByRole('tab').slice(-3).map((t) => t.textContent)).toEqual(['Registros', 'Configuración', 'Sincronización'])
     // Sin aplicar filtros no se consulta; las opciones de los filtros sí se cargan.
     expect(consultarRegistros).not.toHaveBeenCalled()
     expect(opcionesRegistros).toHaveBeenCalledWith(5)

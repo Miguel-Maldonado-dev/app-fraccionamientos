@@ -15,7 +15,7 @@ import { useSesion } from '../src/sesion'
 const AVISO_OLVIDO = 'Pide a la administración que restablezca tu contraseña.'
 
 export default function Login() {
-  const { session, yo, aviso, entrar } = useSesion()
+  const { session, yo, aviso, cambiarPassword, entrar } = useSesion()
   const styles = useEstilos(crearEstilos)
   const [telefono, setTelefono] = useState('')
   const [password, setPassword] = useState('')
@@ -23,6 +23,7 @@ export default function Login() {
   const [enviando, setEnviando] = useState(false)
   const [olvido, setOlvido] = useState(false)
 
+  if (session && cambiarPassword) return <Redirect href="/cambiar-password" />
   if (session && yo) return <Redirect href="/" />
   const mensaje = error ?? aviso
 
@@ -32,7 +33,7 @@ export default function Login() {
     setError(null)
     const r = await entrar(telefono, password)
     setEnviando(false)
-    if (!r.ok) setError(r.mensaje)
+    if (!r.ok && !r.cambiarPassword) setError(r.mensaje)
   }
 
   return (

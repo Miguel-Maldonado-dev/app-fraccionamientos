@@ -9,11 +9,22 @@ import type { Filtros } from '../filtros'
 import type { OpcionesRegistros } from '../actions'
 import { ORIGENES } from '../traduccion'
 import { SelectFiltro } from './select-filtro'
+import { cn } from '@/lib/utils'
 
 
-function Campo({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+function Campo({
+  id,
+  label,
+  children,
+  className,
+}: {
+  id: string
+  label: string
+  children: ReactNode
+  className?: string
+}) {
   return (
-    <div className="flex min-w-[140px] flex-1 flex-col gap-1.5">
+    <div className={cn('flex min-w-[140px] flex-1 flex-col gap-1.5', className)}>
       <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
         {label}
       </Label>
@@ -44,15 +55,16 @@ export function RegistrosFiltros({
   const limpiar = Object.keys(fijos).length ? `${basePath}?${new URLSearchParams(fijos)}` : basePath
   return (
     <Card className="gap-3 p-4">
-      <form method="get" action={basePath} className="flex flex-row flex-wrap items-end gap-3" aria-label="Filtros de registros">
+      <form suppressHydrationWarning method="get" action={basePath} className="flex flex-row flex-wrap items-end gap-3" aria-label="Filtros de registros">
         {Object.entries(fijos).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
-        <Campo id="reg-desde" label="Desde">
-          <Input id="reg-desde" name="desde" type="date" defaultValue={filtros.desde} required />
+        {/* En iPhone los campos de fecha nativos ignoran el ancho: en celular cada uno ocupa la fila. */}
+        <Campo id="reg-desde" label="Desde" className="basis-full sm:basis-0">
+          <Input id="reg-desde" name="desde" type="date" defaultValue={filtros.desde} required className="block w-full min-w-0 appearance-none [&::-webkit-date-and-time-value]:text-left" />
         </Campo>
-        <Campo id="reg-hasta" label="Hasta">
-          <Input id="reg-hasta" name="hasta" type="date" defaultValue={filtros.hasta} required />
+        <Campo id="reg-hasta" label="Hasta" className="basis-full sm:basis-0">
+          <Input id="reg-hasta" name="hasta" type="date" defaultValue={filtros.hasta} required className="block w-full min-w-0 appearance-none [&::-webkit-date-and-time-value]:text-left" />
         </Campo>
         <SelectFiltro
           id="reg-domicilio"

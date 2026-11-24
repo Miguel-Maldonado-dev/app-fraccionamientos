@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MedioAcceso } from '@/lib/constants'
 import type { Database } from '@/lib/supabase/database.types'
+import { LIMITES_DEFAULT, type LimitesDomicilio } from './limites'
 
 export type FraccionamientoResumen = {
   id: number
@@ -11,9 +12,12 @@ export type FraccionamientoResumen = {
   instalacionNombre: string | null
   usuarios: number
   domicilios: number
+  /** Tope de domicilios del fraccionamiento (lo fija la plataforma). */
+  maxDomicilios: number
 }
 
-const SELECT = 'id, nombre, slug, activo, instalacion_id, instalacion_nombre, perfiles(count), domicilios(count)'
+const SELECT =
+  'id, nombre, slug, activo, instalacion_id, instalacion_nombre, max_domicilios, perfiles(count), domicilios(count)'
 
 type Conteo = { count: number }[] | { count: number } | null
 type Fila = {
@@ -23,6 +27,7 @@ type Fila = {
   activo: boolean
   instalacion_id: string | null
   instalacion_nombre: string | null
+  max_domicilios: number
   perfiles: Conteo
   domicilios: Conteo
 }
@@ -43,6 +48,7 @@ function aResumen(r: Fila): FraccionamientoResumen {
     instalacionNombre: r.instalacion_nombre,
     usuarios: contar(r.perfiles),
     domicilios: contar(r.domicilios),
+    maxDomicilios: r.max_domicilios,
   }
 }
 
@@ -97,4 +103,35 @@ export async function listInstalacionesEnUso(supabase: SupabaseClient<Database>)
   const { data, error } = await supabase.from('fraccionamientos').select('instalacion_id').not('instalacion_id', 'is', null)
   if (error) throw new Error(`No se pudieron leer las instalaciones en uso: ${error.message}`)
   return (data ?? []).map((f) => f.instalacion_id as string)
+}
+
+/** Topes por domicilio del fraccionamiento (RLS: el administrador solo lee el suyo). */
+export async function getLimitesDomicilio(
+  supabase: SupabaseClient<Database>,
+  fraccionamientoId: number,
+): Promise<LimitesDomicilio> {
+  const { data, error } = await supabase
+    .from('fraccionamientos')
+    .select('max_residentes, max_tarjetas, max_controles')
+    .eq('id', fraccionamientoId)
+    .maybeSingle()
+  if (error) throw new Error(`No se pudieron leer los límites: ${error.message}`)
+  if (!data) return LIMITES_DEFAULT
+  return { maxResidentes: data.max_residentes, maxTarjetas: data.max_tarjetas, maxControles: data.max_controles }
+}
+
+/** Topes por domicilio del fraccionamiento al que pertenece el domicilio (visible por RLS). */
+export async function getLimitesDeDomicilio(
+  supabase: SupabaseClient<Database>,
+  domicilioId: number,
+): Promise<LimitesDomicilio> {
+  const { data, error } = await supabase
+    .from('domicilios')
+    .select('fraccionamientos(max_residentes, max_tarjetas, max_controles)')
+    .eq('id', domicilioId)
+    .maybeSingle()
+  if (error) throw new Error(`No se pudieron leer los límites: ${error.message}`)
+  const f = data?.fraccionamientos as { max_residentes: number; max_tarjetas: number; max_controles: number } | null
+  if (!f) return LIMITES_DEFAULT
+  return { maxResidentes: f.max_residentes, maxTarjetas: f.max_tarjetas, maxControles: f.max_controles }
 }

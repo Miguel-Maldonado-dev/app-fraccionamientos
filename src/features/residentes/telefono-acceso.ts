@@ -1,5 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database.types'
+import { topeDelError } from '@/features/fraccionamientos/limites'
+
+/** El teléfono no se registró porque el domicilio llegó a su tope de teléfonos (`max`). */
+export type TelefonoOmitido = { telefonoOmitido: true; max: number }
 
 export type SincronizarTelefonoInput = {
   residenteId: number
@@ -18,8 +22,8 @@ export type SincronizarTelefonoInput = {
 export async function sincronizarTelefonoAcceso(
   client: SupabaseClient<Database>,
   { residenteId, domicilioId, fraccionamientoId, telefonoAnterior, telefonoNuevo }: SincronizarTelefonoInput,
-): Promise<void> {
-  if (!telefonoAnterior && !telefonoNuevo) return
+): Promise<TelefonoOmitido | null> {
+  if (!telefonoAnterior && !telefonoNuevo) return null
 
   const { data: asignacion, error: asignacionError } = await client
     .from('domicilio_concepto')
@@ -27,7 +31,7 @@ export async function sincronizarTelefonoAcceso(
     .eq('domicilio_id', domicilioId)
     .maybeSingle()
   if (asignacionError) throw new Error(asignacionError.message)
-  if (!asignacion) return
+  if (!asignacion) return null
 
   const { data: acceso, error: accesoError } = await client
     .from('concepto_pago_acceso')
@@ -35,7 +39,7 @@ export async function sincronizarTelefonoAcceso(
     .eq('concepto_pago_id', asignacion.concepto_id)
     .maybeSingle()
   if (accesoError) throw new Error(accesoError.message)
-  if (!acceso?.medios.includes('telefono')) return
+  if (!acceso?.medios.includes('telefono')) return null
 
   if (telefonoAnterior && telefonoAnterior !== telefonoNuevo) {
     const { error } = await client
@@ -56,7 +60,7 @@ export async function sincronizarTelefonoAcceso(
       .limit(1)
     if (existenteError) throw new Error(existenteError.message)
     // Ya registrado (a mano o por este residente): no se reclama ni se duplica.
-    if ((existente ?? []).length > 0) return
+    if ((existente ?? []).length > 0) return null
     const { error } = await client
       .from('telefonos_acceso')
       .insert({
@@ -65,6 +69,12 @@ export async function sincronizarTelefonoAcceso(
         fraccionamiento_id: fraccionamientoId,
         residente_id: residenteId,
       })
-    if (error) throw new Error(error.message)
+    if (error) {
+      // Tope de teléfonos del domicilio: el residente conserva su acceso a la app sin teléfono de acceso.
+      const max = topeDelError(error)
+      if (max !== null) return { telefonoOmitido: true, max }
+      throw new Error(error.message)
+    }
   }
+  return null
 }

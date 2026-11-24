@@ -1,7 +1,8 @@
 import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
 import { api, apiBinario } from './api'
-import type { ResidenteApp } from './inicio'
+import { debeCerrarSesion } from './auth'
+import { cargarEstado, type ResidenteApp } from './inicio'
 import { supabase } from './supabase'
 
 export type Cuota = {
@@ -24,7 +25,19 @@ export type Pago = {
 export type Tarjeta = { id: number; numero: string; descripcion: string | null }
 export type Control = { id: number; control_id: string | null; descripcion: string | null }
 export type TelefonoAcceso = { id: number; telefono: string }
-export type Accesos = { tarjetas: Tarjeta[]; controles: Control[]; pin: string | null; telefonos: TelefonoAcceso[] }
+export type MedioAcceso = 'tarjeta' | 'control' | 'pin' | 'telefono'
+export type Accesos = {
+  tarjetas: Tarjeta[]
+  controles: Control[]
+  pin: string | null
+  telefonos: TelefonoAcceso[]
+  /** Medios del tipo de cuota del domicilio; vacío si no tiene tipo de cuota. La app solo muestra estos. */
+  medios: MedioAcceso[]
+  /** Solo se consulta sin PIN y con el medio `pin`: el principal puede generarlo. */
+  puedeGenerarPin: boolean
+  /** false si el domicilio aún no está sincronizado con access-core. */
+  pinDisponible: boolean
+}
 
 const CAMPOS_PAGO = 'id, fecha_pago, concepto, importe, metodo_pago, referencia, tiene_recibo'
 export const MENSAJE_CARGA = 'No se pudo cargar la información, intenta de nuevo'
@@ -59,18 +72,48 @@ export async function cargarPago(id: number): Promise<Pago | null> {
   return filas<Pago>(await supabase.from('pagos_info').select(CAMPOS_PAGO).eq('id', id))[0] ?? null
 }
 
+/** Medios que permite el tipo de cuota del domicilio (RLS de residente en ambas tablas). */
+async function cargarMedios(domicilioId: number): Promise<MedioAcceso[]> {
+  const conceptos = filas<{ concepto_id: number }>(
+    await supabase.from('domicilio_concepto').select('concepto_id').eq('domicilio_id', domicilioId),
+  )
+  const conceptoId = conceptos[0]?.concepto_id
+  if (conceptoId === undefined) return []
+  const accesos = filas<{ medios: MedioAcceso[] | null }>(
+    await supabase.from('concepto_pago_acceso').select('medios').eq('concepto_pago_id', conceptoId),
+  )
+  return accesos[0]?.medios ?? []
+}
+
 export async function cargarAccesos(domicilioId: number): Promise<Accesos> {
-  const [tarjetas, controles, pines, telefonos] = await Promise.all([
+  const [tarjetas, controles, pines, telefonos, medios] = await Promise.all([
     supabase.from('tarjetas_acceso').select('id, numero, descripcion').eq('domicilio_id', domicilioId).order('id'),
     supabase.from('controles_acceso').select('id, control_id, descripcion').eq('domicilio_id', domicilioId).order('id'),
     supabase.from('pines_acceso').select('pin').eq('domicilio_id', domicilioId),
     supabase.from('telefonos_acceso').select('id, telefono').eq('domicilio_id', domicilioId).order('id'),
+    cargarMedios(domicilioId),
   ])
+  const pin = filas<{ pin: string }>(pines)[0]?.pin ?? null
+  let puedeGenerarPin = false
+  let pinDisponible = true
+  if (pin === null && medios.includes('pin')) {
+    try {
+      const estado = await cargarEstado(domicilioId)
+      puedeGenerarPin = estado.puede_generar_pin === true
+      pinDisponible = estado.pin_disponible !== false
+    } catch (e) {
+      // Sin estado se muestra "Sin PIN"; solo un rechazo de sesión se propaga.
+      if (debeCerrarSesion(e)) throw e
+    }
+  }
   return {
     tarjetas: filas<Tarjeta>(tarjetas),
     controles: filas<Control>(controles),
-    pin: filas<{ pin: string }>(pines)[0]?.pin ?? null,
+    pin,
+    puedeGenerarPin,
+    pinDisponible,
     telefonos: filas<TelefonoAcceso>(telefonos),
+    medios,
   }
 }
 
@@ -81,7 +124,7 @@ export const MENSAJE_CUENTA_VINCULADA = 'Se vinculó la cuenta existente'
 
 export type NuevoResidente = { nombre: string; telefono: string; password?: string }
 export const agregarResidente = (domicilioId: number, datos: NuevoResidente) =>
-  api<{ id: number; cuentaCreada: boolean }>(`/api/app/domicilios/${domicilioId}/residentes`, {
+  api<{ id: number; cuentaCreada: boolean; aviso?: string }>(`/api/app/domicilios/${domicilioId}/residentes`, {
     method: 'POST',
     body: JSON.stringify(datos),
   })

@@ -20,10 +20,10 @@ describe('PagosUsuarioFiltros · método de pago', () => {
 
   it('por defecto muestra todos los métodos y ofrece Efectivo y Transferencia', async () => {
     render(<PagosUsuarioFiltros {...base} />)
-    expect(metodoSelect()).toHaveTextContent('Todos los métodos')
+    expect(metodoSelect()).toHaveTextContent('Todos')
     await userEvent.click(metodoSelect())
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Todos los métodos',
+      'Todos',
       'Efectivo',
       'Transferencia',
     ])
@@ -48,7 +48,7 @@ describe('PagosUsuarioFiltros · método de pago', () => {
     render(<PagosUsuarioFiltros {...base} metodo="1" />)
     expect(metodoSelect()).toHaveTextContent('Efectivo')
     await userEvent.click(screen.getByRole('button', { name: /Limpiar/ }))
-    expect(metodoSelect()).toHaveTextContent('Todos los métodos')
+    expect(metodoSelect()).toHaveTextContent('Todos')
     expect(replace).toHaveBeenLastCalledWith('/reportes?tab=usuario')
   })
 })

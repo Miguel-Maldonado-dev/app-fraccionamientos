@@ -1,3 +1,6 @@
+import { eliminarCuentaSiSinDomicilios } from '@/features/residentes/cuentas'
+import { mensajeTopeDomicilios } from '@/features/fraccionamientos/limites'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { fail, ok, type ActionResult } from '@/lib/action-result'
 import { createClient } from '@/lib/supabase/server'
@@ -5,7 +8,7 @@ import type { TablesInsert } from '@/lib/supabase/types'
 import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import type { TareaNueva } from '@/features/sincronizacion/tipos'
-import { MSG_DOMICILIO_DUPLICADO, MSG_DOMICILIO_NO_ENCONTRADO } from './messages'
+import { MSG_DOMICILIO_CON_PAGOS, MSG_DOMICILIO_DUPLICADO, MSG_DOMICILIO_NO_ENCONTRADO } from './messages'
 import { getDomicilioConcepto } from './queries'
 import { domicilioSchema, type DomicilioInput } from './schemas'
 
@@ -35,10 +38,14 @@ function revalidar(fraccionamientoId: Fraccionamiento, domicilioId?: number) {
   if (domicilioId !== undefined) revalidatePath(`/admin/fraccionamientos/${fraccionamientoId}/domicilios/${domicilioId}`)
 }
 
+/** `disparar: false` encola sin disparar la sincronización (la carga masiva la dispara una vez por bloque). */
+export type OpcionesCrear = { disparar?: boolean }
+
 export async function crearDomicilioEn(
   fraccionamientoId: Fraccionamiento,
   createdBy: string,
   input: DomicilioInput,
+  { disparar = true }: OpcionesCrear = {},
 ): Promise<ActionResult<{ id: number }>> {
   const parsed = domicilioSchema.safeParse(input)
   if (!parsed.success) return fail(parsed.error.issues[0].message)
@@ -70,7 +77,12 @@ export async function crearDomicilioEn(
     .insert(fila)
     .select('id')
     .single()
-  if (error) throw new Error(error.message)
+  if (error) {
+    // Tope de domicilios del fraccionamiento (trigger): el mensaje llega tal cual al usuario.
+    const tope = mensajeTopeDomicilios(error)
+    if (tope) return fail(tope)
+    throw new Error(error.message)
+  }
 
   if (conceptoId !== undefined) {
     const concepto: TablesInsert<'domicilio_concepto'> = { domicilio_id: creado.id, concepto_id: conceptoId }
@@ -95,7 +107,7 @@ export async function crearDomicilioEn(
       },
       { ...base, entidadId: null, operacion: 'asignar' },
     ])
-    dispararSincronizacion(inst.fid)
+    if (disparar) dispararSincronizacion(inst.fid)
   }
 
   revalidar(fraccionamientoId)
@@ -172,5 +184,51 @@ export async function actualizarDomicilioEn(
 
   if (fidSync !== null) dispararSincronizacion(fidSync)
   revalidar(fraccionamientoId, id)
+  return ok(undefined)
+}
+
+/**
+ * Borra el domicilio y, en cascada, sus residentes, tipo de cuota, medios de acceso y cuotas. Con pagos no
+ * se puede. La RPC `eliminar_domicilio` encola `domicilio borrar` (con el id del titular en la carga, si hay
+ * titular e instalación) y borra en la misma transacción; devuelve si encoló. La consola pasa su
+ * fraccionamiento: si el domicilio es de otro, la RPC responde como si no existiera.
+ */
+export async function eliminarDomicilioEn(fraccionamientoId: Fraccionamiento, id: number): Promise<ActionResult> {
+  const supabase = await createClient()
+  // Cuentas de la app de sus residentes: se leen antes de borrar (los residentes se van en cascada).
+  const { data: conCuenta, error: errCuentas } = await supabase
+    .from('residentes')
+    .select('user_id')
+    .eq('domicilio_id', id)
+    .not('user_id', 'is', null)
+  if (errCuentas) throw new Error(errCuentas.message)
+  const args =
+    fraccionamientoId === null
+      ? { p_domicilio_id: id }
+      : { p_domicilio_id: id, p_fraccionamiento_id: fraccionamientoId }
+  const { data: encolada, error } = await supabase.rpc('eliminar_domicilio', args)
+  if (error) {
+    if (error.code === 'P0001' || error.code === '23503') return fail(MSG_DOMICILIO_CON_PAGOS)
+    if (error.code === '42501' || error.code === 'P0002') return fail(MSG_DOMICILIO_NO_ENCONTRADO)
+    throw new Error(error.message)
+  }
+
+  if (encolada) {
+    const inst = await instalacionDe(supabase, fraccionamientoId)
+    if (inst) dispararSincronizacion(inst.fid)
+  }
+
+  // Quien solo tenía acceso a este domicilio se queda sin cuenta: se borra su usuario de Auth. Un fallo
+  // aquí no deshace el borrado del domicilio (ya ocurrió); se registra para revisarlo.
+  const usuarios = [...new Set((conCuenta ?? []).map((r) => r.user_id as string))]
+  if (usuarios.length > 0) {
+    const admin = createAdminClient()
+    for (const userId of usuarios) {
+      await eliminarCuentaSiSinDomicilios(admin, userId).catch((e) =>
+        console.error(`eliminarDomicilio: no se pudo borrar la cuenta ${userId}`, e),
+      )
+    }
+  }
+  revalidar(fraccionamientoId)
   return ok(undefined)
 }

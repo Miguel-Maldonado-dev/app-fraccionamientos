@@ -40,7 +40,7 @@ let manejadorRechazo: ManejadorRechazo | null = null
 
 /**
  * Registra quién atiende un rechazo definitivo de la sesión (401 tras el reintento, o 403
- * `otro_dispositivo`) en cualquier llamada. Devuelve la función para quitarlo.
+ * `otro_dispositivo` / `cambiar_password`) en cualquier llamada. Devuelve la función para quitarlo.
  */
 export function alRechazarSesion(fn: ManejadorRechazo): () => void {
   manejadorRechazo = fn
@@ -49,7 +49,11 @@ export function alRechazarSesion(fn: ManejadorRechazo): () => void {
   }
 }
 
-const esRechazoDeSesion = (e: ApiError) => e.status === 401 || (e.status === 403 && e.codigo === 'otro_dispositivo')
+const esRechazoDeSesion = (e: ApiError) =>
+  e.status === 401 || (e.status === 403 && (e.codigo === 'otro_dispositivo' || e.codigo === 'cambiar_password'))
+
+/** 403 `cambiar_password`: la cuenta debe crear su contraseña antes de usar la app (no cierra sesión). */
+export const esCambioPassword = (e: unknown) => e instanceof ApiError && e.status === 403 && e.codigo === 'cambiar_password'
 
 /** Hace la petición (con un reintento tras renovar en 401) y devuelve la respuesta ok o lanza `ApiError`. */
 async function pedir(ruta: string, init: RequestInit): Promise<Response> {

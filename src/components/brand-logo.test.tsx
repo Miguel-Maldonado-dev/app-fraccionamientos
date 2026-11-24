@@ -8,8 +8,8 @@ describe('BrandLogo', () => {
     const img = screen.getByRole('img', { name: 'WEADMI' })
     expect(img).toHaveAttribute('alt', 'WEADMI')
     expect(img).toHaveAttribute('width', '160')
-    expect(img).toHaveAttribute('height', '33')
-    expect(img.getAttribute('src')).toContain('weadmi-logotipo.png')
+    expect(img).toHaveAttribute('height', '28')
+    expect(img.getAttribute('src')).toContain('weadmi-logotipo-v2.png')
   })
 
   it('el isotipo es cuadrado', () => {
@@ -17,7 +17,7 @@ describe('BrandLogo', () => {
     const img = screen.getByRole('img', { name: 'WEADMI' })
     expect(img).toHaveAttribute('width', '32')
     expect(img).toHaveAttribute('height', '32')
-    expect(img.getAttribute('src')).toContain('weadmi-isotipo.png')
+    expect(img.getAttribute('src')).toContain('weadmi-isotipo-v2.png')
   })
 
   it('con subtitulo lo muestra', () => {

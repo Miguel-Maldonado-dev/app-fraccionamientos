@@ -52,10 +52,45 @@ function importe(doc: Doc, y: number, etiqueta: string, valor: number, dibujar: 
   return y + tam * INTERLINEA + 1
 }
 
+/** Contenido genérico del ticket: lo comparten el recibo de domicilios y el de la plataforma. */
+export type Ticket = {
+  /** Nombre en negritas sobre el título (p. ej. el fraccionamiento); se omite si es nulo. */
+  encabezado: string | null
+  titulo: string
+  subtitulo?: string
+  campos: [string, string][]
+  importes: { etiqueta: string; valor: number }[]
+  total: number
+  /** Etiqueta del código bajo el QR. */
+  etiquetaCodigo: string
+}
+
+function ticketDeRecibo(datos: ReciboDatos): Ticket {
+  const campos: [string, string][] = [
+    ['Dirección:', datos.direccion],
+    ['Residente:', datos.residente],
+  ]
+  if (datos.periodo) campos.push(['Periodo:', datos.periodo])
+  campos.push(['Concepto:', datos.concepto])
+  if (datos.fechaVencimiento) campos.push(['Vencimiento:', datos.fechaVencimiento])
+  campos.push(['Fecha de pago:', datos.fechaPago])
+  const importes = [{ etiqueta: 'Subtotal', valor: datos.subtotal }]
+  if (datos.recargo) importes.push({ etiqueta: '+ Recargo', valor: datos.recargo })
+  if (datos.descuento) importes.push({ etiqueta: '- Descuento', valor: datos.descuento })
+  return {
+    encabezado: datos.fraccionamiento,
+    titulo: 'RECIBO DE PAGO',
+    campos,
+    importes,
+    total: datos.total,
+    etiquetaCodigo: 'Referencia',
+  }
+}
+
 /** Recorre el ticket; con `dibujar` falso solo mide. Devuelve la posición final (alto de la página). */
 function recorrer(
   doc: Doc,
-  datos: ReciboDatos,
+  ticket: Ticket,
   conLogo: boolean,
   dibujar: boolean,
   referencia = '',
@@ -67,28 +102,30 @@ function recorrer(
 
   doc.setFontSize(10)
   doc.setFont('helvetica', 'bold')
-  const nombre = doc.splitTextToSize(datos.fraccionamiento, UTIL) as string[]
-  if (dibujar) nombre.forEach((l, i) => doc.text(l, ANCHO / 2, y + 8 + i * 12, { align: 'center' }))
-  y += nombre.length * 12 + 2
-  if (dibujar) doc.text('RECIBO DE PAGO', ANCHO / 2, y + 8, { align: 'center' })
+  if (ticket.encabezado) {
+    const nombre = doc.splitTextToSize(ticket.encabezado, UTIL) as string[]
+    if (dibujar) nombre.forEach((l, i) => doc.text(l, ANCHO / 2, y + 8 + i * 12, { align: 'center' }))
+    y += nombre.length * 12 + 2
+  }
+  if (dibujar) doc.text(ticket.titulo, ANCHO / 2, y + 8, { align: 'center' })
   y += 14
+  if (ticket.subtitulo) {
+    doc.setFontSize(8)
+    doc.setFont('helvetica', 'normal')
+    const sub = doc.splitTextToSize(ticket.subtitulo, UTIL) as string[]
+    if (dibujar) sub.forEach((l, i) => doc.text(l, ANCHO / 2, y + 4 + i * 10, { align: 'center' }))
+    y += sub.length * 10 + 2
+  }
 
   y = linea(doc, y, dibujar)
   y += 6
-  y = campo(doc, y, 'Dirección:', datos.direccion, dibujar)
-  y = campo(doc, y, 'Residente:', datos.residente, dibujar)
-  if (datos.periodo) y = campo(doc, y, 'Periodo:', datos.periodo, dibujar)
-  y = campo(doc, y, 'Concepto:', datos.concepto, dibujar)
-  if (datos.fechaVencimiento) y = campo(doc, y, 'Vencimiento:', datos.fechaVencimiento, dibujar)
-  y = campo(doc, y, 'Fecha de pago:', datos.fechaPago, dibujar)
+  for (const [etiqueta, valor] of ticket.campos) y = campo(doc, y, etiqueta, valor, dibujar)
 
   y = linea(doc, y, dibujar)
   y += 6
-  y = importe(doc, y, 'Subtotal', datos.subtotal, dibujar)
-  if (datos.recargo) y = importe(doc, y, '+ Recargo', datos.recargo, dibujar)
-  if (datos.descuento) y = importe(doc, y, '- Descuento', datos.descuento, dibujar)
+  for (const i of ticket.importes) y = importe(doc, y, i.etiqueta, i.valor, dibujar)
   y += 3
-  y = importe(doc, y, 'TOTAL', datos.total, dibujar, true)
+  y = importe(doc, y, 'TOTAL', ticket.total, dibujar, true)
 
   y = linea(doc, y, dibujar)
   y += 4
@@ -97,7 +134,7 @@ function recorrer(
 
   doc.setFontSize(7)
   doc.setFont('helvetica', 'normal')
-  const ref = doc.splitTextToSize(`Referencia: ${referencia || '0'.repeat(36)}`, UTIL) as string[]
+  const ref = doc.splitTextToSize(`${ticket.etiquetaCodigo}: ${referencia || '0'.repeat(36)}`, UTIL) as string[]
   if (dibujar) ref.forEach((l, i) => doc.text(l, ANCHO / 2, y + 6 + i * 8, { align: 'center' }))
   y += ref.length * 8 + 4
   if (dibujar) {
@@ -113,8 +150,12 @@ function recorrer(
 
 /** Alto en pt del ticket, medido sin dibujar. */
 export function medirRecibo(datos: ReciboDatos, conLogo: boolean): number {
+  return medirTicket(ticketDeRecibo(datos), conLogo)
+}
+
+export function medirTicket(ticket: Ticket, conLogo: boolean): number {
   const doc = new jsPDF({ unit: 'pt', format: [ANCHO, 2000] })
-  return Math.ceil(recorrer(doc, datos, conLogo, false).alto)
+  return Math.ceil(recorrer(doc, ticket, conLogo, false).alto)
 }
 
 export async function generarReciboPdf(
@@ -123,11 +164,21 @@ export async function generarReciboPdf(
   logo?: string | null,
   opciones?: { comprimir?: boolean },
 ): Promise<Uint8Array> {
+  return generarTicketPdf(ticketDeRecibo(datos), referencia, logo, opciones)
+}
+
+/** Ticket de 58 mm con logo, campos, importes y QR de `referencia`. */
+export async function generarTicketPdf(
+  ticket: Ticket,
+  referencia: string,
+  logo?: string | null,
+  opciones?: { comprimir?: boolean },
+): Promise<Uint8Array> {
   const conLogo = Boolean(logo)
-  const alto = medirRecibo(datos, conLogo)
+  const alto = medirTicket(ticket, conLogo)
   const doc = new jsPDF({ unit: 'pt', format: [ANCHO, alto], compress: opciones?.comprimir ?? true })
   // Dibuja con el mismo recorrido que la medición.
-  const { qrY } = recorrer(doc, datos, conLogo, true, referencia)
+  const { qrY } = recorrer(doc, ticket, conLogo, true, referencia)
 
   if (logo) doc.addImage(logo, 'PNG', MARGEN, MARGEN, UTIL, LOGO_ALTO, undefined, 'FAST')
 

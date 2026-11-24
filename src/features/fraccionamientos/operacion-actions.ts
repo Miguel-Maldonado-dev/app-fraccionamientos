@@ -1,6 +1,6 @@
 'use server'
 
-import { fail, type ActionResult } from '@/lib/action-result'
+import { fail, ok, type ActionResult } from '@/lib/action-result'
 import { runSuperAdminAction } from '@/lib/auth/run-action'
 import {
   actualizarAccesoEn,
@@ -15,9 +15,11 @@ import type { TarjetaInput } from '@/features/accesos/schemas'
 import { actualizarControlEn, crearControlEn, eliminarControlEn } from '@/features/controles/mutaciones'
 import type { ControlInput } from '@/features/controles/schemas'
 import { fijarPinEn, generarPinEn, quitarPinEn } from '@/features/pin/mutaciones'
-import { actualizarDomicilioEn, crearDomicilioEn } from '@/features/domicilios/mutaciones'
+import { actualizarDomicilioEn, crearDomicilioEn, eliminarDomicilioEn } from '@/features/domicilios/mutaciones'
 import { domicilioDatosSchema, type DomicilioDatosInput, type DomicilioInput } from '@/features/domicilios/schemas'
 import { actualizarResidenteEn, crearResidenteEn, eliminarResidenteEn } from '@/features/residentes/mutaciones'
+import { getResumenEliminar, type ResumenEliminar } from '@/features/domicilios/queries'
+import { createClient } from '@/lib/supabase/server'
 import type { ResidenteInput } from '@/features/residentes/schemas'
 
 /*
@@ -46,6 +48,19 @@ export async function actualizarDomicilioEnFraccionamiento(
     const { direccion, fechaAlta, observaciones } = parsed.data
     return actualizarDomicilioEn(fraccionamientoId, id, { direccion, fechaAlta, observaciones })
   })
+}
+
+export async function eliminarDomicilioEnFraccionamiento(fraccionamientoId: number, id: number): Promise<ActionResult> {
+  return runSuperAdminAction(() => eliminarDomicilioEn(fraccionamientoId, id))
+}
+
+/** Lo que se borraría con el domicilio, para el diálogo de confirmación de la consola. */
+export async function resumenEliminarDomicilioEnFraccionamiento(
+  fraccionamientoId: number,
+  id: number,
+): Promise<ActionResult<ResumenEliminar | null>> {
+  void fraccionamientoId
+  return runSuperAdminAction(async () => ok(await getResumenEliminar(await createClient(), id)))
 }
 
 export async function crearResidenteEnFraccionamiento(

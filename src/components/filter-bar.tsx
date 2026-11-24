@@ -17,10 +17,11 @@ export function FilterBar({
   actions?: React.ReactNode
 }) {
   return (
-    <Card className="flex flex-row flex-wrap items-end gap-3 p-4">
+    // Celular: rejilla de dos columnas que ocupa todo el ancho (la búsqueda abarca las dos).
+    <Card className="grid grid-cols-2 items-end gap-x-3 gap-y-2.5 p-3 sm:flex sm:flex-row sm:flex-wrap sm:gap-3 sm:p-4">
       {children}
       {onClear && (
-        <Button type="button" variant="secondary" size="sm" onClick={onClear} className="md:ml-auto">
+        <Button type="button" variant="secondary" size="sm" onClick={onClear} className="max-sm:h-10 md:ml-auto">
           <FilterX /> {clearLabel}
         </Button>
       )}

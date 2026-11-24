@@ -5,6 +5,8 @@ import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import { callsOf, fakeQuery, fakeSupabase, type FakeQuery } from '@/test/fake-query'
 import { actualizarDomicilioEn, crearDomicilioEn } from './mutaciones'
 
+vi.mock('@/features/residentes/cuentas', () => ({ eliminarCuentaSiSinDomicilios: vi.fn() }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/features/sincronizacion/cola', () => ({ encolar: vi.fn(), instalacionDe: vi.fn() }))

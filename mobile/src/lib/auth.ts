@@ -1,5 +1,4 @@
-import { ApiError } from './api'
-import { api } from './api'
+import { api, ApiError, esCambioPassword } from './api'
 import { supabase } from './supabase'
 import { correoSintetico, normalizarTelefono } from './telefono'
 
@@ -10,6 +9,8 @@ export type DomicilioYo = {
   es_principal: boolean
   /** Nombre del residente en ese domicilio. */
   nombre: string
+  /** Tope de residentes registrados por domicilio; ausente en servidores viejos ⇒ sin tope en la app. */
+  max_residentes?: number
 }
 export type Yo = { telefono: string; domicilios: DomicilioYo[] }
 
@@ -18,7 +19,11 @@ export const MENSAJE_SIN_ACCESO = 'Tu cuenta no tiene acceso a la app. Contacta 
 export const MENSAJE_OTRO_DISPOSITIVO =
   'Esta cuenta está ligada a otro dispositivo. Pide a la administración que la desligue.'
 
-export type ResultadoEntrar = { ok: true; yo: Yo } | { ok: false; mensaje: string }
+export type ResultadoEntrar =
+  | { ok: true; yo: Yo }
+  | { ok: false; mensaje: string; /** La sesión sigue abierta: debe crear su contraseña. */ cambiarPassword?: true }
+
+export const MENSAJE_CAMBIAR_PASSWORD = 'Debes cambiar tu contraseña'
 
 export const MENSAJE_SIN_CONEXION = 'Sin conexión, intenta de nuevo'
 export const MENSAJE_GENERICO = 'Ocurrió un error, intenta de nuevo'
@@ -46,6 +51,20 @@ export function mensajeDeErrorYo(e: unknown): string {
   return MENSAJE_GENERICO
 }
 
+/**
+ * Reemplaza la contraseña temporal (`POST /api/app/password`; el servidor quita la marca). Al cambiar la
+ * contraseña, Supabase cierra todas las sesiones de la cuenta, incluida la de este teléfono: se vuelve a
+ * iniciar sesión con la nueva para seguir dentro de la app.
+ */
+export async function cambiarPassword(nueva: string): Promise<void> {
+  const { data } = await supabase.auth.getSession()
+  const email = data.session?.user?.email
+  await api('/api/app/password', { method: 'POST', body: JSON.stringify({ nueva }) })
+  if (!email) return
+  const { error } = await supabase.auth.signInWithPassword({ email, password: nueva })
+  if (error) throw new ApiError(401, 'Tu contraseña se cambió. Inicia sesión con la nueva contraseña.')
+}
+
 export async function cargarYo(): Promise<Yo> {
   return api<Yo>('/api/app/yo')
 }
@@ -66,6 +85,7 @@ export async function entrar(telefono: string, password: string): Promise<Result
   try {
     return { ok: true, yo: await cargarYo() }
   } catch (e) {
+    if (esCambioPassword(e)) return { ok: false, mensaje: MENSAJE_CAMBIAR_PASSWORD, cambiarPassword: true }
     await supabase.auth.signOut()
     return { ok: false, mensaje: mensajeDeErrorYo(e) }
   }

@@ -9,9 +9,10 @@ import {
   UserCog,
   Users,
   Building2,
+  ShieldCheck,
   type LucideIcon,
 } from 'lucide-react'
-import { ROLES, type RoleName } from '@/lib/constants'
+import { COBRANZA, ROLES, SUPER_ADMIN, type RoleName, type RolPlataforma } from '@/lib/constants'
 
 export type NavItem = { label: string; href: string; icon: LucideIcon; roles?: RoleName[] }
 
@@ -45,6 +46,19 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Fraccionamientos', href: '/admin/fraccionamientos', icon: Building2 },
 ]
 
-export function navItemsPara(variante: VarianteShell, roleName: RoleName | null): NavItem[] {
-  return variante === 'plataforma' ? ADMIN_NAV_ITEMS : visibleNavItems(roleName)
+/** Solo el super admin (no soporte) administra a los usuarios de la consola. */
+export const ADMIN_NAV_USUARIOS: NavItem = { label: 'Usuarios de consola', href: '/admin/usuarios', icon: ShieldCheck }
+
+/** Cobranza de la plataforma: super admin y cobranza (soporte no). */
+export const ADMIN_NAV_COBRANZA: NavItem = { label: 'Cobranza', href: '/admin/cobranza', icon: Receipt }
+
+export function navItemsPara(
+  variante: VarianteShell,
+  roleName: RoleName | null,
+  rolPlataforma?: RolPlataforma | null,
+): NavItem[] {
+  if (variante !== 'plataforma') return visibleNavItems(roleName)
+  if (rolPlataforma === SUPER_ADMIN) return [...ADMIN_NAV_ITEMS, ADMIN_NAV_COBRANZA, ADMIN_NAV_USUARIOS]
+  if (rolPlataforma === COBRANZA) return [ADMIN_NAV_COBRANZA]
+  return ADMIN_NAV_ITEMS
 }

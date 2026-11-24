@@ -8,6 +8,7 @@ const LIMITE = 10
 const VENTANA_SEGUNDOS = 60
 
 const MSG_MOROSO = 'Tu domicilio tiene adeudos'
+const MSG_DESACTIVADO = 'Tu acceso fue desactivado por la administración'
 const MSG_NO_DISPONIBLE = 'Este acceso no está disponible'
 const MSG_LIMITE = 'Demasiados intentos, espera un momento'
 const MSG_ERROR = 'No se pudo abrir, intenta de nuevo'
@@ -15,7 +16,7 @@ const MSG_NO_ENCONTRADO = 'Domicilio no encontrado'
 
 type Resultado = 'opened' | 'denied' | 'failed' | 'timeout' | 'moroso' | 'no_disponible' | 'limite' | 'error'
 type BotonEstado = { id: number; habilitado: boolean }
-type Estado = { moroso: boolean; botones: BotonEstado[] }
+type Estado = { moroso: boolean; motivo?: 'adeudo' | 'administracion' | null; botones: BotonEstado[] }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await autenticarResidente(request)
@@ -73,7 +74,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (estado.moroso) {
     await auditar('moroso')
-    return jsonError(409, MSG_MOROSO)
+    // Un ajuste manual a inactivo no es adeudo (p. ej. sanción por reglamento): no se menciona.
+    return jsonError(409, estado.motivo === 'administracion' ? MSG_DESACTIVADO : MSG_MOROSO)
   }
 
   const desde = new Date(Date.now() - VENTANA_SEGUNDOS * 1000).toISOString()

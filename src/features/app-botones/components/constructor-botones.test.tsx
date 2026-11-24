@@ -51,16 +51,16 @@ describe('ConstructorBotones', () => {
     expect(screen.getByRole('button', { name: /Agregar botón/ })).toBeDisabled()
   })
 
-  it('la vista previa estira el último impar y "Ver como moroso" deshabilita', async () => {
+  it('la vista previa estira el último impar y "Ver como inactivo" deshabilita', async () => {
     montar([boton(1), boton(2), boton(3)])
     const bs = within(vista()).getAllByRole('button')
     expect(bs[2]).toHaveClass('col-span-2')
     expect(bs[0]).not.toHaveClass('col-span-2')
     for (const b of bs) expect(b).toBeEnabled()
-    expect(within(vista()).getByText('Al corriente')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Ver como moroso' }))
+    expect(within(vista()).getByText('Activo')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Ver como inactivo' }))
     for (const b of within(vista()).getAllByRole('button')) expect(b).toBeDisabled()
-    expect(within(vista()).getByText('Moroso')).toBeInTheDocument()
+    expect(within(vista()).getByText('Inactivo')).toBeInTheDocument()
   })
 
   it('reordenar mueve al instante y llama a la acción', async () => {

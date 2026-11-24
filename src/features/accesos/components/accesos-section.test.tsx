@@ -40,6 +40,8 @@ const domicilio = (over: Partial<DomicilioInfo> = {}): DomicilioInfo => ({
   tipo_cuota: 'Mensual',
   medios: [],
   estatus: 'Al corriente',
+  acceso: null,
+  acceso_manual: false,
   ...over,
 })
 
@@ -172,5 +174,27 @@ describe('AccesosSection', () => {
     expect(screen.getByText('PIN')).toBeInTheDocument()
     expect(screen.getByText('1234')).toBeInTheDocument()
     expect(screen.queryByText('Controles')).not.toBeInTheDocument()
+  })
+})
+
+describe('AccesosSection · topes por domicilio', () => {
+  const telefono = (id: number) =>
+    ({ id, domicilio_id: 7, telefono: `55500000${id}`, residente_id: null }) as Tables<'telefonos_acceso'>
+
+  it('muestra "N de M" con los topes del fraccionamiento y deshabilita agregar al llegar', () => {
+    render(
+      <AccesosSection
+        domicilio={domicilio({ medios: ['telefono', 'tarjeta'] })}
+        medios={['telefono', 'tarjeta']}
+        telefonos={[telefono(1), telefono(2)]}
+        tarjetas={[tarjeta()]}
+        limites={{ maxResidentes: 2, maxTarjetas: 4, maxControles: 2 }}
+      />,
+    )
+    expect(screen.getByText('2 de 2 (máximo alcanzado)')).toBeInTheDocument()
+    expect(screen.getByText('Los teléfonos comparten el tope de residentes.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Agregar Número/ })).toBeDisabled()
+    expect(screen.getByText('1 de 4')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Agregar Tarjeta/ })).toBeEnabled()
   })
 })

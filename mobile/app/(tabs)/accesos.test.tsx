@@ -28,6 +28,8 @@ test('muestra tarjetas, controles, PIN oculto y teléfonos del domicilio', async
       controles_acceso: [{ id: 2, control_id: 'C-99', descripcion: 'Control cochera' }],
       pines_acceso: [{ pin: '4839' }],
       telefonos_acceso: [{ id: 3, telefono: '3311112222' }],
+      domicilio_concepto: [{ concepto_id: 5 }],
+      concepto_pago_acceso: [{ medios: ['tarjeta', 'control', 'pin', 'telefono'] }],
     }),
   )
   await render(
@@ -43,17 +45,108 @@ test('muestra tarjetas, controles, PIN oculto y teléfonos del domicilio', async
   await fireEvent.press(screen.getByLabelText('Mostrar PIN'))
   expect(screen.getByTestId('pin-accesos').props.children).toBe('4839')
   const tablasPedidas = from.mock.calls.map(([t]) => t)
-  expect(tablasPedidas).toEqual(expect.arrayContaining(['tarjetas_acceso', 'controles_acceso', 'pines_acceso', 'telefonos_acceso']))
-  for (const r of from.mock.results) expect(r.value.eq).toHaveBeenCalledWith('domicilio_id', 12)
+  expect(tablasPedidas).toEqual(
+    expect.arrayContaining(['tarjetas_acceso', 'controles_acceso', 'pines_acceso', 'telefonos_acceso', 'domicilio_concepto']),
+  )
+  from.mock.calls.forEach(([t], i) => {
+    const filtro = t === 'concepto_pago_acceso' ? ['concepto_pago_id', 5] : ['domicilio_id', 12]
+    expect(from.mock.results[i].value.eq).toHaveBeenCalledWith(...filtro)
+  })
+})
+
+test('solo muestra los medios del tipo de cuota', async () => {
+  from.mockImplementation(
+    tablas({
+      tarjetas_acceso: [{ id: 1, numero: '0012345', descripcion: null }],
+      pines_acceso: [{ pin: '4839' }],
+      telefonos_acceso: [{ id: 3, telefono: '3311112222' }],
+      domicilio_concepto: [{ concepto_id: 5 }],
+      concepto_pago_acceso: [{ medios: ['tarjeta'] }],
+    }),
+  )
+  await render(
+    <SesionProvider>
+      <Accesos />
+    </SesionProvider>,
+  )
+  expect(await screen.findByText('0012345')).toBeTruthy()
+  expect(screen.queryByText('Controles')).toBeNull()
+  expect(screen.queryByText('Teléfonos')).toBeNull()
+  expect(screen.queryByText('33 1111 2222')).toBeNull()
+  expect(screen.queryByTestId('pin-accesos')).toBeNull()
+  expect(screen.queryByText('PIN de acceso')).toBeNull()
+})
+
+test('sin tipo de cuota no muestra medios', async () => {
+  from.mockImplementation(tablas({ tarjetas_acceso: [{ id: 1, numero: '0012345', descripcion: null }] }))
+  await render(
+    <SesionProvider>
+      <Accesos />
+    </SesionProvider>,
+  )
+  expect(await screen.findByText('Tu domicilio no tiene medios de acceso configurados.')).toBeTruthy()
+  expect(screen.queryByText('0012345')).toBeNull()
+  expect(screen.queryByText('Tarjetas')).toBeNull()
+  expect(screen.queryByText('PIN de acceso')).toBeNull()
 })
 
 test('sin registros muestra vacíos', async () => {
-  from.mockImplementation(tablas({}))
+  from.mockImplementation(
+    tablas({
+      domicilio_concepto: [{ concepto_id: 5 }],
+      concepto_pago_acceso: [{ medios: ['tarjeta', 'control', 'pin', 'telefono'] }],
+    }),
+  )
   await render(
     <SesionProvider>
       <Accesos />
     </SesionProvider>,
   )
   expect(await screen.findByText('Sin tarjetas registradas.')).toBeTruthy()
-  expect(screen.getByText('Este domicilio no tiene PIN.')).toBeTruthy()
+  expect(screen.getByText('Sin PIN')).toBeTruthy()
+  expect(screen.queryByText('Generar mi PIN')).toBeNull()
+})
+
+const yoApi = {
+  telefono: '3300000001',
+  domicilios: [{ id: 12, direccion: 'Calle Demo 1', fraccionamiento: 'Fracc Demo', es_principal: true, nombre: 'Ana' }],
+}
+const conPinEnMedios = () =>
+  from.mockImplementation(
+    tablas({
+      domicilio_concepto: [{ concepto_id: 5 }],
+      concepto_pago_acceso: [{ medios: ['pin'] }],
+    }),
+  )
+const montar = () =>
+  render(
+    <SesionProvider>
+      <Accesos />
+    </SesionProvider>,
+  )
+
+test('principal sin PIN: Generar mi PIN lo muestra', async () => {
+  conPinEnMedios()
+  fetchMock.mockImplementation(async (url: string) => {
+    if (url.endsWith('/api/app/yo')) return respuesta(200, yoApi)
+    if (url.endsWith('/domicilios/12/estado')) return respuesta(200, { pin: null, puede_generar_pin: true, pin_disponible: true })
+    if (url.endsWith('/domicilios/12/pin')) return respuesta(201, { pin: '7310' })
+    return respuesta(404, { error: 'x' })
+  })
+  await montar()
+  await fireEvent.press(await screen.findByText('Generar mi PIN'))
+  expect((await screen.findByTestId('pin-accesos')).props.children).toBe('7310')
+  expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/pin'))).toHaveLength(1)
+})
+
+test('sin PIN y sin sincronizar: aviso de no disponible', async () => {
+  conPinEnMedios()
+  fetchMock.mockImplementation(async (url: string) => {
+    if (url.endsWith('/api/app/yo')) return respuesta(200, yoApi)
+    if (url.endsWith('/estado')) return respuesta(200, { pin: null, puede_generar_pin: false, pin_disponible: false })
+    return respuesta(404, { error: 'x' })
+  })
+  await montar()
+  expect(await screen.findByText('Tu PIN aún no está disponible. Contacta a la administración.')).toBeTruthy()
+  expect(screen.queryByText('Generar mi PIN')).toBeNull()
 })

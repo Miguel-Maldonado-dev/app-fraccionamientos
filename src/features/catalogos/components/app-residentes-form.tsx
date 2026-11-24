@@ -13,9 +13,12 @@ import { maxResidentesAppSchema } from '../schemas'
 /** Máximo de residentes con acceso a la app por domicilio. */
 export function AppResidentesForm({
   maximo,
+  tope,
   guardar,
 }: {
   maximo: number
+  /** Tope de residentes por domicilio (lo define la plataforma). */
+  tope: number
   guardar: (valor: number) => Promise<ActionResult>
 }) {
   const router = useRouter()
@@ -24,7 +27,7 @@ export function AppResidentesForm({
   const [guardando, setGuardando] = useState(false)
 
   async function onGuardar() {
-    const parsed = maxResidentesAppSchema.safeParse(texto.trim() === '' ? Number.NaN : Number(texto))
+    const parsed = maxResidentesAppSchema(tope).safeParse(texto.trim() === '' ? Number.NaN : Number(texto))
     if (!parsed.success) {
       setError(parsed.error.issues[0].message)
       return
@@ -53,12 +56,12 @@ export function AppResidentesForm({
           type="number"
           inputMode="numeric"
           min={1}
-          max={20}
+          max={tope}
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
         />
         <p className="text-xs text-secondary-foreground">
-          Del 1 al 20. Bajar el máximo no quita el acceso a quien ya lo tiene.
+          Máximo {tope} (lo define la plataforma). Bajar el máximo no quita el acceso a quien ya lo tiene.
         </p>
         {error && <p className="text-xs text-danger-foreground">{error}</p>}
       </div>

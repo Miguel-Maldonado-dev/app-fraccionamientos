@@ -30,9 +30,9 @@ describe('LoginForm', () => {
     expect(input).toHaveAttribute('type', 'password')
   })
 
-  it('el botón del ojo mide 40 px de ancho', () => {
+  it('el botón del ojo mide 48 px de ancho', () => {
     render(<LoginForm />)
-    expect(screen.getByRole('button', { name: 'Mostrar contraseña' })).toHaveClass('w-10')
+    expect(screen.getByRole('button', { name: 'Mostrar contraseña' })).toHaveClass('w-12')
   })
 
   it('muestra MSG_INACTIVO cuando error=inactive', () => {

@@ -25,9 +25,9 @@ const dispositivos = (...qs: FakeQuery[]) => {
   admin.mockReturnValue(fakeSupabase({ dispositivos_residente: qs }))
   return qs
 }
-const cliente = (user: unknown, cuenta: unknown) =>
+const cliente = (user: unknown, cuenta: unknown, domicilios = 1) =>
   fakeSupabase(
-    { cuentas_residente: fakeQuery({ data: cuenta }) },
+    { cuentas_residente: fakeQuery({ data: cuenta }), residentes: fakeQuery({ count: domicilios }) },
     { auth: { getUser: vi.fn().mockResolvedValue({ data: { user }, error: user ? null : { message: 'bad' } }) } },
   )
 
@@ -49,6 +49,12 @@ describe('autenticarResidente', () => {
     expect((await autenticarResidente(req('Bearer t'))).ok).toBe(false)
     createClient.mockReturnValue(cliente({ id: 'u1' }, { activo: false }))
     expect((await autenticarResidente(req('Bearer t'))).ok).toBe(false)
+  })
+
+  it('401 sin domicilios en fraccionamientos activos (p. ej. fraccionamiento desactivado)', async () => {
+    createClient.mockReturnValue(cliente({ id: 'u1' }, { activo: true }, 0))
+    expect(await autenticarResidente(req('Bearer t'))).toEqual({ ok: false, status: 401 })
+    expect(admin).not.toHaveBeenCalled()
   })
 
   it('400 sin X-Device-Id', async () => {
@@ -97,6 +103,35 @@ describe('autenticarResidente', () => {
   })
 })
 
+describe('autenticarResidente con debe_cambiar_password', () => {
+  beforeEach(() => vi.clearAllMocks())
+  const marcada = () => {
+    createClient.mockReturnValue(cliente({ id: 'u1' }, { activo: true, debe_cambiar_password: true }))
+    dispositivos(fakeQuery({ data: { device_id: DEV } }))
+  }
+  const peticion = (url: string, method = 'GET') =>
+    new Request(url, { method, headers: { Authorization: 'Bearer t', 'X-Device-Id': DEV } })
+
+  it('403 cambiar_password en cualquier ruta (p. ej. aperturas)', async () => {
+    marcada()
+    const CAMBIAR = { ok: false, status: 403, codigo: 'cambiar_password' }
+    expect(await autenticarResidente(peticion('http://x/api/app/domicilios/5/aperturas', 'POST'))).toEqual(CAMBIAR)
+    expect(await autenticarResidente(peticion('http://x/api/app/yo'))).toEqual(CAMBIAR)
+    expect(await autenticarResidente(peticion('http://x/api/app/password'))).toEqual(CAMBIAR)
+  })
+
+  it('POST /api/app/password queda exento', async () => {
+    marcada()
+    expect(await autenticarResidente(peticion('http://x/api/app/password', 'POST'))).toMatchObject({ ok: true })
+  })
+
+  it('cuenta sin marca entra normal', async () => {
+    createClient.mockReturnValue(cliente({ id: 'u1' }, { activo: true, debe_cambiar_password: false }))
+    dispositivos(fakeQuery({ data: { device_id: DEV } }))
+    expect(await autenticarResidente(peticion('http://x/api/app/yo'))).toMatchObject({ ok: true })
+  })
+})
+
 describe('respuestaAuth', () => {
   it('JSON exacto por estado', async () => {
     const r403 = respuestaAuth({ ok: false, status: 403, codigo: 'otro_dispositivo' })
@@ -104,6 +139,10 @@ describe('respuestaAuth', () => {
     expect(await r403.json()).toEqual({
       error: 'Esta cuenta está ligada a otro dispositivo. Pide a la administración que la desligue.',
       codigo: 'otro_dispositivo',
+    })
+    expect(await respuestaAuth({ ok: false, status: 403, codigo: 'cambiar_password' }).json()).toEqual({
+      error: 'Debes cambiar tu contraseña',
+      codigo: 'cambiar_password',
     })
     expect(respuestaAuth({ ok: false, status: 400 }).status).toBe(400)
     expect(respuestaAuth({ ok: false, status: 401 }).status).toBe(401)

@@ -21,8 +21,8 @@ describe('traducirLog', () => {
     expect(traducirLog({ ...base, code: 9 }, m).credencial).toBe('9')
     expect(traducirLog({ ...base, code: 0 }, m).credencial).toBe('0')
     expect(traducirLog({ ...base, output_alias: 'Peatonal', output_index: 1 }, m).salida).toBe('Peatonal')
-    expect(traducirLog({ ...base, output_index: 2 }, m).salida).toBe('Salida 2')
-    expect(traducirLog({ ...base, output_index: 0 }, m).salida).toBe('Salida 0')
+    expect(traducirLog({ ...base, output_index: 2 }, m).salida).toBe('Salida 3')
+    expect(traducirLog({ ...base, output_index: 0 }, m).salida).toBe('Salida 1')
   })
   it('cadenas vacías caen a raya', () => {
     const f = traducirLog({ ...base, holder_name: '', credential_label: '', output_alias: '' }, new Map())

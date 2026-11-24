@@ -5,7 +5,7 @@ import type { DomicilioInfo } from '../queries'
 import { DomiciliosTable } from './domicilios-table'
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }))
 
 const row = (id: number, direccion: string, estatus: string): DomicilioInfo => ({
   id,
@@ -17,6 +17,8 @@ const row = (id: number, direccion: string, estatus: string): DomicilioInfo => (
   tipo_cuota: null,
   medios: null,
   estatus,
+  acceso: null,
+  acceso_manual: false,
 })
 const rows = [row(1, 'LAGO UNO', 'Al corriente'), row(2, 'LAGO DOS', 'Moroso'), row(3, 'BOSQUE 3', 'Al corriente')]
 
@@ -91,5 +93,28 @@ describe('DomiciliosTable', () => {
     render(<DomiciliosTable rows={[{ ...rows[0], tipo_cuota: 'Completa' }]} mostrarEstatus={false} mostrarTipoCuota />)
     expect(screen.getByRole('columnheader', { name: 'Tipo de cuota' })).toBeInTheDocument()
     expect(screen.getByText('Completa')).toBeInTheDocument()
+  })
+
+  test('el menú de acciones no tiene "Eliminar" sin acciones', async () => {
+    const user = userEvent.setup()
+    render(<DomiciliosTable rows={rows} />)
+    await user.click(screen.getByRole('button', { name: 'Acciones de LAGO UNO' }))
+    expect(screen.getByRole('menuitem', { name: 'Ver detalle' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Eliminar' })).not.toBeInTheDocument()
+  })
+
+  test('con acciones muestra "Eliminar" debajo de "Ver detalle" y abre el diálogo de la fila', async () => {
+    const user = userEvent.setup()
+    const cargarResumen = vi.fn().mockResolvedValue({
+      ok: true,
+      data: { residentes: 1, cuotas: 0, tarjetas: 0, controles: 0, pin: false, pagos: false },
+    })
+    render(<DomiciliosTable rows={rows} acciones={{ cargarResumen, eliminar: vi.fn() }} />)
+    await user.click(screen.getByRole('button', { name: 'Acciones de LAGO DOS' }))
+    const items = screen.getAllByRole('menuitem').map((i) => i.textContent)
+    expect(items).toEqual(['Ver detalle', 'Eliminar'])
+    await user.click(screen.getByRole('menuitem', { name: 'Eliminar' }))
+    expect(await screen.findByLabelText(/para confirmar/)).toBeInTheDocument()
+    expect(cargarResumen).toHaveBeenCalledWith(2)
   })
 })

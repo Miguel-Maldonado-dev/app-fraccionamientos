@@ -27,6 +27,7 @@ import {
   listConceptosRecurrentes,
   listDomiciliosOptions,
 } from '@/features/domicilios/queries'
+import { getLimitesDeDomicilio } from '@/features/fraccionamientos/queries'
 import { PagosExtraSection } from '@/features/pagos/components/pagos-extra-section'
 import { ReciboPorCuota } from '@/features/pagos/components/recibo-por-cuota'
 import { RegistrarPagoCuotaDialog } from '@/features/pagos/components/registrar-pago-cuota-dialog'
@@ -73,6 +74,7 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
     permiso,
     estadoDom,
     estadoAcceso,
+    limites,
   ] = await Promise.all([
     getDomicilioConcepto(supabase, domicilioId),
     listConceptosRecurrentes(supabase),
@@ -96,6 +98,7 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
     estadoDomicilio(supabase, null, domicilioId),
     // La RPC solo admite administrador y tesorero; comité y vigilancia no ven el bloque.
     hasRole(user, ROLES_GESTION) ? getEstadoAccesoDomicilio(supabase, domicilioId) : Promise.resolve(null),
+    getLimitesDeDomicilio(supabase, domicilioId),
   ])
   const puedeGestionar = hasRole(user, ROLES_GESTION)
   const medios = domicilio.medios ?? []
@@ -139,7 +142,12 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
       <DomicilioInfoCard
         domicilio={domicilio}
         permiso={permiso}
-        sincronizacion={estadoDom ? <SyncEstado estado={estadoDom} puedeReintentar={puedeGestionar} /> : undefined}
+        sincronizacion={
+          // Con el permiso pendiente no se muestra "Sincronizado" de la última tarea: confundiría.
+          estadoDom && !(permiso?.pendiente && estadoDom.estado === 'ok') ? (
+            <SyncEstado estado={estadoDom} puedeReintentar={puedeGestionar} />
+          ) : undefined
+        }
         action={
           <EditDomicilioDialog
             domicilio={domicilio}
@@ -169,6 +177,7 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
         estadosControles={estadosControles}
         pin={{ valor: pin, sincronizado }}
         puedeReintentar={puedeGestionar}
+        limites={limites}
       />
       <ResidentesSection
         domicilioId={domicilioId}
@@ -177,6 +186,7 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
         puedeAgregar={hasRole(user, [ROLES.ADMINISTRADOR])}
         dispositivos={dispositivos}
         puedeDesligar={hasRole(user, [ROLES.ADMINISTRADOR])}
+        max={limites.maxResidentes}
       />
       <CuotasSection
         domicilioId={domicilioId}

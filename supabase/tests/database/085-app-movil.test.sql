@@ -1,5 +1,5 @@
 begin;
-select plan(22);
+select plan(23);
 
 select tests.crear_escenario();
 select tests.crear_datos_negocio();
@@ -98,13 +98,23 @@ select is(
   tests.probar('admin.a@test.local', format('select public.estado_app_domicilio(%s)::text', current_setting('t.a1'))),
   '42501', 'personal (no residente) -> 42501');
 
+-- Sin 'pin' en los medios del tipo de cuota: no se muestra ni se envía el PIN.
 select is(
   tests.probar('3300000851@auth.internal', format(
-    $q$select e->>'moroso' || '|' || (e->>'pin') || '|' || (e->'domicilio'->>'direccion') || '|' ||
+    $q$select (e->>'mostrar_pin') || '|' || coalesce(e->>'pin', 'null') from public.estado_app_domicilio(%s) e$q$,
+    current_setting('t.a1'))),
+  'false|null', 'sin medio pin: mostrar_pin false y pin null');
+
+insert into public.fraccionamiento_medios (fraccionamiento_id, medio) values (tests.fid('fracc-a'), 'pin');
+update public.concepto_pago_acceso set medios = '{tarjeta,telefono,pin}' where fraccionamiento_id = tests.fid('fracc-a');
+
+select is(
+  tests.probar('3300000851@auth.internal', format(
+    $q$select (e->>'mostrar_pin') || '|' || (e->>'moroso') || '|' || (e->>'pin') || '|' || (e->'domicilio'->>'direccion') || '|' ||
        (e->'fraccionamiento'->>'nombre') || '|' ||
        (select string_agg((b->>'orden') || ':' || (b->>'habilitado'), ',') from jsonb_array_elements(e->'botones') b)
      from public.estado_app_domicilio(%s) e$q$, current_setting('t.a1'))),
-  'false|1234|Calle A 1|Fraccionamiento A|1:true,2:true,3:false',
+  'true|false|1234|Calle A 1|Fraccionamiento A|1:true,2:true,3:false',
   'estado al corriente: PIN, orden y botón sin salida deshabilitado');
 
 update public.cuotas set estatus_id = 3 where domicilio_id = current_setting('t.a1')::bigint;
@@ -158,11 +168,11 @@ insert into public.aperturas_remotas (fraccionamiento_id, domicilio_id, user_id,
          (tests.fid('fracc-a'), current_setting('t.a1')::bigint, tests.uid('3300000851@auth.internal'), 'denied');
 
 select is(
-  tests.probar('3300000851@auth.internal', 'select count(*) from public.aperturas_remotas') || '/' ||
-  tests.probar('tesorero.a@test.local', 'select count(*) from public.aperturas_remotas') || '/' ||
-  tests.probar('admin.b@test.local', 'select count(*) from public.aperturas_remotas') || '/' ||
-  tests.probar('admin.a@test.local', 'select count(*) from public.aperturas_remotas') || '/' ||
-  tests.probar('super@test.local', 'select count(*) from public.aperturas_remotas') || '/' ||
+  tests.probar('3300000851@auth.internal', 'select count(*) from public.aperturas_remotas where created_at = now()') || '/' ||
+  tests.probar('tesorero.a@test.local', 'select count(*) from public.aperturas_remotas where created_at = now()') || '/' ||
+  tests.probar('admin.b@test.local', 'select count(*) from public.aperturas_remotas where created_at = now()') || '/' ||
+  tests.probar('admin.a@test.local', 'select count(*) from public.aperturas_remotas where created_at = now()') || '/' ||
+  tests.probar('super@test.local', 'select count(*) from public.aperturas_remotas where created_at = now()') || '/' ||
   tests.probar('admin.a@test.local',
     format($q$insert into public.aperturas_remotas (fraccionamiento_id, domicilio_id, user_id, resultado)
       values (%s, 1, gen_random_uuid(), 'opened')$q$, tests.fid('fracc-a'))),

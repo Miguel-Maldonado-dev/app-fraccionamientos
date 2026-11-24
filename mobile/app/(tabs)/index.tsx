@@ -10,7 +10,7 @@ import { TarjetaPin } from '../../src/components/tarjeta-pin'
 import { ApiError, MENSAJE_SIN_CONEXION } from '../../src/lib/api'
 import { debeCerrarSesion } from '../../src/lib/auth'
 import { distribucion } from '../../src/lib/botones'
-import { cargarEstado, type EstadoDomicilio } from '../../src/lib/inicio'
+import { accesoDe, cargarEstado, type EstadoDomicilio } from '../../src/lib/inicio'
 import { useEstilos, useTema } from '../../src/lib/apariencia'
 import { espacio, fuentes, radio, sombraPara, type Esquema, type Paleta } from '../../src/lib/tema'
 import { useDomicilio } from '../../src/sesion'
@@ -55,6 +55,7 @@ export default function Inicio() {
   }
 
   const lados = estado ? distribucion(estado.botones) : []
+  const acceso = estado ? accesoDe(estado) : null
 
   return (
     <SafeAreaView style={styles.pantalla} edges={['top']}>
@@ -63,7 +64,7 @@ export default function Inicio() {
         nombre={domicilio?.nombre || null}
         estatus={
           estado ? (
-            <Insignia tipo={estado.moroso ? 'error' : 'ok'} texto={estado.moroso ? 'Con adeudo' : 'Al corriente'} />
+            <Insignia tipo={acceso?.activo ? 'ok' : 'error'} texto={acceso?.activo ? 'Activo' : 'Inactivo'} />
           ) : null
         }
       />
@@ -83,14 +84,12 @@ export default function Inicio() {
           </View>
         ) : estado && domicilioId !== null ? (
           <>
-            {estado.moroso && (
-              <View style={styles.aviso} testID="aviso-moroso">
+            {acceso?.aviso && (
+              <View style={styles.aviso} testID="aviso-inactivo">
                 <View style={styles.avisoIcono}>
                   <AlertTriangle color={colores.error} size={20} />
                 </View>
-                <Text style={styles.avisoTexto}>
-                  Tu domicilio tiene adeudos. Los accesos remotos se reactivan al ponerte al corriente.
-                </Text>
+                <Text style={styles.avisoTexto}>{acceso.aviso}</Text>
               </View>
             )}
             {estado.botones.length === 0 ? (
@@ -102,10 +101,18 @@ export default function Inicio() {
                 ))}
               </View>
             )}
-            {!estado.moroso && estado.botones.some((b) => !b.habilitado) && (
+            {acceso?.activo && estado.botones.some((b) => !b.habilitado) && (
               <Text style={styles.nota}>Los accesos en gris: este acceso no está disponible.</Text>
             )}
-            <TarjetaPin pin={estado.pin} />
+            {estado.mostrar_pin !== false && (
+              <TarjetaPin
+                pin={estado.pin}
+                puedeGenerar={estado.puede_generar_pin === true}
+                disponible={estado.pin_disponible !== false}
+                domicilioId={domicilioId}
+                alGenerar={cargar}
+              />
+            )}
           </>
         ) : null}
       </ScrollView>

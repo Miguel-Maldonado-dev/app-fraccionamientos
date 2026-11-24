@@ -27,12 +27,13 @@ let rpc: ReturnType<typeof vi.fn>
 
 function escenario({
   moroso = false,
+  motivo = null as string | null,
   recientes = 0,
   salida = 'sal-1' as string | null,
   instalacion = 'inst-1' as string | null,
   titular = 'tit-1' as string | null,
 } = {}) {
-  rpc = vi.fn().mockResolvedValue({ data: { moroso, botones: [{ id: 7, habilitado: !moroso }] }, error: null })
+  rpc = vi.fn().mockResolvedValue({ data: { moroso, motivo, botones: [{ id: 7, habilitado: !moroso }] }, error: null })
   autenticar.mockResolvedValue({
     ok: true,
     userId: 'u1',
@@ -64,6 +65,15 @@ describe('POST /api/app/domicilios/[id]/aperturas', () => {
     expect(llamar).not.toHaveBeenCalled()
   })
 
+  it('403 cambiar_password: no abre ni toca la base', async () => {
+    autenticar.mockResolvedValue({ ok: false, status: 403, codigo: 'cambiar_password' })
+    const res = await call()
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'Debes cambiar tu contraseña', codigo: 'cambiar_password' })
+    expect(llamar).not.toHaveBeenCalled()
+    expect(admin).not.toHaveBeenCalled()
+  })
+
   it('404 domicilio ajeno y no llama a access-core', async () => {
     escenario()
     rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'No autorizado' } })
@@ -84,6 +94,14 @@ describe('POST /api/app/domicilios/[id]/aperturas', () => {
     expect(res.status).toBe(409)
     expect(await res.json()).toEqual({ error: 'Tu domicilio tiene adeudos' })
     expect(auditado()).toBe('moroso')
+    expect(llamar).not.toHaveBeenCalled()
+  })
+
+  it('409 desactivado por la administración: no menciona adeudos', async () => {
+    escenario({ moroso: true, motivo: 'administracion' })
+    const res = await call()
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: 'Tu acceso fue desactivado por la administración' })
     expect(llamar).not.toHaveBeenCalled()
   })
 
@@ -139,6 +157,7 @@ describe('POST /api/app/domicilios/[id]/aperturas', () => {
     expect(metodo).toBe('POST')
     expect(ruta).toBe('/installations/inst-1/outputs/sal-1/open')
     expect(opciones.cuerpo).toEqual({ holder_id: 'tit-1', requested_by: 'App · Ana López' })
+    expect(opciones.llave).toBe('aperturas')
     expect(opciones.idempotencyKey).toEqual(expect.any(String))
     expect(auditado()).toBe('opened')
   })

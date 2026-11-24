@@ -24,8 +24,15 @@ test('globals.css define los tokens del sistema', () => {
   expect(css).toContain('--font-heading')
   expect(css).toContain('--color-brand-primary')
   expect(css).toContain('--color-neutral-light')
-  for (const old of ['--badge-success', '--table-header', '--ingreso', '--egreso', '.dark {'])
+  for (const old of ['--badge-success', '--table-header', '--ingreso', '--egreso'])
     expect(css).not.toContain(old)
-  expect(css).not.toContain('@custom-variant dark')
+  // Tema oscuro (next-themes pone la clase `dark` en <html>).
+  expect(css).toContain('@custom-variant dark (&:where(.dark, .dark *));')
+  const oscuro = css.slice(css.indexOf('.dark {'))
+  for (const [name, value] of [
+    ['--background', '#0B1422'], ['--card', '#142235'], ['--border', '#304155'], ['--foreground', '#F8FAFC'],
+    ['--text-secondary', '#AFC2D8'], ['--brand-primary', '#087BE8'], ['--brand-aqua', '#00C7C7'], ['--sidebar', '#071F49'],
+  ])
+    expect(oscuro).toMatch(new RegExp(`${name}:\\s*${value}\\b`, 'i'))
   expect(css).not.toContain('oklch(')
 })

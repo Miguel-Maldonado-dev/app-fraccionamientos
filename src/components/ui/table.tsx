@@ -3,15 +3,65 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/**
+ * Etiqueta cada celda con el encabezado de su columna para que, en celular, la tabla se vea como
+ * lista de tarjetas (clase `tabla-tarjetas` en globals.css): la primera columna encabeza la tarjeta
+ * (`data-titulo`), "Acciones" va al pie (`data-acciones`) y el resto se muestra "etiqueta: valor".
+ * Respeta las celdas que ya traen sus propios atributos.
+ */
+function etiquetarCeldas(tabla: HTMLTableElement) {
+  const encabezados = Array.from(tabla.tHead?.rows[0]?.cells ?? []).map((th) => th.textContent?.trim() ?? "")
+  if (encabezados.length === 0) return
+  for (const cuerpo of Array.from(tabla.tBodies)) {
+    for (const fila of Array.from(cuerpo.rows)) {
+      const conTitulo = fila.querySelector(":scope > [data-titulo]") !== null
+      let columna = 0
+      for (const celda of Array.from(fila.cells)) {
+        const propia =
+          celda.hasAttribute("data-label") ||
+          celda.hasAttribute("data-titulo") ||
+          celda.hasAttribute("data-acciones") ||
+          celda.hasAttribute("data-oculto-tarjeta")
+        if (!propia) {
+          const encabezado = encabezados[columna] ?? ""
+          if (columna === 0 && !conTitulo && celda.colSpan < encabezados.length) celda.setAttribute("data-titulo", "")
+          else if (/^acciones$/i.test(encabezado)) celda.setAttribute("data-acciones", "")
+          else if (/^acciones$/i.test(encabezado) === false && encabezado && celda.colSpan < encabezados.length)
+            celda.setAttribute("data-label", encabezado)
+        }
+        columna += celda.colSpan
+      }
+    }
+  }
+}
+
+function Table({
+  className,
+  tarjetas = true,
+  ...props
+}: React.ComponentProps<"table"> & {
+  /** En celular, mostrar cada fila como tarjeta (por defecto). `false` la deja como tabla. */
+  tarjetas?: boolean
+}) {
+  const ref = React.useRef<HTMLTableElement>(null)
+  React.useLayoutEffect(() => {
+    const tabla = ref.current
+    if (!tarjetas || !tabla) return
+    etiquetarCeldas(tabla)
+    // Filas nuevas (paginación, filtros): solo cambios de hijos, no de atributos, para no ciclar.
+    const observador = new MutationObserver(() => etiquetarCeldas(tabla))
+    observador.observe(tabla, { childList: true, subtree: true })
+    return () => observador.disconnect()
+  }, [tarjetas])
   return (
     <div
       data-slot="table-container"
       className="relative w-full overflow-x-auto"
     >
       <table
+        ref={ref}
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full caption-bottom text-sm", tarjetas && "tabla-tarjetas", className)}
         {...props}
       />
     </div>

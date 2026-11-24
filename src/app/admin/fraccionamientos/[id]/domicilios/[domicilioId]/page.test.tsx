@@ -19,6 +19,7 @@ vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: vi.fn() }))
 vi.mock('@/features/residentes/cuentas-actions', () => ({}))
 vi.mock('@/features/fraccionamientos/queries', () => ({
   getFraccionamiento: (...a: unknown[]) => getFraccionamiento(...a),
+  getLimitesDomicilio: vi.fn().mockResolvedValue({ maxResidentes: 5, maxTarjetas: 5, maxControles: 2 }),
 }))
 vi.mock('@/features/domicilios/queries', () => ({
   getDomicilioConsola: (...a: unknown[]) => getDomicilioConsola(...a),
@@ -73,6 +74,7 @@ vi.mock('@/features/fraccionamientos/operacion-actions', () => ({
   fijarPinDomicilioEnFraccionamiento: vi.fn(),
   generarPinDomicilioEnFraccionamiento: vi.fn(),
   quitarPinDomicilioEnFraccionamiento: vi.fn(),
+  eliminarDomicilioEnFraccionamiento: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({
   notFound: () => notFound(),
@@ -153,6 +155,11 @@ describe('detalle de domicilio en la consola', () => {
     expect(screen.getByRole('link', { name: /Volver/ })).toHaveAttribute('href', '/admin/fraccionamientos/5?tab=domicilios')
     expect(screen.getByRole('link', { name: 'Los Pinos' })).toHaveAttribute('href', '/admin/fraccionamientos/5')
     expect(screen.getByRole('button', { name: 'Editar domicilio' })).toBeInTheDocument()
+  })
+
+  it('el detalle ya no ofrece eliminar el domicilio (solo desde el listado)', async () => {
+    render(await DomicilioConsolaPage(props('5', '8')))
+    expect(screen.queryByRole('button', { name: /Eliminar domicilio/i })).not.toBeInTheDocument()
   })
 
   it('nunca muestra el permiso (revelaría si el domicilio es moroso); sí el estado de sincronización', async () => {

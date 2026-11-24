@@ -3,13 +3,19 @@ import { fraccionamientoSchema } from './schemas'
 
 const error = (r: { success: boolean; error?: { issues: { message: string }[] } }) => r.error?.issues[0].message
 const UUID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
-const base = { nombre: 'Lomas del Río', slug: 'lomas-del-rio', instalacionId: '', instalacionNombre: null, activo: true }
+const base = { nombre: 'Lomas del Río', slug: 'lomas-del-rio', instalacionId: '', instalacionNombre: null, activo: true, maxDomicilios: 150 }
+
+test('maxDomicilios: 1 a 10000', () => {
+  expect(fraccionamientoSchema.safeParse({ ...base, maxDomicilios: 0 }).success).toBe(false)
+  expect(fraccionamientoSchema.safeParse({ ...base, maxDomicilios: 10001 }).success).toBe(false)
+  expect(fraccionamientoSchema.safeParse({ ...base, maxDomicilios: 300 }).success).toBe(true)
+})
 
 describe('fraccionamientoSchema', () => {
   test('recorta los textos y convierte la instalación vacía en null', () => {
     expect(
-      fraccionamientoSchema.parse({ nombre: '  Lomas del Río ', slug: ' lomas-del-rio ', instalacionId: '   ', instalacionNombre: null, activo: true }),
-    ).toEqual({ nombre: 'Lomas del Río', slug: 'lomas-del-rio', instalacionId: null, instalacionNombre: null, activo: true })
+      fraccionamientoSchema.parse({ nombre: '  Lomas del Río ', slug: ' lomas-del-rio ', instalacionId: '   ', instalacionNombre: null, activo: true, maxDomicilios: 150 }),
+    ).toEqual({ nombre: 'Lomas del Río', slug: 'lomas-del-rio', instalacionId: null, instalacionNombre: null, activo: true, maxDomicilios: 150 })
     expect(fraccionamientoSchema.parse(base).instalacionId).toBeNull()
   })
 

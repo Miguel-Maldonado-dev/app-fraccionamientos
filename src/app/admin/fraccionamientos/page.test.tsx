@@ -4,6 +4,7 @@ import type { FraccionamientoResumen } from '@/features/fraccionamientos/queries
 const requireSuperAdminPage = vi.fn()
 const listFraccionamientos = vi.fn()
 const listarInstalacionesDisponibles = vi.fn()
+vi.mock('@/features/fraccionamientos/eliminar-actions', () => ({ eliminarFraccionamiento: vi.fn(), resumenEliminarFraccionamiento: vi.fn() }))
 vi.mock('@/lib/auth/require-super-admin-page', () => ({ requireSuperAdminPage: () => requireSuperAdminPage() }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn().mockResolvedValue({}) }))
 vi.mock('@/features/fraccionamientos/queries', () => ({ listFraccionamientos: () => listFraccionamientos() }))
@@ -16,7 +17,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 import FraccionamientosPage from './page'
 
 const rows: FraccionamientoResumen[] = [
-  { id: 1, nombre: 'Lago Amadeo', slug: 'lago-amadeo', activo: true, instalacionId: null, instalacionNombre: null, usuarios: 2, domicilios: 10 },
+  { id: 1, nombre: 'Lago Amadeo', slug: 'lago-amadeo', activo: true, instalacionId: null, instalacionNombre: null, usuarios: 2, domicilios: 10, maxDomicilios: 150 },
 ]
 
 describe('fraccionamientos page', () => {

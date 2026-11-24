@@ -8,7 +8,8 @@ import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import { revalidar } from '@/features/accesos/revalidar'
 import { ROLES } from '@/lib/constants'
 import { MSG_ACCESO_YA_EN_ESTADO } from './messages'
-import { actualizarDomicilioEn, crearDomicilioEn } from './mutaciones'
+import { actualizarDomicilioEn, crearDomicilioEn, eliminarDomicilioEn } from './mutaciones'
+import { getResumenEliminar, type ResumenEliminar } from './queries'
 import type { DomicilioInput } from './schemas'
 
 export async function crearDomicilio(input: DomicilioInput): Promise<ActionResult<{ id: number }>> {
@@ -17,6 +18,19 @@ export async function crearDomicilio(input: DomicilioInput): Promise<ActionResul
 
 export async function actualizarDomicilio(id: number, input: DomicilioInput): Promise<ActionResult> {
   return runAction([ROLES.ADMINISTRADOR], () => actualizarDomicilioEn(null, id, input))
+}
+
+/** Lo que se borraría con el domicilio (para el diálogo de confirmación). Solo administrador. */
+export async function resumenEliminarDomicilio(id: number): Promise<ActionResult<ResumenEliminar | null>> {
+  return runAction([ROLES.ADMINISTRADOR], async () => {
+    const supabase = await createClient()
+    return ok(await getResumenEliminar(supabase, id))
+  })
+}
+
+/** Solo administrador; con pagos registrados no se puede. */
+export async function eliminarDomicilio(id: number): Promise<ActionResult> {
+  return runAction([ROLES.ADMINISTRADOR], () => eliminarDomicilioEn(null, id))
 }
 
 /** Ajuste manual de acceso: 'activo' | 'inactivo' | null (quitar el ajuste). Solo administrador. */

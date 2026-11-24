@@ -1,16 +1,30 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter'
 import { Sora_600SemiBold, Sora_700Bold } from '@expo-google-fonts/sora'
 import { useFonts } from 'expo-font'
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
+import { useEffect } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AparienciaProvider, useApariencia, useTema } from '../src/lib/apariencia'
 import { fuentes } from '../src/lib/tema'
 import { SesionProvider, useSesion } from '../src/sesion'
 
+const RUTA_CAMBIAR_PASSWORD = 'cambiar-password'
+
+/** Con contraseña temporal, cualquier ruta (pestañas, residentes, recibos…) lleva a "Crea tu contraseña". */
+function useGuardiaCambioPassword(activa: boolean) {
+  const segmentos = useSegments()
+  const router = useRouter()
+  const enPantalla = segmentos[0] === RUTA_CAMBIAR_PASSWORD
+  useEffect(() => {
+    if (activa && !enPantalla) router.replace('/cambiar-password')
+  }, [activa, enPantalla, router])
+}
+
 function Navegacion() {
-  const { cargando, session, yo, errorInicio, reintentar } = useSesion()
+  const { cargando, session, yo, errorInicio, cambiarPassword, reintentar } = useSesion()
+  useGuardiaCambioPassword(!cargando && !!session && cambiarPassword)
   const colores = useTema()
   const { esquema } = useApariencia()
   if (cargando) {
@@ -20,7 +34,7 @@ function Navegacion() {
       </View>
     )
   }
-  if (session && !yo && errorInicio) {
+  if (session && !yo && errorInicio && !cambiarPassword) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colores.fondo }}>
         <Text accessibilityRole="alert" style={{ fontFamily: fuentes.texto, color: colores.texto, marginBottom: 16, textAlign: 'center' }}>

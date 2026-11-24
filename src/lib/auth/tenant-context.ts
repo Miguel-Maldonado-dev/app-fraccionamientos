@@ -1,5 +1,5 @@
 import { cache } from 'react'
-import { ROLES, SUPER_ADMIN, type Rol, type RoleName } from '@/lib/constants'
+import { ROLES, ROLES_PLATAFORMA, type Rol, type RoleName, type RolPlataforma } from '@/lib/constants'
 import { createClient } from '@/lib/supabase/server'
 
 export type Perfil = {
@@ -34,6 +34,10 @@ function isRoleName(value: string): value is RoleName {
   return ROLE_NAMES.includes(value)
 }
 
+export function esRolPlataforma(rol: string): rol is RolPlataforma {
+  return (ROLES_PLATAFORMA as readonly string[]).includes(rol)
+}
+
 /**
  * A dónde puede entrar el usuario. Un fraccionamiento inactivo llega como `null` porque RLS
  * lo oculta a sus miembros, así que basta con revisar que exista.
@@ -41,7 +45,9 @@ function isRoleName(value: string): value is RoleName {
 export function estadoAcceso(ctx: TenantContext): EstadoAcceso {
   const { perfil } = ctx
   if (!perfil || !perfil.activo) return 'sin_acceso'
-  if (perfil.rol === SUPER_ADMIN) return 'super_admin'
+  // 'super_admin' = consola de plataforma (super admin, soporte o cobranza); cada página de `/admin` exige
+  // además su rol (operación: super admin o soporte; cobranza: super admin o cobranza).
+  if (esRolPlataforma(perfil.rol)) return 'super_admin'
   if (isRoleName(perfil.rol) && ctx.fraccionamiento) return 'app'
   return 'sin_acceso'
 }
@@ -88,7 +94,7 @@ export const getTenantContext = cache(async (): Promise<TenantContext | null> =>
 
 /**
  * Vista del contexto para la app de fraccionamiento. `isActive` solo es verdadero con acceso
- * a la app: el super admin queda inactivo aquí porque sus acciones viven en `/admin`.
+ * a la app: los usuarios de plataforma quedan inactivos aquí porque sus acciones viven en `/admin`.
  */
 export function toCurrentUser(ctx: TenantContext): CurrentUser {
   const { perfil } = ctx

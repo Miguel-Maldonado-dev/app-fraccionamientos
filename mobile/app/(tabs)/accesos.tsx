@@ -1,10 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient'
 import { CreditCard, Eye, EyeOff, Info, LockKeyhole, Phone, RadioTower } from 'lucide-react-native'
 import { useCallback, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Fila, Pantalla, Seccion, Vacio } from '../../src/components/pantalla'
 import { SelectorDomicilio } from '../../src/components/selector-domicilio'
 import { cargarAccesos } from '../../src/lib/domicilio'
+import { MENSAJE_PIN_NO_DISPONIBLE, useGenerarPin } from '../../src/lib/pin'
 import { formatoTelefono } from '../../src/lib/telefono'
 import { useEstilos, useTema } from '../../src/lib/apariencia'
 import { degradadoPrimario, espacio, fuentes, radio, sombraPara, type Esquema, type Paleta } from '../../src/lib/tema'
@@ -12,9 +13,22 @@ import { useCarga } from '../../src/lib/use-carga'
 import { useDomicilio } from '../../src/sesion'
 
 /** PIN destacado sobre degradado azul, oculto por omisión. */
-function Pin({ pin }: { pin: string | null }) {
+type PropsPin = {
+  pin: string | null
+  puedeGenerar: boolean
+  disponible: boolean
+  domicilioId: number | null
+  alGenerar: () => void
+}
+
+function Pin({ pin: pinServidor, puedeGenerar, disponible, domicilioId, alGenerar }: PropsPin) {
   const [visible, setVisible] = useState(false)
   const styles = useEstilos(crearEstilos)
+  const gen = useGenerarPin(domicilioId, () => {
+    setVisible(true)
+    alGenerar()
+}, alGenerar)
+  const pin = pinServidor ?? gen.pin
   return (
     <View style={styles.pinTarjeta}>
       <LinearGradient colors={degradadoPrimario} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
@@ -23,8 +37,27 @@ function Pin({ pin }: { pin: string | null }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.pinEtiqueta}>PIN de acceso</Text>
-        {pin === null ? (
-          <Text style={styles.pinVacio}>Este domicilio no tiene PIN.</Text>
+        {pin === null && puedeGenerar ? (
+          <>
+            <Pressable
+              testID="generar-pin-accesos"
+              accessibilityRole="button"
+              accessibilityLabel="Generar mi PIN"
+              accessibilityState={{ disabled: gen.generando, busy: gen.generando }}
+              disabled={gen.generando}
+              onPress={gen.generar}
+              style={({ pressed }) => [styles.pinBoton, { opacity: pressed ? 0.85 : 1 }]}
+            >
+              {gen.generando ? (
+                <ActivityIndicator color={degradadoPrimario[1]} />
+              ) : (
+                <Text style={styles.pinBotonTexto}>Generar mi PIN</Text>
+              )}
+            </Pressable>
+            {gen.error && <Text style={styles.pinError}>{gen.error}</Text>}
+          </>
+        ) : pin === null ? (
+          <Text style={styles.pinVacio}>{disponible ? 'Sin PIN' : MENSAJE_PIN_NO_DISPONIBLE}</Text>
         ) : (
           <Text style={styles.pin} testID="pin-accesos">
             {visible ? pin : '•'.repeat(Math.max(pin.length, 4))}
@@ -67,36 +100,56 @@ export default function Accesos() {
     >
       {datos && (
         <>
-          <Pin pin={datos.pin} />
-          <Seccion titulo="Tarjetas" icono={CreditCard}>
-            {datos.tarjetas.length === 0 ? (
-              <Vacio texto="Sin tarjetas registradas." />
-            ) : (
-              datos.tarjetas.map((t) => (
-                <Fila key={t.id} principal={t.numero} secundario={t.descripcion} />
-              ))
-            )}
-          </Seccion>
-          <Seccion titulo="Controles" icono={RadioTower}>
-            {datos.controles.length === 0 ? (
-              <Vacio texto="Sin controles registrados." />
-            ) : (
-              datos.controles.map((c) => (
-                <Fila
-                  key={c.id}
-                  principal={c.descripcion || c.control_id || `Control ${c.id}`}
-                  secundario={c.descripcion ? c.control_id : null}
-                />
-              ))
-            )}
-          </Seccion>
-          <Seccion titulo="Teléfonos" icono={Phone}>
-            {datos.telefonos.length === 0 ? (
-              <Vacio texto="Sin teléfonos registrados." />
-            ) : (
-              datos.telefonos.map((t) => <Fila key={t.id} principal={formatoTelefono(t.telefono)} />)
-            )}
-          </Seccion>
+          {datos.medios.length === 0 && (
+            <View style={styles.notaCaja}>
+              <Info color={colores.primario} size={20} strokeWidth={1.8} />
+              <Text style={styles.nota}>Tu domicilio no tiene medios de acceso configurados.</Text>
+            </View>
+          )}
+          {datos.medios.includes('pin') && (
+            <Pin
+              pin={datos.pin}
+              puedeGenerar={datos.puedeGenerarPin}
+              disponible={datos.pinDisponible}
+              domicilioId={id}
+              alGenerar={refrescar}
+            />
+          )}
+          {datos.medios.includes('tarjeta') && (
+            <Seccion titulo="Tarjetas" icono={CreditCard}>
+              {datos.tarjetas.length === 0 ? (
+                <Vacio texto="Sin tarjetas registradas." />
+              ) : (
+                datos.tarjetas.map((t) => (
+                  <Fila key={t.id} principal={t.numero} secundario={t.descripcion} />
+                ))
+              )}
+            </Seccion>
+          )}
+          {datos.medios.includes('control') && (
+            <Seccion titulo="Controles" icono={RadioTower}>
+              {datos.controles.length === 0 ? (
+                <Vacio texto="Sin controles registrados." />
+              ) : (
+                datos.controles.map((c) => (
+                  <Fila
+                    key={c.id}
+                    principal={c.descripcion || c.control_id || `Control ${c.id}`}
+                    secundario={c.descripcion ? c.control_id : null}
+                  />
+                ))
+              )}
+            </Seccion>
+          )}
+          {datos.medios.includes('telefono') && (
+            <Seccion titulo="Teléfonos" icono={Phone}>
+              {datos.telefonos.length === 0 ? (
+                <Vacio texto="Sin teléfonos registrados." />
+              ) : (
+                datos.telefonos.map((t) => <Fila key={t.id} principal={formatoTelefono(t.telefono)} />)
+              )}
+            </Seccion>
+          )}
           <View style={styles.notaCaja}>
             <Info color={colores.primario} size={20} strokeWidth={1.8} />
             <Text style={styles.nota}>Para cambios en tus accesos, contacta a la administración.</Text>
@@ -129,6 +182,19 @@ const crearEstilos = (colores: Paleta, esquema: Esquema) =>
     },
     pinEtiqueta: { fontFamily: fuentes.textoMedio, fontSize: 14, color: 'rgba(255,255,255,0.85)' },
     pin: { fontFamily: fuentes.tituloFuerte, fontSize: 30, color: '#FFFFFF', letterSpacing: 6, marginTop: 2 },
+    pinBoton: {
+      alignSelf: 'flex-start',
+      marginTop: espacio.sm,
+      minHeight: 40,
+      minWidth: 150,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: espacio.md,
+      borderRadius: radio.pildora,
+      backgroundColor: '#FFFFFF',
+    },
+    pinBotonTexto: { fontFamily: fuentes.textoFuerte, fontSize: 15, color: degradadoPrimario[1] },
+    pinError: { fontFamily: fuentes.textoMedio, fontSize: 13, color: '#FFFFFF', marginTop: 4 },
     pinVacio: { fontFamily: fuentes.textoMedio, fontSize: 15, color: '#FFFFFF', marginTop: 4 },
     ojo: {
       width: 44,

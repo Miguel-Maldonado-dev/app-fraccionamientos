@@ -47,8 +47,8 @@ export type CatalogoInput = z.input<typeof catalogoSchema>
 export type TipoCuotaInput = z.input<typeof tipoCuotaSchema>
 export type TipoCuotaOutput = z.output<typeof tipoCuotaSchema>
 
-export const maxResidentesAppSchema = z
-  .number({ error: 'Debe ser un número entre 1 y 20' })
-  .int('Debe ser un número entre 1 y 20')
-  .min(1, 'Debe ser un número entre 1 y 20')
-  .max(20, 'Debe ser un número entre 1 y 20')
+/** Residentes con acceso a la app: de 1 al tope de residentes por domicilio (lo fija la plataforma). */
+export function maxResidentesAppSchema(tope: number) {
+  const msg = `Debe ser un número entre 1 y ${tope}`
+  return z.number({ error: msg }).int(msg).min(1, msg).max(tope, msg)
+}

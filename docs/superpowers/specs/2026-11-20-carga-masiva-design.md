@@ -77,8 +77,8 @@ disponible para repetirse.
 ### 4.5 Archivo de credenciales
 - Se genera en el navegador con lo devuelto por los bloques; formatos **Excel y PDF**.
 - Columnas: Domicilio · Residente · Usuario (teléfono) · Contraseña temporal (o "Cuenta existente").
-- PDF: logo WEADMI, fraccionamiento, fecha, aviso "Contraseñas temporales: el residente puede cambiarla
-  en la app (Cuenta → Cambiar contraseña). Este documento es confidencial." y numeración de páginas.
+- PDF: logo WEADMI, fraccionamiento, fecha, aviso "Contraseñas temporales: el residente debe cambiarla al iniciar sesión en la app.
+  Este documento es confidencial." y numeración de páginas.
 - Aviso en pantalla antes de cerrar: "Descarga el archivo ahora; las contraseñas no se pueden volver a
   consultar."
 

@@ -8,7 +8,7 @@ let cache: string | null = null
 export async function cargarLogo(): Promise<string | null> {
   if (cache) return cache
   try {
-    const bytes = await readFile(path.join(process.cwd(), 'public/brand/weadmi-logotipo-recibo.png'))
+    const bytes = await readFile(path.join(process.cwd(), 'public/brand/weadmi-logotipo-recibo-v2.png'))
     cache = `data:image/png;base64,${bytes.toString('base64')}`
     return cache
   } catch (error) {

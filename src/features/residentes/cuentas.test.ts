@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { callsOf, fakeQuery, fakeSupabase, type FakeQuery } from '@/test/fake-query'
-import { desactivarSiSinDomicilios, obtenerOCrearCuenta, restablecerPassword } from './cuentas'
+import { eliminarCuentaSiSinDomicilios, obtenerOCrearCuenta, restablecerPassword } from './cuentas'
 
 function authAdmin() {
   return {
@@ -78,22 +78,6 @@ describe('obtenerOCrearCuenta', () => {
   })
 })
 
-describe('desactivarSiSinDomicilios', () => {
-  test('sin domicilios restantes ⇒ desactiva y banea', async () => {
-    const cuentas = fakeQuery({})
-    await desactivarSiSinDomicilios(admin({ residentes: fakeQuery({ count: 0 }), cuentas_residente: cuentas }), 'u1')
-    expect(callsOf(cuentas, 'update')[0].args).toEqual([{ activo: false }])
-    expect(auth.updateUserById).toHaveBeenCalledWith('u1', { ban_duration: '876000h' })
-  })
-
-  test('con otro domicilio ⇒ no banea', async () => {
-    const cuentas = fakeQuery({})
-    await desactivarSiSinDomicilios(admin({ residentes: fakeQuery({ count: 1 }), cuentas_residente: cuentas }), 'u1')
-    expect(callsOf(cuentas, 'update')).toHaveLength(0)
-    expect(auth.updateUserById).not.toHaveBeenCalled()
-  })
-})
-
 describe('restablecerPassword', () => {
   test('rechaza menos de 8 caracteres', async () => {
     const r = await restablecerPassword(admin({}), 'u1', 'corta')
@@ -105,5 +89,34 @@ describe('restablecerPassword', () => {
     const r = await restablecerPassword(admin({}), 'u1', 'secreta123')
     expect(r).toEqual({ ok: true, data: undefined })
     expect(auth.updateUserById).toHaveBeenCalledWith('u1', { password: 'secreta123' })
+  })
+})
+
+describe('eliminarCuentaSiSinDomicilios', () => {
+  test('sin domicilios ni perfil de personal: borra el usuario de Auth', async () => {
+    const r = await eliminarCuentaSiSinDomicilios(
+      admin({ residentes: fakeQuery({ count: 0 }), perfiles: fakeQuery({ count: 0 }) }),
+      'u1',
+    )
+    expect(r).toBe(true)
+    expect(auth.deleteUser).toHaveBeenCalledWith('u1')
+  })
+
+  test('con otro domicilio no la borra', async () => {
+    const r = await eliminarCuentaSiSinDomicilios(
+      admin({ residentes: fakeQuery({ count: 1 }), perfiles: fakeQuery({ count: 0 }) }),
+      'u1',
+    )
+    expect(r).toBe(false)
+    expect(auth.deleteUser).not.toHaveBeenCalled()
+  })
+
+  test('nunca borra a personal (tiene perfil)', async () => {
+    const r = await eliminarCuentaSiSinDomicilios(
+      admin({ residentes: fakeQuery({ count: 0 }), perfiles: fakeQuery({ count: 1 }) }),
+      'u1',
+    )
+    expect(r).toBe(false)
+    expect(auth.deleteUser).not.toHaveBeenCalled()
   })
 })

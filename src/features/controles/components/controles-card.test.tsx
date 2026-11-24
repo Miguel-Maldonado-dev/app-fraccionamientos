@@ -46,15 +46,23 @@ describe('ControlesCard', () => {
     expect(screen.getByText('Sin controles')).toBeInTheDocument()
   })
 
-  it('con 2 controles ya no ofrece agregar', () => {
+  it('en el tope muestra "N de M" y deshabilita agregar', () => {
     render(
       <ControlesCard
         domicilioId={9}
         controles={[control(), control({ id: 42, descripcion: 'Moto' })]}
         botonesConfigurados={[0, 1]}
+        max={2}
       />,
     )
-    expect(screen.queryByRole('button', { name: /Agregar control/ })).not.toBeInTheDocument()
+    expect(screen.getByText('2 de 2 (máximo alcanzado)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Agregar control/ })).toBeDisabled()
+  })
+
+  it('bajo el tope configurado sigue ofreciendo agregar', () => {
+    render(<ControlesCard domicilioId={9} controles={[control(), control({ id: 42 })]} botonesConfigurados={[0]} max={3} />)
+    expect(screen.getByText('2 de 3')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Agregar control/ })).toBeEnabled()
   })
 
   it('muestra cada control con su descripción, sus botones y su estado de sincronización', () => {

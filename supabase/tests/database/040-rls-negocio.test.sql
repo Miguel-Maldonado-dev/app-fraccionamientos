@@ -31,13 +31,13 @@ insert into matriz values
   ('movimientos_financieros', '{administrador,tesorero,comite}',            '{administrador,tesorero}', '{administrador,tesorero}');
 
 -- Permisos del super admin (spec consola v2 §1): sin finanzas ni catálogos de
--- descuento/recargo; conceptos de pago solo lectura; domicilio_concepto sin
+-- descuento/recargo; tipos de cuota sin borrar medios (20261121); domicilio_concepto sin
 -- update ni delete (no cambia el tipo de cuota); domicilios sin delete.
 -- Medios de acceso (spec 2026-11-11 §2): completo en controles, PINes, medios
 -- y botones; en la cola solo lee y encola.
 create temp table super_permisos (tabla text, leer boolean, insertar boolean, actualizar boolean, borrar boolean) on commit drop;
 insert into super_permisos values
-  ('domicilios',              true,  true,  true,  false),
+  ('domicilios',              true,  true,  true,  true),
   ('domicilio_concepto',      true,  true,  false, false),
   ('residentes',              true,  true,  true,  true),
   ('telefonos_acceso',        true,  true,  true,  true),
@@ -47,10 +47,10 @@ insert into super_permisos values
   ('fraccionamiento_medios',  true,  true,  true,  true),
   ('fraccionamiento_botones', true,  true,  true,  true),
   ('sincronizaciones_acceso', true,  true,  false, false),
-  ('conceptos_pago',          true,  false, false, false),
-  ('concepto_pago_acceso',    true,  false, false, false),
+  ('conceptos_pago',          true,  true,  true,  true),
+  ('concepto_pago_acceso',    true,  true,  true,  false),
   ('conceptos_descuento',     false, false, false, false),
-  ('conceptos_recargo',       false, false, false, false),
+  ('conceptos_recargo',       true,  true,  true,  true),
   ('cuotas',                  false, false, false, false),
   ('descuento_cuota',         false, false, false, false),
   ('recargo_cuota',           false, false, false, false),
@@ -306,13 +306,14 @@ select is(
       tests.fid('fracc-b'), tests.uid('super@test.local'))),
   '1', 'domicilios: super inserta con fraccionamiento_id de B -> ok');
 
--- Catálogos iniciales: super ya no los crea (42501); se crean como postgres y
+-- Catálogos iniciales: super crea tipos de cuota (20261121) pero no descuentos ni
+-- recargos (42501); se crean como postgres y
 -- admin.a los edita, tesorero.a no.
 select is(
   tests.probar('super@test.local',
     format($q$insert into public.conceptos_pago (fraccionamiento_id, nombre, importe, tipo_pago_id)
       values (%s, 'Cuota inicial', 300, 1)$q$, tests.fid('fracc-a'))),
-  '42501', 'conceptos_pago: super crea Cuota inicial en A -> 42501');
+  '1', 'conceptos_pago: super crea Cuota inicial en A -> ok');
 select is(
   tests.probar('super@test.local',
     format($q$insert into public.conceptos_descuento (fraccionamiento_id, nombre, monto_descuento)
@@ -322,7 +323,7 @@ select is(
   tests.probar('super@test.local',
     format($q$insert into public.conceptos_recargo (fraccionamiento_id, nombre, monto_recargo)
       values (%s, 'Recargo inicial', 30)$q$, tests.fid('fracc-a'))),
-  '42501', 'conceptos_recargo: super crea Recargo inicial en A -> 42501');
+  '1', 'conceptos_recargo: super crea Recargo inicial en A -> ok');
 
 insert into public.conceptos_pago (fraccionamiento_id, nombre, importe, tipo_pago_id)
   values (tests.fid('fracc-a'), 'Cuota inicial', 300, 1);

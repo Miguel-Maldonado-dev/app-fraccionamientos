@@ -1,5 +1,5 @@
 import { fail, ok, type ActionResult } from '@/lib/action-result'
-import { LIMITES } from '@/lib/constants'
+import { falloDeAlta } from '@/features/fraccionamientos/limites'
 import { createClient } from '@/lib/supabase/server'
 import type { Json } from '@/lib/supabase/database.types'
 import type { TablesInsert } from '@/lib/supabase/types'
@@ -7,8 +7,8 @@ import { MSG_ACCESO_NO_ENCONTRADO } from '@/features/accesos/messages'
 import { revalidar } from '@/features/accesos/revalidar'
 import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
+import type { OpcionesCrear } from '@/features/domicilios/mutaciones'
 import type { Operacion } from '@/features/sincronizacion/tipos'
-import { MSG_MAX_CONTROLES } from './messages'
 import { controlSchema, type BotonGuardado, type ControlInput } from './schemas'
 
 /*
@@ -73,17 +73,13 @@ export async function crearControlEn(
   fraccionamientoId: Fraccionamiento,
   domicilioId: number,
   input: ControlInput,
+  { disparar = true }: OpcionesCrear = {},
 ): Promise<ActionResult> {
   const parsed = controlSchema.safeParse(input)
   if (!parsed.success) return fail(parsed.error.issues[0].message)
 
   const supabase = await createClient()
-  let conteo = supabase.from('controles_acceso').select('id', { count: 'exact', head: true }).eq('domicilio_id', domicilioId)
-  if (fraccionamientoId !== null) conteo = conteo.eq('fraccionamiento_id', fraccionamientoId)
-  const { count, error: countError } = await conteo
-  if (countError) throw new Error(countError.message)
-  if ((count ?? 0) >= LIMITES.CONTROLES) return fail(MSG_MAX_CONTROLES)
-
+  // El tope de controles por domicilio lo valida la base (trigger) al insertar.
   const fila: TablesInsert<'controles_acceso'> = {
     domicilio_id: domicilioId,
     descripcion: parsed.data.descripcion || null,
@@ -91,7 +87,7 @@ export async function crearControlEn(
   }
   if (fraccionamientoId !== null) fila.fraccionamiento_id = fraccionamientoId
   const { data: creado, error } = await supabase.from('controles_acceso').insert(fila).select('id').single()
-  if (error) throw new Error(error.message)
+  if (error) return falloDeAlta(error)
 
   let fid: number | null
   try {
@@ -102,7 +98,7 @@ export async function crearControlEn(
     if (errBorrar) console.error(`No se pudo deshacer el control ${creado.id}: ${errBorrar.message}`)
     throw e
   }
-  if (fid !== null) dispararSincronizacion(fid)
+  if (fid !== null && disparar) dispararSincronizacion(fid)
 
   revalidar(fraccionamientoId, domicilioId)
   return ok(undefined)

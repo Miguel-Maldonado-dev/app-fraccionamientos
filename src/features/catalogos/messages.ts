@@ -10,4 +10,3 @@ export const AVISO_IMPORTE =
 export const AVISO_NOMBRE = 'El nombre también cambia en el historial.'
 
 export const MSG_MAX_APP_GUARDADO = 'Máximo de residentes con acceso a la app guardado correctamente.'
-export const MSG_MAX_APP_INVALIDO = 'Debe ser un número entre 1 y 20'

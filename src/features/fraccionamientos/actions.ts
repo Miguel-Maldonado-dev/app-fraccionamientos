@@ -25,6 +25,7 @@ const aFila = (d: FraccionamientoDatos) => ({
   // El nombre es copia de la API para mostrar: sin instalación no hay nombre que guardar.
   instalacion_nombre: d.instalacionId ? d.instalacionNombre : null,
   activo: d.activo,
+  max_domicilios: d.maxDomicilios,
 })
 
 /** Restricciones únicas de `fraccionamientos` y el mensaje para cada una. */
@@ -127,8 +128,11 @@ export async function actualizarFraccionamiento(id: number, input: Fraccionamien
     const nueva = parsed.data.instalacionId
     const cambia = anterior !== nueva
 
-    // Con titulares ya creados en la instalación actual, cambiarla o quitarla dejaría datos huérfanos.
-    if (cambia && anterior) {
+    const desvincular = cambia && anterior !== null && nueva === null
+
+    // Cambiar directo de una instalación a otra con titulares ya creados dejaría datos huérfanos:
+    // primero se desvincula (Sin instalación) y después se elige la nueva.
+    if (cambia && anterior && nueva) {
       const { count, error: errTitulares } = await supabase
         .from('domicilios')
         .select('id', { count: 'exact', head: true })
@@ -138,9 +142,16 @@ export async function actualizarFraccionamiento(id: number, input: Fraccionamien
       if ((count ?? 0) > 0) return fail(MSG_INSTALACION_EN_USO)
     }
 
-    // Las tareas sin terminar eran de la instalación anterior. Se cancelan ANTES de guardar (es idempotente):
-    // si fallara después de guardar, el reintento ya no vería cambio y las tareas viejas seguirían bloqueando.
-    if (cambia) {
+    if (desvincular) {
+      // Olvida en esta base los enlaces con access-core (no toca access-core) y cancela la cola.
+      const { error: errDesvincular } = await supabase.rpc('desvincular_instalacion', { p_fraccionamiento_id: id })
+      if (errDesvincular?.code === 'P0001' && errDesvincular.message.includes('sincronización en curso')) {
+        return fail(MSG_SINCRONIZACION_EN_CURSO)
+      }
+      if (errDesvincular) throw new Error(errDesvincular.message)
+    } else if (cambia) {
+      // Las tareas sin terminar eran de la instalación anterior. Se cancelan ANTES de guardar (es idempotente):
+      // si fallara después de guardar, el reintento ya no vería cambio y las tareas viejas seguirían bloqueando.
       const { error: errCancelar } = await supabase.rpc('cancelar_sincronizaciones', { p_fraccionamiento_id: id })
       // Un trabajador tiene el lease: cancelar ahora dejaría que guardara ids de la instalación anterior.
       if (errCancelar?.code === 'P0001' && errCancelar.message.includes('sincronización en curso')) {

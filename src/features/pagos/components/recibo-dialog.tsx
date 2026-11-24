@@ -28,8 +28,31 @@ function blobToBase64(blob: Blob): Promise<string> {
   })
 }
 
-export function ReciboDialog({ pagoId, trigger }: { pagoId: number; trigger: ReactNode }) {
-  const [open, setOpen] = useState(false)
+/**
+ * Vista previa del recibo con Descargar e Imprimir (servidor de impresión). `url` permite otros recibos
+ * (p. ej. cobranza de la plataforma); `open`/`onOpenChange` lo abren sin `trigger` (desde un menú).
+ */
+export function ReciboDialog({
+  pagoId,
+  trigger,
+  url,
+  open: openExterno,
+  onOpenChange,
+}: {
+  pagoId: number
+  trigger?: ReactNode
+  url?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}) {
+  const [openInterno, setOpenInterno] = useState(false)
+  const controlado = openExterno !== undefined
+  const open = controlado ? openExterno : openInterno
+  const setOpen = (v: boolean) => {
+    if (!controlado) setOpenInterno(v)
+    onOpenChange?.(v)
+  }
+  const origen = url ?? '/api/recibos/' + pagoId
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
   const [imprimiendo, setImprimiendo] = useState(false)
 
@@ -39,7 +62,7 @@ export function ReciboDialog({ pagoId, trigger }: { pagoId: number; trigger: Rea
     let objectUrl: string | null = null
     ;(async () => {
       try {
-        const res = await fetch('/api/recibos/' + pagoId)
+        const res = await fetch(origen)
         if (cancelado) return
         if (res.status === 404) return setEstado({ tipo: 'sin-recibo' })
         if (!res.ok) return setEstado({ tipo: 'error' })
@@ -57,7 +80,7 @@ export function ReciboDialog({ pagoId, trigger }: { pagoId: number; trigger: Rea
       cancelado = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [open, pagoId])
+  }, [open, origen])
 
   async function imprimir(blob: Blob) {
     setImprimiendo(true)
@@ -99,7 +122,8 @@ export function ReciboDialog({ pagoId, trigger }: { pagoId: number; trigger: Rea
                 <Download /> Descargar
               </a>
             </Button>
-            <Button onClick={() => imprimir(estado.blob)} loading={imprimiendo}>
+            {/* Imprimir usa el servidor de impresión local: no aplica desde el celular. */}
+            <Button className="hidden sm:inline-flex" onClick={() => imprimir(estado.blob)} loading={imprimiendo}>
               {!imprimiendo && <Printer />} Imprimir
             </Button>
           </>
@@ -111,7 +135,7 @@ export function ReciboDialog({ pagoId, trigger }: { pagoId: number; trigger: Rea
       {estado.tipo === 'error' && <p className="text-sm text-danger-foreground">{MSG_ERROR_CARGA_RECIBO}</p>}
       {estado.tipo === 'listo' && (
         <div className="rounded-md bg-muted p-2">
-          <iframe title="Recibo" src={estado.objectUrl} className="h-[55vh] max-h-[560px] w-full rounded-sm" />
+          <iframe title="Recibo" src={estado.objectUrl} className="h-[42vh] max-h-[560px] w-full rounded-sm sm:h-[55vh]" />
         </div>
       )}
     </FormDialog>

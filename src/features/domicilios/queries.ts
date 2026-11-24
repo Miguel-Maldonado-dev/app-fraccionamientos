@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { TIPO_PAGO, type MedioAcceso } from '@/lib/constants'
 import type { Database } from '@/lib/supabase/database.types'
 import type { Tables, Views } from '@/lib/supabase/types'
+import { accesoAplicado } from './acceso-aplicado'
 
 export type DomicilioInfo = Views<'domicilios_info'>
 
@@ -75,10 +76,10 @@ export async function listDomiciliosConsola(
   supabase: SupabaseClient<Database>,
   fraccionamientoId: number,
 ): Promise<DomicilioInfo[]> {
-  const [doms, resis, dcs, tipos] = await Promise.all([
+  const [doms, resis, dcs, tipos, perfilesTipo] = await Promise.all([
     supabase
       .from('domicilios')
-      .select('id, direccion, fecha_alta, observaciones')
+      .select('id, direccion, fecha_alta, observaciones, perfil_asignado_id, acceso_forzado')
       .eq('fraccionamiento_id', fraccionamientoId)
       .order('direccion', { ascending: true }),
     supabase
@@ -88,11 +89,22 @@ export async function listDomiciliosConsola(
       .eq('es_principal', true),
     supabase.from('domicilio_concepto').select('domicilio_id, concepto_id').eq('fraccionamiento_id', fraccionamientoId),
     supabase.from('conceptos_pago').select('id, nombre').eq('fraccionamiento_id', fraccionamientoId),
+    supabase
+      .from('concepto_pago_acceso')
+      .select('concepto_pago_id, perfil_corriente_id, perfil_moroso_id')
+      .eq('fraccionamiento_id', fraccionamientoId),
   ])
   if (doms.error) throw new Error(`No se pudieron leer los domicilios: ${doms.error.message}`)
   if (resis.error) throw new Error(`No se pudieron leer los residentes: ${resis.error.message}`)
   if (dcs.error) throw new Error(`No se pudieron leer los conceptos de los domicilios: ${dcs.error.message}`)
   if (tipos.error) throw new Error(`No se pudieron leer los conceptos: ${tipos.error.message}`)
+  if (perfilesTipo.error) throw new Error(`No se pudieron leer los perfiles: ${perfilesTipo.error.message}`)
+  const perfilesDe = new Map(
+    (perfilesTipo.data ?? []).map((p) => [
+      p.concepto_pago_id,
+      { corriente: p.perfil_corriente_id, moroso: p.perfil_moroso_id },
+    ]),
+  )
   const nombreConcepto = new Map((tipos.data ?? []).map((t) => [t.id, t.nombre]))
   const conceptoDe = new Map((dcs.data ?? []).map((x) => [x.domicilio_id, x.concepto_id]))
   const principal = new Map<number, string>()
@@ -107,6 +119,8 @@ export async function listDomiciliosConsola(
     tipo_cuota: nombreConcepto.get(conceptoDe.get(d.id) ?? -1) ?? null,
     medios: null,
     estatus: null,
+    acceso: accesoAplicado(d.perfil_asignado_id, perfilesDe.get(conceptoDe.get(d.id) ?? -1)),
+    acceso_manual: d.acceso_forzado !== null,
   }))
 }
 
@@ -175,6 +189,9 @@ export async function getDomicilioConsola(
     tipo_cuota: tipoCuota,
     medios,
     estatus: null,
+    // El detalle muestra el permiso con su propia consulta; la tabla no usa este registro.
+    acceso: null,
+    acceso_manual: false,
     fraccionamientoId: fid,
   }
 }
@@ -240,5 +257,17 @@ export async function getEstadoAccesoDomicilio(
 ): Promise<EstadoAccesoDomicilio | null> {
   const { data, error } = await supabase.rpc('estado_acceso_domicilio', { p_domicilio_id: domicilioId })
   if (error) throw new Error(`No se pudo leer el estado de acceso: ${error.message}`)
+  return data?.[0] ?? null
+}
+
+export type ResumenEliminar = Database['public']['Functions']['resumen_eliminar_domicilio']['Returns'][number]
+
+/** Lo que se borraría con el domicilio; `null` si el usuario no puede eliminarlo. */
+export async function getResumenEliminar(
+  supabase: SupabaseClient<Database>,
+  domicilioId: number,
+): Promise<ResumenEliminar | null> {
+  const { data, error } = await supabase.rpc('resumen_eliminar_domicilio', { p_domicilio_id: domicilioId })
+  if (error) throw new Error(`No se pudo leer el resumen del domicilio: ${error.message}`)
   return data?.[0] ?? null
 }

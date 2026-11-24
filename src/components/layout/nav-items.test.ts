@@ -54,6 +54,23 @@ describe('navItemsPara', () => {
     ])
   })
 
+  it('solo el super admin ve Usuarios de consola; soporte no', () => {
+    expect(navItemsPara('plataforma', null, 'super_admin').map((i) => i.href)).toEqual([
+      '/admin',
+      '/admin/fraccionamientos',
+      '/admin/cobranza',
+      '/admin/usuarios',
+    ])
+    expect(navItemsPara('plataforma', null, 'soporte').map((i) => i.href)).not.toContain('/admin/usuarios')
+  })
+
+  it('soporte no ve Cobranza; cobranza solo ve Cobranza', () => {
+    expect(navItemsPara('plataforma', null, 'soporte').map((i) => i.href)).toEqual(['/admin', '/admin/fraccionamientos'])
+    expect(navItemsPara('plataforma', null, 'cobranza').map((i) => [i.label, i.href])).toEqual([
+      ['Cobranza', '/admin/cobranza'],
+    ])
+  })
+
   it('fraccionamiento devuelve los ítems según el rol', () => {
     expect(navItemsPara('fraccionamiento', 'comite')).toHaveLength(7)
   })

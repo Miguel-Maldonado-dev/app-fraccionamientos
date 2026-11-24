@@ -346,18 +346,21 @@ export type Database = {
         Row: {
           activo: boolean
           created_at: string
+          debe_cambiar_password: boolean
           telefono: string
           user_id: string
         }
         Insert: {
           activo?: boolean
           created_at?: string
+          debe_cambiar_password?: boolean
           telefono: string
           user_id: string
         }
         Update: {
           activo?: boolean
           created_at?: string
+          debe_cambiar_password?: boolean
           telefono?: string
           user_id?: string
         }
@@ -478,6 +481,59 @@ export type Database = {
           },
           {
             foreignKeyName: "cuotas_cancelaciones_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
+            isOneToOne: false
+            referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cuotas_plataforma: {
+        Row: {
+          anio: number
+          cancelada_en: string | null
+          cancelada_motivo: string | null
+          cancelada_por: string | null
+          created_at: string
+          created_by: string | null
+          estatus: string
+          fecha_vencimiento: string
+          fraccionamiento_id: number
+          id: number
+          importe: number
+          mes: number
+        }
+        Insert: {
+          anio: number
+          cancelada_en?: string | null
+          cancelada_motivo?: string | null
+          cancelada_por?: string | null
+          created_at?: string
+          created_by?: string | null
+          estatus?: string
+          fecha_vencimiento: string
+          fraccionamiento_id: number
+          id?: number
+          importe: number
+          mes: number
+        }
+        Update: {
+          anio?: number
+          cancelada_en?: string | null
+          cancelada_motivo?: string | null
+          cancelada_por?: string | null
+          created_at?: string
+          created_by?: string | null
+          estatus?: string
+          fecha_vencimiento?: string
+          fraccionamiento_id?: number
+          id?: number
+          importe?: number
+          mes?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cuotas_plataforma_fraccionamiento_id_fkey"
             columns: ["fraccionamiento_id"]
             isOneToOne: false
             referencedRelation: "fraccionamientos"
@@ -756,7 +812,11 @@ export type Database = {
           id: number
           instalacion_id: string | null
           instalacion_nombre: string | null
+          max_controles: number
+          max_domicilios: number
+          max_residentes: number
           max_residentes_app: number
+          max_tarjetas: number
           nombre: string
           slug: string
         }
@@ -766,7 +826,11 @@ export type Database = {
           id?: number
           instalacion_id?: string | null
           instalacion_nombre?: string | null
+          max_controles?: number
+          max_domicilios?: number
+          max_residentes?: number
           max_residentes_app?: number
+          max_tarjetas?: number
           nombre: string
           slug: string
         }
@@ -776,9 +840,63 @@ export type Database = {
           id?: number
           instalacion_id?: string | null
           instalacion_nombre?: string | null
+          max_controles?: number
+          max_domicilios?: number
+          max_residentes?: number
           max_residentes_app?: number
+          max_tarjetas?: number
           nombre?: string
           slug?: string
+        }
+        Relationships: []
+      }
+      fraccionamientos_mensualidad: {
+        Row: {
+          dia_vencimiento: number
+          fraccionamiento_id: number
+          mensualidad: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          dia_vencimiento?: number
+          fraccionamiento_id: number
+          mensualidad?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          dia_vencimiento?: number
+          fraccionamiento_id?: number
+          mensualidad?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraccionamientos_mensualidad_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
+            isOneToOne: true
+            referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      intentos_password: {
+        Row: {
+          creado_en: string
+          id: number
+          user_id: string
+        }
+        Insert: {
+          creado_en?: string
+          id?: never
+          user_id: string
+        }
+        Update: {
+          creado_en?: string
+          id?: never
+          user_id?: string
         }
         Relationships: []
       }
@@ -988,6 +1106,111 @@ export type Database = {
           },
         ]
       }
+      pagos_extra_plataforma: {
+        Row: {
+          concepto: string
+          created_at: string
+          fecha_pago: string
+          folio: string
+          fraccionamiento_id: number
+          id: number
+          importe: number
+          metodo_pago_id: number
+          referencia: string | null
+          registrado_por: string | null
+        }
+        Insert: {
+          concepto: string
+          created_at?: string
+          fecha_pago: string
+          folio?: string
+          fraccionamiento_id: number
+          id?: number
+          importe: number
+          metodo_pago_id: number
+          referencia?: string | null
+          registrado_por?: string | null
+        }
+        Update: {
+          concepto?: string
+          created_at?: string
+          fecha_pago?: string
+          folio?: string
+          fraccionamiento_id?: number
+          id?: number
+          importe?: number
+          metodo_pago_id?: number
+          referencia?: string | null
+          registrado_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagos_extra_plataforma_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
+            isOneToOne: false
+            referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagos_extra_plataforma_metodo_pago_id_fkey"
+            columns: ["metodo_pago_id"]
+            isOneToOne: false
+            referencedRelation: "metodos_pago"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pagos_plataforma: {
+        Row: {
+          created_at: string
+          cuota_id: number
+          fecha_pago: string
+          folio: string
+          id: number
+          importe: number
+          metodo_pago_id: number
+          referencia: string | null
+          registrado_por: string | null
+        }
+        Insert: {
+          created_at?: string
+          cuota_id: number
+          fecha_pago: string
+          folio?: string
+          id?: number
+          importe: number
+          metodo_pago_id: number
+          referencia?: string | null
+          registrado_por?: string | null
+        }
+        Update: {
+          created_at?: string
+          cuota_id?: number
+          fecha_pago?: string
+          folio?: string
+          id?: number
+          importe?: number
+          metodo_pago_id?: number
+          referencia?: string | null
+          registrado_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagos_plataforma_cuota_id_fkey"
+            columns: ["cuota_id"]
+            isOneToOne: true
+            referencedRelation: "cuotas_plataforma"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagos_plataforma_metodo_pago_id_fkey"
+            columns: ["metodo_pago_id"]
+            isOneToOne: false
+            referencedRelation: "metodos_pago"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       perfiles: {
         Row: {
           activo: boolean
@@ -1022,6 +1245,36 @@ export type Database = {
             columns: ["fraccionamiento_id"]
             isOneToOne: false
             referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pin_generaciones: {
+        Row: {
+          created_at: string
+          domicilio_id: number
+        }
+        Insert: {
+          created_at?: string
+          domicilio_id: number
+        }
+        Update: {
+          created_at?: string
+          domicilio_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pin_generaciones_domicilio_id_fkey"
+            columns: ["domicilio_id"]
+            isOneToOne: true
+            referencedRelation: "domicilios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pin_generaciones_domicilio_id_fkey"
+            columns: ["domicilio_id"]
+            isOneToOne: true
+            referencedRelation: "domicilios_info"
             referencedColumns: ["id"]
           },
         ]
@@ -1467,6 +1720,8 @@ export type Database = {
       }
       domicilios_info: {
         Row: {
+          acceso: string | null
+          acceso_manual: boolean | null
           direccion: string | null
           estatus: string | null
           fecha_alta: string | null
@@ -1693,6 +1948,89 @@ export type Database = {
         Args: { p_fraccionamiento_id: number }
         Returns: number
       }
+      cobranza_actualizar_mensualidad: {
+        Args: {
+          p_dia_vencimiento?: number
+          p_fraccionamiento_id: number
+          p_mensualidad: number
+        }
+        Returns: undefined
+      }
+      cobranza_cancelar_cuota: {
+        Args: { p_cuota_id: number; p_motivo: string }
+        Returns: undefined
+      }
+      cobranza_crear_cuota: {
+        Args: { p_anio: number; p_fraccionamiento_id: number; p_mes: number }
+        Returns: number
+      }
+      cobranza_eliminar_cuota: {
+        Args: { p_cuota_id: number }
+        Returns: undefined
+      }
+      cobranza_eliminar_pago: {
+        Args: { p_pago_id: number }
+        Returns: undefined
+      }
+      cobranza_eliminar_pago_extra: {
+        Args: { p_pago_id: number }
+        Returns: undefined
+      }
+      cobranza_generar_cuotas: {
+        Args: { p_anio: number; p_mes: number }
+        Returns: Json
+      }
+      cobranza_reactivar_cuota: {
+        Args: { p_cuota_id: number }
+        Returns: undefined
+      }
+      cobranza_registrar_pago: {
+        Args: {
+          p_cuota_id: number
+          p_fecha_pago: string
+          p_metodo_pago_id: number
+          p_referencia?: string
+        }
+        Returns: number
+      }
+      cobranza_registrar_pago_extra: {
+        Args: {
+          p_concepto: string
+          p_fecha_pago: string
+          p_fraccionamiento_id: number
+          p_importe: number
+          p_metodo_pago_id: number
+          p_referencia?: string
+        }
+        Returns: number
+      }
+      cobranza_resumen: {
+        Args: { p_id?: number }
+        Returns: {
+          activo: boolean
+          dia_vencimiento: number
+          id: number
+          importe_pendiente: number
+          importe_vencido: number
+          mensualidad: number
+          nombre: string
+          pendientes: number
+          ultimo_pago: string
+          vencidas: number
+        }[]
+      }
+      desvincular_instalacion: {
+        Args: { p_fraccionamiento_id: number }
+        Returns: undefined
+      }
+      eliminar_domicilio: {
+        Args: { p_domicilio_id: number; p_fraccionamiento_id?: number }
+        Returns: boolean
+      }
+      eliminar_fraccionamiento: {
+        Args: { p_fraccionamiento_id: number }
+        Returns: string[]
+      }
       estado_acceso_domicilio: {
         Args: { p_domicilio_id: number }
         Returns: {
@@ -1734,6 +2072,21 @@ export type Database = {
         Args: { p_domicilio_id: number }
         Returns: number
       }
+      resumen_eliminar_domicilio: {
+        Args: { p_domicilio_id: number }
+        Returns: {
+          controles: number
+          cuotas: number
+          pagos: boolean
+          pin: boolean
+          residentes: number
+          tarjetas: number
+        }[]
+      }
+      resumen_eliminar_fraccionamiento: {
+        Args: { p_fraccionamiento_id: number }
+        Returns: Json
+      }
     }
     Enums: {
       medio_acceso: "tarjeta" | "control" | "pin" | "telefono" | "qr"
@@ -1743,6 +2096,8 @@ export type Database = {
         | "tesorero"
         | "comite"
         | "vigilancia"
+        | "soporte"
+        | "cobranza"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1880,6 +2235,8 @@ export const Constants = {
         "tesorero",
         "comite",
         "vigilancia",
+        "soporte",
+        "cobranza",
       ],
     },
   },

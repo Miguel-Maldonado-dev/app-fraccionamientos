@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache'
 import { fail, ok, type ActionResult } from '@/lib/action-result'
 import { createClient } from '@/lib/supabase/server'
 import type { TablesInsert } from '@/lib/supabase/types'
+import { falloDeAlta } from '@/features/fraccionamientos/limites'
 import { prepararEliminacionConAcceso } from './acceso-app'
 import { MSG_RESIDENTE_NO_ENCONTRADO, MSG_TELEFONO_CON_ACCESO_APP } from './messages'
 import { residenteSchema, type ResidenteInput } from './schemas'
@@ -69,11 +70,11 @@ async function insertarResidente(
   let id = 0
   if (conId) {
     const { data, error } = await supabase.from('residentes').insert(fila).select('id').single()
-    if (error) throw new Error(error.message)
+    if (error) return falloDeAlta(error)
     id = data.id
   } else {
     const { error } = await supabase.from('residentes').insert(fila)
-    if (error) throw new Error(error.message)
+    if (error) return falloDeAlta(error)
   }
 
   revalidar(fraccionamientoId, domicilioId)

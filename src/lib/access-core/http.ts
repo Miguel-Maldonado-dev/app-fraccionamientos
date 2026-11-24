@@ -1,5 +1,5 @@
 import 'server-only'
-import { leerConfig } from './config'
+import { leerConfig, type LlaveAccessCore } from './config'
 import { AccessCoreError } from './errores'
 
 type Metodo = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
@@ -18,9 +18,11 @@ export async function llamar<T>(
     idempotencyKey?: string
     /** Devuelve el JSON completo sin desenvolver `data` (respuestas paginadas con `page`/`total`). */
     completo?: boolean
+    /** Llave de access-core (por omisión `admin`); las aperturas remotas usan `aperturas`. */
+    llave?: LlaveAccessCore
   } = {},
 ): Promise<T> {
-  const { url, apiKey } = leerConfig()
+  const { url, apiKey } = leerConfig(opciones.llave)
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,
     'Content-Type': 'application/json',

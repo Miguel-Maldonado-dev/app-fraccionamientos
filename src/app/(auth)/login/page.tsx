@@ -7,7 +7,7 @@ export default async function LoginPage({
 }) {
   const { next, error } = await searchParams
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background p-4">
+    <main className="flex min-h-dvh items-center justify-center bg-[radial-gradient(ellipse_at_top_left,#071F49_0%,#0A3B8C_40%,#087BE8_100%)] p-4 sm:p-8">
       <LoginForm next={next} error={error} />
     </main>
   )

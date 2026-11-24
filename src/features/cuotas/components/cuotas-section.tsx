@@ -140,7 +140,7 @@ export function CuotasSection({
                   return (
                     <TableRow key={c.id} className={cancelada ? 'opacity-60' : undefined}>
                       {conCasillas && (
-                        <TableCell>
+                        <TableCell data-label="Seleccionar">
                           {(editable || cancelada) && c.id != null && (
                             <CuotaCheckbox
                               cuotaId={c.id}
@@ -149,21 +149,34 @@ export function CuotasSection({
                           )}
                         </TableCell>
                       )}
-                      <TableCell>{c.periodo ? <PeriodoPill>{c.periodo}</PeriodoPill> : '—'}</TableCell>
-                      <TableCell>{c.concepto}</TableCell>
-                      <TableCell className="text-right font-semibold">
+                      <TableCell data-titulo="">
+                        {/* En celular (tarjeta) el importe va en la misma línea que el periodo. */}
+                        <div className="flex w-full items-center justify-between gap-3">
+                          {c.periodo ? <PeriodoPill>{c.periodo}</PeriodoPill> : '—'}
+                          <span className="font-semibold sm:hidden">
+                            <Money value={c.importe_cuota} />
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell data-label="Concepto" data-oculto-tarjeta="">{c.concepto}</TableCell>
+                      <TableCell data-label="Importe" data-oculto-tarjeta="" className="text-right font-semibold">
                         <Money value={c.importe_cuota} />
                       </TableCell>
-                      <TableCell>{c.fecha_vencimiento_formated}</TableCell>
-                      <TableCell>
-                        <StatusBadge status={estatus} />
-                        {cancelada && (
-                          <p className="mt-1 max-w-56 text-xs whitespace-normal text-muted-foreground">
-                            {textoCancelacion(c)}
-                          </p>
-                        )}
+                      <TableCell data-label="Vencimiento" data-oculto-tarjeta="">
+                        {c.fecha_vencimiento_formated}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Estado">
+                        {/* En tarjeta (celular): insignia arriba y motivo debajo, alineados a la derecha. */}
+                        <div className="flex flex-col items-end gap-1 sm:items-start">
+                          <StatusBadge status={estatus} />
+                          {cancelada && (
+                            <p className="max-w-56 text-xs whitespace-normal text-muted-foreground">
+                              {textoCancelacion(c)}
+                            </p>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell data-acciones="">
                         <div className="flex items-center justify-end gap-2">
                           {puedeGestionar && editable && (
                             <>

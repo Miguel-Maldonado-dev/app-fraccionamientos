@@ -28,6 +28,27 @@ describe('llamar', () => {
     vi.unstubAllEnvs()
   })
 
+  it('usa la llave de administración por omisión', async () => {
+    vi.stubEnv('ACCESS_CORE_API_KEY_APERTURAS', 'acc_aperturas')
+    fetchMock.mockResolvedValue(respuesta({ data: [] }))
+    await llamar('GET', '/x')
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer acc_x')
+  })
+
+  it('aperturas usa su llave propia', async () => {
+    vi.stubEnv('ACCESS_CORE_API_KEY_APERTURAS', 'acc_aperturas')
+    fetchMock.mockResolvedValue(respuesta({ data: {} }))
+    await llamar('POST', '/open', { llave: 'aperturas' })
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer acc_aperturas')
+  })
+
+  it('aperturas sin llave propia usa la de administración', async () => {
+    vi.stubEnv('ACCESS_CORE_API_KEY_APERTURAS', '')
+    fetchMock.mockResolvedValue(respuesta({ data: {} }))
+    await llamar('POST', '/open', { llave: 'aperturas' })
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer acc_x')
+  })
+
   it('manda autorización, content-type e idempotency-key a la ruta correcta', async () => {
     fetchMock.mockResolvedValue(respuesta({ data: { id: '1' }, revision: 3 }, { status: 201 }))
     await llamar('POST', '/installations/abc/holders', { cuerpo: { name: 'x' }, idempotencyKey: 'k1' })

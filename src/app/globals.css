@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Nota: `text-secondary-foreground` es el color de texto secundario (--text-secondary); `bg-secondary` es blanco. */
 @theme inline {
   --color-background: var(--background);
@@ -156,6 +158,81 @@
   --sidebar-ring: #087BE8;
 }
 
+/* Tema oscuro: azul marino profundo de la marca, tarjetas un poco más claras, texto claro y
+   colores de estado ajustados para leerse sobre fondo oscuro. `--brand-navy` se usa como color de
+   títulos, por eso aquí es claro. */
+.dark {
+  color-scheme: dark;
+  --background: #0B1422;
+  --foreground: #F8FAFC;
+  --card: #142235;
+  --card-foreground: #F8FAFC;
+  --popover: #142235;
+  --popover-foreground: #F8FAFC;
+  --primary: #087BE8;
+  --primary-hover: #2A8EEC;
+  --primary-light: #11304F;
+  --primary-foreground: #FFFFFF;
+  --brand-primary: #087BE8;
+  --brand-navy: #F8FAFC;
+  --brand-aqua: #00C7C7;
+  --brand-blue-mid: #3AA0D6;
+  --tertiary: #0E3440;
+  --tertiary-foreground: #5FDCE6;
+  --secondary: #142235;
+  --secondary-foreground: #F8FAFC;
+  --text-secondary: #AFC2D8;
+  --muted: #1B2C42;
+  --muted-foreground: #AFC2D8;
+  --accent: #1B2C42;
+  --accent-foreground: #F8FAFC;
+  --destructive: #D64545;
+  --border: #304155;
+  --input: #304155;
+  --ring: #087BE8;
+  --success: #2FC285;
+  --success-foreground: #5EDBA6;
+  --success-light: #0E3A2C;
+  --danger: #D64545;
+  --danger-foreground: #FF9A9A;
+  --danger-light: #43181E;
+  --warning: #F2B455;
+  --warning-foreground: #F7C979;
+  --warning-light: #3D2C10;
+  --info: #087BE8;
+  --info-foreground: #8CC2FA;
+  --info-light: #11304F;
+  --neutral: #AFC2D8;
+  --neutral-foreground: #B9C7D9;
+  --neutral-light: #1B2C42;
+  --avatar-1-bg: #12402A;
+  --avatar-1-fg: #86EFAC;
+  --avatar-2-bg: #15306A;
+  --avatar-2-fg: #93C5FD;
+  --avatar-3-bg: #2E2366;
+  --avatar-3-fg: #C4B5FD;
+  --avatar-4-bg: #48330C;
+  --avatar-4-fg: #FCD34D;
+  --avatar-5-bg: #4A1730;
+  --avatar-5-fg: #F9A8D4;
+  --avatar-6-bg: #243247;
+  --avatar-6-fg: #D1D5DB;
+  --chart-1: #087BE8;
+  --chart-2: #00C7C7;
+  --chart-3: #AFC2D8;
+  --chart-4: #F2B455;
+  --chart-5: #F06B6B;
+  --shadow-elevated: 0 4px 16px rgb(0 0 0 / 0.45);
+  --sidebar: #071F49;
+  --sidebar-foreground: #F8FAFC;
+  --sidebar-primary: #087BE8;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #142235;
+  --sidebar-accent-foreground: #F8FAFC;
+  --sidebar-border: #304155;
+  --sidebar-ring: #087BE8;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -168,5 +245,87 @@
   }
   h1, h2, h3, h4 {
     @apply font-heading text-brand-navy;
+  }
+}
+
+/* Tablas dentro de tarjetas que en celular (< sm) se muestran como lista de tarjetas:
+   cada fila es una tarjeta y cada celda "etiqueta: valor" (etiqueta en `data-label`).
+   La celda con `data-titulo` encabeza la tarjeta, sin etiqueta. Desde `sm` es tabla normal. */
+@media (width < 40rem) {
+  /* La tarjeta contenedora desaparece: cada fila ya es una tarjeta. */
+  [data-slot="card"]:has(.tabla-tarjetas) {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  [data-slot="card"]:has(.tabla-tarjetas) > div,
+  [data-slot="card"]:has(.tabla-tarjetas) div:has(> [data-slot="table-container"]) {
+    padding-inline: 0;
+  }
+  .tabla-tarjetas,
+  .tabla-tarjetas tbody {
+    display: block;
+    width: 100%;
+  }
+  .tabla-tarjetas thead {
+    display: none;
+  }
+  .tabla-tarjetas tr {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    margin-bottom: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+  }
+  .tabla-tarjetas tr:last-child {
+    margin-bottom: 0;
+  }
+  /* Las columnas que la tabla oculta en pantallas chicas (`hidden`) tampoco van en la tarjeta. */
+  .tabla-tarjetas td:not(.hidden) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: auto;
+    max-width: none;
+    padding: 0.375rem 0;
+    white-space: normal;
+    text-align: right;
+  }
+  .tabla-tarjetas td > * {
+    min-width: 0;
+  }
+  .tabla-tarjetas td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--text-secondary);
+    text-align: left;
+  }
+  .tabla-tarjetas td[data-titulo] {
+    order: -1;
+    justify-content: flex-start;
+    padding-bottom: 0.5rem;
+    font-weight: 600;
+    text-align: left;
+  }
+  .tabla-tarjetas td[data-titulo]::before {
+    content: none;
+  }
+  .tabla-tarjetas td[data-acciones] {
+    order: 99;
+    justify-content: flex-end;
+    margin-top: 0.25rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+  }
+  .tabla-tarjetas td:empty,
+  .tabla-tarjetas td[data-oculto-tarjeta],
+  .tabla-tarjetas td[data-acciones]:not(:has(button, a)) {
+    display: none;
   }
 }

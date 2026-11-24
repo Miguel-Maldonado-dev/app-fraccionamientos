@@ -12,7 +12,6 @@ type Admin = SupabaseClient<Database>
 
 export const PASSWORD_MIN = 8
 /** Duración del ban al desactivar una cuenta (~100 años): Supabase Auth no tiene ban permanente. */
-const BAN_INDEFINIDO = '876000h'
 
 export function passwordValida(password: string): boolean {
   return password.length >= PASSWORD_MIN
@@ -85,22 +84,21 @@ export async function obtenerOCrearCuenta(
 }
 
 /**
- * Si la cuenta ya no está vinculada a ningún residente, la desactiva y la banea. Supabase no permite
- * cerrar las sesiones de un usuario por id (`auth.admin.signOut` pide su JWT): el ban impide
- * renovar la sesión, y el token de acceso vigente caduca solo.
+ * Borra el usuario de Auth (y en cascada su `cuentas_residente`, dispositivo e intentos) si ya no es
+ * residente de ningún domicilio. Nunca borra a quien tiene perfil de personal (`perfiles`).
+ * Devuelve si lo borró.
  */
-export async function desactivarSiSinDomicilios(admin: Admin, userId: string): Promise<void> {
-  const { count, error } = await admin
-    .from('residentes')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
+export async function eliminarCuentaSiSinDomicilios(admin: Admin, userId: string): Promise<boolean> {
+  const [{ count: residencias, error: errRes }, { count: perfiles, error: errPerf }] = await Promise.all([
+    admin.from('residentes').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+    admin.from('perfiles').select('id', { count: 'exact', head: true }).eq('id', userId),
+  ])
+  if (errRes) throw new Error(errRes.message)
+  if (errPerf) throw new Error(errPerf.message)
+  if ((residencias ?? 0) > 0 || (perfiles ?? 0) > 0) return false
+  const { error } = await admin.auth.admin.deleteUser(userId)
   if (error) throw new Error(error.message)
-  if ((count ?? 0) > 0) return
-
-  const { error: updError } = await admin.from('cuentas_residente').update({ activo: false }).eq('user_id', userId)
-  if (updError) throw new Error(updError.message)
-  const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: BAN_INDEFINIDO })
-  if (banError) throw new Error(banError.message)
+  return true
 }
 
 export async function restablecerPassword(admin: Admin, userId: string, password: string): Promise<ActionResult> {

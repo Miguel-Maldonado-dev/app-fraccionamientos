@@ -176,6 +176,26 @@ describe('procesarSincronizaciones', () => {
     expect(fila(db, tj.id).intentos).toBe(0)
   })
 
+  it('domicilio borrar se procesa aunque el domicilio ya no exista; sus otras tareas quedan omitidas', async () => {
+    const tj = crearTj(10)
+    const borrar = tarea({ entidad: 'domicilio', operacion: 'borrar', entidad_id: 1, carga: { titular_id: 'h1' } })
+    const db = montar([tj, borrar], { domicilios: [] })
+    const r = await procesarSincronizaciones({ ahora })
+    expect(api.borrarTitular).toHaveBeenCalledWith('inst-1', 'h1', borrar.id)
+    expect(crearTarjeta).not.toHaveBeenCalled()
+    expect(fila(db, borrar.id).estado).toBe('ok')
+    expect(fila(db, tj.id)).toMatchObject({ estado: 'ok', ultimo_error: 'Omitida: el domicilio se eliminó', intentos: 0 })
+    expect(r.procesadas).toBe(1)
+  })
+
+  it('un domicilio crear pendiente de un domicilio eliminado queda omitido sin crear el titular', async () => {
+    const crear = tarea({ entidad: 'domicilio', operacion: 'crear', carga: { name: 'x', address: 'x', notes: '' } })
+    const db = montar([crear], { domicilios: [] })
+    await procesarSincronizaciones({ ahora })
+    expect(api.crearTitular).not.toHaveBeenCalled()
+    expect(fila(db, crear.id)).toMatchObject({ estado: 'ok', ultimo_error: 'Omitida: el domicilio se eliminó', intentos: 0 })
+  })
+
   it('una tarjeta con 409 pasa a error y otra del mismo domicilio sí se procesa', async () => {
     crearTarjeta.mockRejectedValueOnce(new AccessCoreError(409, 'conflict', 'La tarjeta ya existe'))
     const a = crearTj(10)

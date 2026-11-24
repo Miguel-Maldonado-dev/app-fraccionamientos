@@ -1,10 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { RoleName } from '@/lib/constants'
+import type { Rol } from '@/lib/constants'
 import type { Database } from '@/lib/supabase/types'
 
 export type DatosAltaUsuario = {
-  fraccionamientoId: number
-  rol: RoleName
+  /** `null` para usuarios de la consola (super admin o soporte). */
+  fraccionamientoId: number | null
+  rol: Rol
   nombre: string
   email: string
   password: string

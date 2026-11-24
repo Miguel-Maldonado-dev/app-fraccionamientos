@@ -34,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar user={shellUser} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AppBar user={shellUser} />
-        <main className="mx-auto w-full max-w-[1400px] p-4 md:p-6 lg:p-8">{children}</main>
+        <main className="isolate mx-auto w-full max-w-[1400px] p-4 md:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   )

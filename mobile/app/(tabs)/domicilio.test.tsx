@@ -12,18 +12,27 @@ const auth = supabase.auth as unknown as Record<string, jest.Mock>
 const from = supabase.from as unknown as jest.Mock
 const fetchMock = jest.fn()
 
-const yo = (principal: boolean) => ({
+const yo = (principal: boolean, max?: number) => ({
   telefono: '3300000001',
-  domicilios: [{ id: 12, direccion: 'Calle Demo 1', fraccionamiento: 'Fracc Demo', es_principal: principal, nombre: 'Ana' }],
+  domicilios: [
+    {
+      id: 12,
+      direccion: 'Calle Demo 1',
+      fraccionamiento: 'Fracc Demo',
+      es_principal: principal,
+      nombre: 'Ana',
+      ...(max !== undefined && { max_residentes: max }),
+    },
+  ],
 })
 const residentes = [
   { id: 1, nombre: 'Ana', telefono: '3300000001', es_principal: true, con_acceso: true },
   { id: 2, nombre: 'Beto', telefono: '3300000002', es_principal: false, con_acceso: true },
 ]
 
-function servir(principal = true) {
+function servir(principal = true, max?: number) {
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
-    if (url.endsWith('/api/app/yo')) return respuesta(200, yo(principal))
+    if (url.endsWith('/api/app/yo')) return respuesta(200, yo(principal, max))
     if (url.endsWith('/residentes/2') && init?.method === 'DELETE') return new Response(null, { status: 204 })
     if (url.endsWith('/residentes')) return respuesta(200, residentes)
     return respuesta(404, { error: 'x' })
@@ -95,6 +104,25 @@ test('residentes con cantidad', async () => {
   servir()
   await montar()
   expect(screen.getByText('Residentes · 2')).toBeTruthy()
+})
+
+test('con tope del servidor: "N de M" y agregar pasa el conteo', async () => {
+  servir(true, 5)
+  await montar()
+  expect(screen.getByText('Residentes · 2 de 5')).toBeTruthy()
+  await fireEvent.press(screen.getByText('+ Agregar'))
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/residentes/agregar',
+    params: { domicilio: '12', total: '2', max: '5' },
+  })
+})
+
+test('en el tope no ofrece agregar', async () => {
+  servir(true, 2)
+  await montar()
+  expect(screen.getByText('Residentes · 2 de 2 (máximo alcanzado)')).toBeTruthy()
+  expect(screen.queryByText('+ Agregar')).toBeNull()
+  expect(screen.getByText('Máximo de 2 residentes alcanzado.')).toBeTruthy()
 })
 
 test('no principal no ve agregar ni quitar', async () => {

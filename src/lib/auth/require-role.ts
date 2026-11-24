@@ -1,5 +1,5 @@
 import { estadoAcceso, getCurrentUser, getTenantContext, type CurrentUser } from '@/lib/auth/tenant-context'
-import type { RoleName } from '@/lib/constants'
+import { COBRANZA, SOPORTE, SUPER_ADMIN, type RoleName } from '@/lib/constants'
 
 export class AuthorizationError extends Error {
   readonly code: 'NO_SESSION' | 'FORBIDDEN'
@@ -30,12 +30,32 @@ export async function requireRole(...roles: RoleName[]): Promise<CurrentUser> {
 }
 
 /**
- * Exige al super admin activo de la plataforma. Sin sesión lanza `AuthorizationError('NO_SESSION')`;
+ * Exige un usuario activo de la plataforma con acceso a la operación (super admin o soporte; cobranza no). Sin sesión lanza `AuthorizationError('NO_SESSION')`;
  * con cualquier otro estado (incluido un super admin inactivo) lanza `AuthorizationError('FORBIDDEN')`.
  */
 export async function requireSuperAdmin(): Promise<{ id: string; email: string }> {
   const ctx = await getTenantContext()
   if (!ctx) throw new AuthorizationError('NO_SESSION')
-  if (estadoAcceso(ctx) !== 'super_admin') throw new AuthorizationError('FORBIDDEN')
+  if (estadoAcceso(ctx) !== 'super_admin' || (ctx.perfil?.rol !== SUPER_ADMIN && ctx.perfil?.rol !== SOPORTE)) {
+    throw new AuthorizationError('FORBIDDEN')
+  }
+  return { id: ctx.userId, email: ctx.email }
+}
+
+/** Cobranza de la plataforma: super admin o cobranza (soporte no). */
+export async function requireCobranza(): Promise<{ id: string; email: string }> {
+  const ctx = await getTenantContext()
+  if (!ctx) throw new AuthorizationError('NO_SESSION')
+  if (estadoAcceso(ctx) !== 'super_admin' || (ctx.perfil?.rol !== SUPER_ADMIN && ctx.perfil?.rol !== COBRANZA)) {
+    throw new AuthorizationError('FORBIDDEN')
+  }
+  return { id: ctx.userId, email: ctx.email }
+}
+
+/** Solo el super admin (no soporte): administra a los usuarios de la consola. */
+export async function requireSuperAdminEstricto(): Promise<{ id: string; email: string }> {
+  const ctx = await getTenantContext()
+  if (!ctx) throw new AuthorizationError('NO_SESSION')
+  if (estadoAcceso(ctx) !== 'super_admin' || ctx.perfil?.rol !== SUPER_ADMIN) throw new AuthorizationError('FORBIDDEN')
   return { id: ctx.userId, email: ctx.email }
 }

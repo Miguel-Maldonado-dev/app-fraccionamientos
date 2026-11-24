@@ -80,7 +80,7 @@ export function PagosView({ rows }: { rows: PagoInfo[] }) {
           id="pagos-concepto"
           label="Concepto"
           icon={Tag}
-          allLabel="Todos los conceptos"
+          allLabel="Todos"
           value={concepto}
           onChange={setConcepto}
           options={conceptoOptions}

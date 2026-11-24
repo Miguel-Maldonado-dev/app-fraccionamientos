@@ -4,12 +4,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { FraccionamientosTable } from './fraccionamientos-table'
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
+vi.mock('@/features/fraccionamientos/eliminar-actions', () => ({ eliminarFraccionamiento: vi.fn(), resumenEliminarFraccionamiento: vi.fn(() => new Promise(() => {})) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }))
 vi.mock('../actions', () => ({ crearFraccionamiento: vi.fn(), actualizarFraccionamiento: vi.fn() }))
 
 const rows = [
-  { id: 1, nombre: 'Lago Amadeo', slug: 'lago-amadeo', activo: true, instalacionId: null, instalacionNombre: null, usuarios: 3, domicilios: 120 },
-  { id: 2, nombre: 'Los Pinos', slug: 'los-pinos', activo: false, instalacionId: null, instalacionNombre: null, usuarios: 1, domicilios: 8 },
+  { id: 1, nombre: 'Lago Amadeo', slug: 'lago-amadeo', activo: true, instalacionId: null, instalacionNombre: null, usuarios: 3, domicilios: 120, maxDomicilios: 150 },
+  { id: 2, nombre: 'Los Pinos', slug: 'los-pinos', activo: false, instalacionId: null, instalacionNombre: null, usuarios: 1, domicilios: 8, maxDomicilios: 150 },
 ]
 
 describe('FraccionamientosTable', () => {
@@ -33,6 +34,25 @@ describe('FraccionamientosTable', () => {
     push.mockClear()
     await userEvent.click(screen.getByRole('button', { name: 'Editar Los Pinos' }))
     expect(push).not.toHaveBeenCalled()
+  })
+
+  it('menú ⋯ → Eliminar abre la confirmación sin navegar', async () => {
+    const user = userEvent.setup()
+    push.mockClear()
+    render(<FraccionamientosTable rows={rows} instalaciones={[]} />)
+    await user.click(screen.getByRole('button', { name: 'Acciones de Los Pinos' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Eliminar' }))
+    expect(await screen.findByRole('alertdialog', { name: 'Eliminar fraccionamiento' })).toBeInTheDocument()
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('filtra por estado activo/inactivo', async () => {
+    const user = userEvent.setup()
+    render(<FraccionamientosTable rows={rows} instalaciones={[]} />)
+    await user.click(screen.getByLabelText('Estado'))
+    await user.click(await screen.findByRole('option', { name: 'Inactivos' }))
+    expect(screen.queryByRole('link', { name: 'Lago Amadeo' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Los Pinos' })).toBeInTheDocument()
   })
 
   it('sin filas muestra el estado vacío', () => {

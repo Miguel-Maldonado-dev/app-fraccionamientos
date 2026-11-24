@@ -6,20 +6,20 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 vi.mock('../actions', () => ({ crearFraccionamiento: vi.fn(), actualizarFraccionamiento: vi.fn() }))
 
 const rows = [
-  { id: 1, nombre: 'Lago Amadeo', activo: true, domicilios: 120, residentes: 300, usuariosActivos: 3, tarjetas: 40, telefonos: 55 },
-  { id: 2, nombre: 'Los Pinos', activo: false, domicilios: 8, residentes: 9, usuariosActivos: 1, tarjetas: 2, telefonos: 3 },
+  { id: 1, nombre: 'Lago Amadeo', activo: true, domicilios: 120, residentes: 300, usuariosActivos: 3, tarjetas: 40, controles: 55 },
+  { id: 2, nombre: 'Los Pinos', activo: false, domicilios: 8, residentes: 9, usuariosActivos: 1, tarjetas: 2, controles: 3 },
 ]
 
 describe('MetricasPlataforma', () => {
   it('muestra las seis tarjetas y una fila por fraccionamiento', () => {
     render(<MetricasPlataforma rows={rows} />)
     const valor = (label: string) => screen.getAllByText(label)[0].parentElement!.textContent
-    expect(valor('Fraccionamientos')).toContain('1 de 2')
+    expect(valor('Fraccionamientos')).toContain('2')
     expect(valor('Domicilios')).toContain('128')
     expect(valor('Residentes')).toContain('309')
     expect(valor('Usuarios activos')).toContain('4')
     expect(valor('Tarjetas de acceso')).toContain('42')
-    expect(valor('Teléfonos de acceso')).toContain('58')
+    expect(valor('Controles de acceso')).toContain('58')
     expect(screen.getByText('Por fraccionamiento')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Lago Amadeo' })).toHaveAttribute('href', '/admin/fraccionamientos/1')
     const fila = screen.getByRole('row', { name: /Lago Amadeo/ })

@@ -7,12 +7,25 @@ import type { Database } from '@/lib/supabase/types'
 export type ResultadoAuthApp =
   | { ok: true; userId: string; supabase: SupabaseClient<Database> }
   | { ok: false; status: 401 | 400 | 500 }
-  | { ok: false; status: 403; codigo: 'otro_dispositivo' }
+  | { ok: false; status: 403; codigo: 'otro_dispositivo' | 'cambiar_password' }
 
 const NO_AUTORIZADO = { ok: false, status: 401 } as const
 const SIN_DISPOSITIVO = { ok: false, status: 400 } as const
 const OTRO_DISPOSITIVO = { ok: false, status: 403, codigo: 'otro_dispositivo' } as const
 const ERROR_DISPOSITIVO = { ok: false, status: 500 } as const
+const CAMBIAR_PASSWORD = { ok: false, status: 403, codigo: 'cambiar_password' } as const
+
+export const MENSAJE_CAMBIAR_PASSWORD = 'Debes cambiar tu contraseña'
+/** Única ruta permitida mientras la cuenta tenga `debe_cambiar_password`. */
+const RUTA_PASSWORD = '/api/app/password'
+
+const esCambioPassword = (request: Request) => {
+  try {
+    return request.method === 'POST' && new URL(request.url).pathname.replace(/\/+$/, '') === RUTA_PASSWORD
+  } catch {
+    return false
+  }
+}
 
 export const MENSAJE_OTRO_DISPOSITIVO =
   'Esta cuenta está ligada a otro dispositivo. Pide a la administración que la desligue.'
@@ -24,6 +37,8 @@ const limpiar = (valor: string | null) =>
  * Autentica a un residente de la app móvil por `Authorization: Bearer <token>`. Devuelve un
  * cliente que actúa con el token (RLS del residente). Exige cuenta de residente activa y el header
  * `X-Device-Id`: el primer dispositivo que llega queda ligado a la cuenta (service-role); otro ⇒ 403.
+ * Sin domicilio en un fraccionamiento activo ⇒ 401 (la app cierra la sesión).
+ * Si la cuenta tiene `debe_cambiar_password` ⇒ 403 `cambiar_password`, salvo en `POST /api/app/password`.
  */
 export async function autenticarResidente(request: Request): Promise<ResultadoAuthApp> {
   const header = request.headers.get('authorization') ?? ''
@@ -42,13 +57,21 @@ export async function autenticarResidente(request: Request): Promise<ResultadoAu
     const userId = data.user.id
     const { data: cuenta, error: errCuenta } = await supabase
       .from('cuentas_residente')
-      .select('activo')
+      .select('activo, debe_cambiar_password')
       .eq('user_id', userId)
       .maybeSingle()
     if (errCuenta || !cuenta?.activo) return NO_AUTORIZADO
+    // Sin domicilios visibles (RLS solo muestra los de fraccionamientos activos) ⇒ sin acceso: la app
+    // cierra la sesión. Cubre el fraccionamiento desactivado.
+    const { count: domicilios, error: errDom } = await supabase
+      .from('residentes')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+    if (errDom || !domicilios) return NO_AUTORIZADO
     const nombre = limpiar(request.headers.get('x-device-name')).slice(0, 80).trim() || null
     const ligado = await verificarDispositivo(userId, deviceId, nombre)
     if (ligado !== true) return ligado
+    if (cuenta.debe_cambiar_password && !esCambioPassword(request)) return CAMBIAR_PASSWORD
     return { ok: true, userId, supabase }
   } catch {
     return NO_AUTORIZADO
@@ -77,7 +100,10 @@ async function verificarDispositivo(userId: string, deviceId: string, nombre: st
 
 /** Respuesta JSON para un `autenticarResidente` fallido. */
 export function respuestaAuth(auth: Extract<ResultadoAuthApp, { ok: false }>): Response {
-  if (auth.status === 403) return Response.json({ error: MENSAJE_OTRO_DISPOSITIVO, codigo: auth.codigo }, { status: 403 })
+  if (auth.status === 403) {
+    const error = auth.codigo === 'cambiar_password' ? MENSAJE_CAMBIAR_PASSWORD : MENSAJE_OTRO_DISPOSITIVO
+    return Response.json({ error, codigo: auth.codigo }, { status: 403 })
+  }
   if (auth.status === 400) return jsonError(400, 'Falta el header X-Device-Id')
   if (auth.status === 500) return jsonError(500, 'No se pudo verificar el dispositivo')
   return jsonError(401, 'No autorizado')

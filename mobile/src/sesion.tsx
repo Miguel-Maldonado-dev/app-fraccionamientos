@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { almacen } from './lib/almacen'
-import { alRechazarSesion, ApiError } from './lib/api'
+import { alRechazarSesion, ApiError, esCambioPassword } from './lib/api'
 import {
   cargarYo,
   debeCerrarSesion,
@@ -19,6 +19,10 @@ type Sesion = {
   errorInicio: string | null
   /** Motivo por el que se cerró la sesión sola (401 / otro dispositivo), para mostrarlo en el login. */
   aviso: string | null
+  /** La cuenta tiene contraseña temporal: solo se permite la pantalla "Crea tu contraseña". */
+  cambiarPassword: boolean
+  /** Tras guardar la contraseña nueva: quita el bloqueo y carga `/yo`. */
+  passwordCambiada: () => Promise<void>
   reintentar: () => Promise<void>
   entrar: (telefono: string, password: string) => Promise<ResultadoEntrar>
   salir: () => Promise<void>
@@ -41,11 +45,14 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   const [errorInicio, setErrorInicio] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [cambiarPassword, setCambiarPassword] = useState(false)
 
   // Cualquier llamada a la API que la rechace (401 definitivo / otro_dispositivo) cierra la sesión.
   useEffect(
     () =>
       alRechazarSesion((e) => {
+        if (esCambioPassword(e)) return setCambiarPassword(true)
+        setCambiarPassword(false)
         setAviso(mensajeDeErrorYo(e))
         setYo(null)
         supabase.auth.signOut().catch(() => {})
@@ -59,6 +66,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     try {
       setYo(await cargarYo())
     } catch (e) {
+      if (esCambioPassword(e)) return setCambiarPassword(true)
       if (debeCerrarSesion(e)) return // el manejador de alRechazarSesion ya cerró la sesión
       else setErrorInicio(e instanceof ApiError && e.status !== 0 && e.status < 500 ? e.mensaje : MENSAJE_SIN_CONEXION)
     }
@@ -82,7 +90,10 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     })()
     const { data } = supabase.auth.onAuthStateChange((_evento, s) => {
       setSession(s)
-      if (!s) setYo(null)
+      if (!s) {
+        setYo(null)
+        setCambiarPassword(false)
+      }
     })
     return () => {
       vivo = false
@@ -94,14 +105,20 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     const r = await entrarApi(telefono, password)
     setAviso(null) // el login muestra su propio mensaje
     if (r.ok) setYo(r.yo)
+    setCambiarPassword(!r.ok && r.cambiarPassword === true)
     return r
   }, [])
   const salir = useCallback(async () => {
     setAviso(null)
     await supabase.auth.signOut()
     setYo(null)
+    setCambiarPassword(false)
   }, [])
   const recargarYo = useCallback(async () => setYo(await cargarYo()), [])
+  const passwordCambiada = useCallback(async () => {
+    setCambiarPassword(false)
+    setYo(await cargarYo())
+  }, [])
   const reintentar = cargarInicial
 
   const domicilios = useMemo(() => yo?.domicilios ?? [], [yo])
@@ -113,7 +130,19 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <SesionContext.Provider value={{ cargando, session, yo, errorInicio, aviso, reintentar, entrar, salir, recargarYo }}>
+    <SesionContext.Provider value={{
+        cargando,
+        session,
+        yo,
+        errorInicio,
+        aviso,
+        cambiarPassword,
+        passwordCambiada,
+        reintentar,
+        entrar,
+        salir,
+        recargarYo,
+      }}>
       <DomicilioContext.Provider value={{ domicilio, domicilios, seleccionar }}>{children}</DomicilioContext.Provider>
     </SesionContext.Provider>
   )

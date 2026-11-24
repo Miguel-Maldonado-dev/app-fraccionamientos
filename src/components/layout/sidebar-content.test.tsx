@@ -14,7 +14,7 @@ describe('SidebarContent', () => {
   it('muestra marca, usuario y rol', () => {
     render(<SidebarContent user={{ userName: 'Ana Pérez', roleName: 'administrador', fraccionamientoNombre: 'Fracc Demo', variante: 'fraccionamiento' }} />)
     expect(screen.getByRole('img', { name: 'WEADMI' })).toBeInTheDocument()
-    expect(screen.getByText('Fracc Demo')).toBeInTheDocument()
+    expect(screen.queryByText('Fracc Demo')).not.toBeInTheDocument()
     expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
     expect(screen.getByText('Administrador')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
@@ -24,9 +24,9 @@ describe('SidebarContent', () => {
     render(<SidebarContent user={{ userName: 'Ana', roleName: 'administrador', fraccionamientoNombre: 'Fracc Demo', variante: 'fraccionamiento' }} />)
     const link = screen.getByRole('link', { name: 'Domicilios' })
     expect(link).toHaveAttribute('aria-current', 'page')
-    expect(link).toHaveClass('bg-primary-light')
+    expect(link).toHaveClass('nav-activo')
     expect(screen.getByRole('link', { name: 'Pagos' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByRole('link', { name: 'Pagos' })).not.toHaveClass('bg-primary-light')
+    expect(screen.getByRole('link', { name: 'Pagos' })).not.toHaveClass('nav-activo')
   })
 
   it('con rol Comite no hay enlace Usuarios', () => {
@@ -37,7 +37,7 @@ describe('SidebarContent', () => {
   it('variante plataforma: subtítulo, rol y menú de consola con el ítem activo correcto', () => {
     pathname.value = '/admin/fraccionamientos/5'
     render(<SidebarContent user={{ userName: 'Root', roleName: null, fraccionamientoNombre: '', variante: 'plataforma' }} />)
-    expect(screen.getByText('Consola de plataforma')).toBeInTheDocument()
+    expect(screen.queryByText('Consola de plataforma')).not.toBeInTheDocument()
     expect(screen.getByText('Super admin')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Fraccionamientos' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Inicio' })).not.toHaveAttribute('aria-current')

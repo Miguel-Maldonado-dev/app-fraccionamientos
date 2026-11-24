@@ -23,6 +23,28 @@ describe('sincronizarTelefonoAcceso', () => {
     ])
   })
 
+  test('en el tope de teléfonos del domicilio devuelve el aviso sin fallar', async () => {
+    const ta = [
+      fakeQuery({ data: [] }),
+      fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de teléfonos (4).' } }),
+    ]
+    const s = fakeSupabase({
+      domicilio_concepto: fakeQuery({ data: { concepto_id: 3 } }),
+      concepto_pago_acceso: fakeQuery({ data: { medios: ['telefono'] } }),
+      telefonos_acceso: ta,
+    })
+    expect(await sincronizarTelefonoAcceso(s as never, base)).toEqual({ telefonoOmitido: true, max: 4 })
+  })
+
+  test('otro error al insertar se lanza', async () => {
+    const s = fakeSupabase({
+      domicilio_concepto: fakeQuery({ data: { concepto_id: 3 } }),
+      concepto_pago_acceso: fakeQuery({ data: { medios: ['telefono'] } }),
+      telefonos_acceso: [fakeQuery({ data: [] }), fakeQuery({ error: { code: '23505', message: 'dup' } })],
+    })
+    await expect(sincronizarTelefonoAcceso(s as never, base)).rejects.toThrow('dup')
+  })
+
   test('es idempotente: si ya está registrado no lo duplica', async () => {
     const { s, ta } = cliente(['telefono'], [{ id: 1 }])
     await sincronizarTelefonoAcceso(s, base)

@@ -28,7 +28,7 @@ import {
   generarPinDomicilioEnFraccionamiento,
   quitarPinDomicilioEnFraccionamiento,
 } from '@/features/fraccionamientos/operacion-actions'
-import { getFraccionamiento } from '@/features/fraccionamientos/queries'
+import { getFraccionamiento, getLimitesDomicilio } from '@/features/fraccionamientos/queries'
 import { domicilioSincronizado, getPinDomicilio } from '@/features/pin/queries'
 import { ResidentesSection } from '@/features/residentes/components/residentes-section'
 import { listResidentesDomicilio } from '@/features/residentes/queries'
@@ -61,17 +61,27 @@ export default async function DomicilioConsolaPage({
 
   // Sin permiso de acceso: su nombre (p. ej. "Morosos") revelaría el estado de pago, que la consola nunca muestra.
   // El super admin sí ve el PIN (como administrador y tesorero).
-  const [telefonos, tarjetas, controles, botonesConfigurados, pin, sincronizado, residentes, estadoDom] =
-    await Promise.all([
-      listTelefonos(supabase, domicilioId),
-      listTarjetas(supabase, domicilioId),
-      listControles(supabase, domicilioId),
-      listBotonesConfigurados(supabase, fid),
-      getPinDomicilio(supabase, domicilioId),
-      domicilioSincronizado(supabase, domicilioId),
-      listResidentesDomicilio(supabase, domicilioId),
-      estadoDomicilio(supabase, fid, domicilioId, { consola: true }),
-    ])
+  const [
+    telefonos,
+    tarjetas,
+    controles,
+    botonesConfigurados,
+    pin,
+    sincronizado,
+    residentes,
+    estadoDom,
+    limites,
+  ] = await Promise.all([
+    listTelefonos(supabase, domicilioId),
+    listTarjetas(supabase, domicilioId),
+    listControles(supabase, domicilioId),
+    listBotonesConfigurados(supabase, fid),
+    getPinDomicilio(supabase, domicilioId),
+    domicilioSincronizado(supabase, domicilioId),
+    listResidentesDomicilio(supabase, domicilioId),
+    estadoDomicilio(supabase, fid, domicilioId, { consola: true }),
+    getLimitesDomicilio(supabase, fid),
+  ])
   const [estados, estadosControles] = await Promise.all([
     estadoDeEntidades(
       supabase,
@@ -136,6 +146,7 @@ export default async function DomicilioConsolaPage({
         estados={estados}
         estadosControles={estadosControles}
         pin={{ valor: pin, sincronizado }}
+        limites={limites}
         acciones={{
           crearTelefono: crearTelefonoEnFraccionamiento.bind(null, fid),
           actualizarTelefono: actualizarTelefonoEnFraccionamiento.bind(null, fid),
@@ -155,6 +166,7 @@ export default async function DomicilioConsolaPage({
       <ResidentesSection
         domicilioId={domicilioId}
         residentes={residentes}
+        max={limites.maxResidentes}
         acciones={{
           crear: crearResidenteEnFraccionamiento.bind(null, fid),
           actualizar: actualizarResidenteEnFraccionamiento.bind(null, fid),

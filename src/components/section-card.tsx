@@ -26,8 +26,14 @@ export function SectionCard({
 }) {
   return (
     <Card className={cn('gap-0 py-0', className)}>
-      <div className={cn('flex justify-between gap-4 p-5', description ? 'items-start' : 'items-center')}>
-        <div className={cn('flex gap-3', Icon ? 'items-center' : 'items-start')}>
+      {/* En celular el título va arriba y las acciones debajo; desde `sm`, en la misma fila. */}
+      <div
+        className={cn(
+          'flex flex-col gap-3 p-5 sm:flex-row sm:justify-between sm:gap-4',
+          description ? 'sm:items-start' : 'sm:items-center',
+        )}
+      >
+        <div className={cn('flex min-w-0 gap-3', Icon ? 'items-center' : 'items-start')}>
           {Icon ? (
             <>
               <span
@@ -45,18 +51,22 @@ export function SectionCard({
           </div>
         </div>
         {stats ? (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
+          <div className="flex shrink-0 flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
             {stats ? (
-              <div data-slot="section-card-stats" className="flex items-center gap-3">
+              // Celular: los indicadores en columnas iguales de una sola fila; desde `sm`, en línea.
+              <div
+                data-slot="section-card-stats"
+                className="grid w-full auto-cols-fr grid-flow-col gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3"
+              >
                 {stats}
               </div>
             ) : null}
-            {stats && action ? <span aria-hidden="true" className="h-10 w-px bg-border" /> : null}
+            {stats && action ? <span aria-hidden="true" className="hidden h-10 w-px bg-border sm:block" /> : null}
             {action}
           </div>
-        ) : (
-          action
-        )}
+        ) : action ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>
+        ) : null}
       </div>
       <div data-slot="section-card-body" className={flush ? undefined : 'px-5 pb-5'}>
         {children}

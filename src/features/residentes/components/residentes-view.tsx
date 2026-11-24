@@ -57,8 +57,9 @@ export function ResidentesView({
           onChange={setQuery}
           placeholder="Buscar por nombre, teléfono o domicilio..."
         />
-        <div className="flex min-w-[240px] flex-col gap-1.5">
-          <Label id="res-dom-label" htmlFor="res-dom" className="text-xs font-medium text-muted-foreground">
+        {/* Celular: a todo el ancho (los domicilios pueden tener nombres largos). */}
+        <div className="col-span-2 flex min-w-0 flex-col gap-1 sm:min-w-[240px] sm:gap-1.5">
+          <Label id="res-dom-label" htmlFor="res-dom" className="text-[11px] font-medium text-muted-foreground sm:text-xs">
             Domicilio
           </Label>
           <SearchableSelect

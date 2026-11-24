@@ -102,7 +102,7 @@ select throws_ok(
   'P0001', null, 'cuota de otro fraccionamiento en el arreglo -> P0001');
 reset role;
 select set_config('request.jwt.claims', '', false);
-select is((select count(*) from public.cuotas where estatus_id = 4), 0::bigint, 'tras los errores ninguna cuota cambió');
+select is((select count(*) from public.cuotas where estatus_id = 4 and fraccionamiento_id in (tests.fid('fracc-a'), tests.fid('fracc-b'))), 0::bigint, 'tras los errores ninguna cuota cambió');
 
 -- Cancelar ene y feb ----------------------------------------------------------------------
 

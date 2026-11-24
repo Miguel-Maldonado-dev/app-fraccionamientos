@@ -17,12 +17,13 @@ function icono(Icono: LucideIcon) {
 }
 
 export default function TabsLayout() {
-  const { session, yo } = useSesion()
+  const { session, yo, cambiarPassword } = useSesion()
   const { bottom } = useSafeAreaInsets()
   const colores = useTema()
   const styles = useEstilos(crearEstilos)
   // Alto base 64 (con 12 arriba para bajar los íconos) + el área segura inferior.
   const pie = Math.max(bottom, 10)
+  if (session && cambiarPassword) return <Redirect href="/cambiar-password" />
   if (!session || !yo) return <Redirect href="/login" />
   return (
     <Tabs

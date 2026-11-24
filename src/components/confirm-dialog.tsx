@@ -23,15 +23,25 @@ export function ConfirmDialog({
   trigger,
   onConfirm,
   tone = 'danger',
+  open: openControlado,
+  onOpenChange,
 }: {
   title: string
   description: string
   confirmLabel?: string
-  trigger: ReactNode
+  /** Sin `trigger`, el diálogo se controla con `open` / `onOpenChange` (p. ej. desde un menú de fila). */
+  trigger?: ReactNode
   onConfirm: () => Promise<void> | void
   tone?: 'danger' | 'default'
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [openInterno, setOpenInterno] = useState(false)
+  const open = openControlado ?? openInterno
+  const setOpen = (v: boolean) => {
+    setOpenInterno(v)
+    onOpenChange?.(v)
+  }
   const [pending, setPending] = useState(false)
 
   async function handleConfirm() {
@@ -50,7 +60,7 @@ export function ConfirmDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+      {trigger ? <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger> : null}
       <AlertDialogContent>
         <div className="flex items-start gap-4">
           <div

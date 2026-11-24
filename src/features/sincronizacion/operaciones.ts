@@ -1,7 +1,8 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type * as AccessCore from '@/lib/access-core'
-import type { AccessCoreError, BotonCuerpo, Control } from '@/lib/access-core'
+import { AccessCoreError } from '@/lib/access-core'
+import type { BotonCuerpo, Control } from '@/lib/access-core'
 import type { Database, Json } from '@/lib/supabase/database.types'
 import type { Tarea } from './tipos'
 
@@ -92,7 +93,17 @@ const domicilioCrear: Operacion = async (ctx, tarea) => {
   if (dom?.titular_id) return
   const titular = await ctx.api.crearTitular(ctx.instalacionId, { kind: 'domicilio', ...cuerpoTitular(tarea) }, tarea.id)
   // Solo si sigue sin titular: no pisa uno guardado por otra corrida (p. ej. tras cambiar la instalación).
-  revisar(await ctx.admin.from('domicilios').update({ titular_id: titular.id }).eq('id', id).is('titular_id', null))
+  const filas = revisar(
+    await ctx.admin.from('domicilios').update({ titular_id: titular.id }).eq('id', id).is('titular_id', null).select('id'),
+  )
+  if ((filas ?? []).length > 0) return
+  // Sin filas: el domicilio se eliminó mientras se creaba (o ya tenía otro titular). Se borra el recién
+  // creado para no dejarlo huérfano; un 404 es que ya no existe.
+  try {
+    await ctx.api.borrarTitular(ctx.instalacionId, titular.id, `${tarea.id}:huerfano`)
+  } catch (e) {
+    if (!(e instanceof AccessCoreError && e.status === 404)) throw e
+  }
 }
 
 const domicilioActualizar: Operacion = async (ctx, tarea) => {
@@ -100,59 +111,84 @@ const domicilioActualizar: Operacion = async (ctx, tarea) => {
   await ctx.api.editarTitular(ctx.instalacionId, titular, cuerpoTitular(tarea), tarea.id)
 }
 
-/** Agrega el titular al perfil deseado y lo quita de los demás, con un PUT por perfil tocado. */
+/** Veces que `asignar` reaplica si el permiso deseado cambió mientras se procesaba (p. ej. ajuste puesto y quitado). */
+const MAX_REAPLICAR = 3
+
+/**
+ * Agrega el titular al perfil deseado y lo quita de los demás, con un PUT por perfil tocado. Al terminar vuelve
+ * a leer el deseado: si cambió mientras se trabajaba (un ajuste manual puesto y quitado rápido no encola otra
+ * tarea porque el asignado aún no cambiaba), lo aplica de nuevo para no dejar en access-core un permiso viejo.
+ */
 const domicilioAsignar: Operacion = async (ctx, tarea) => {
   const id = domicilioId(tarea)
   const titular = await titularDe(ctx, tarea)
-  const deseado = revisar(await ctx.admin.rpc('perfil_deseado', { p_domicilio_id: id })) ?? null
-  const perfiles = await ctx.api.listarPerfiles(ctx.instalacionId)
-  // Error simple (no AccessCoreError): no se reintenta. Se revisa antes de tocar ningún perfil.
-  if (deseado != null && !perfiles.some((p) => p.id === deseado)) throw new Error(MSG_PERFIL_INEXISTENTE)
-  for (const p of perfiles) {
-    const loTiene = p.holder_ids.includes(titular)
-    if (p.id === deseado && !loTiene) {
-      await ctx.api.asignarTitulares(ctx.instalacionId, p.id, [...p.holder_ids, titular], `${tarea.id}:${p.id}`)
-    } else if (p.id !== deseado && loTiene) {
-      const resto = p.holder_ids.filter((h) => h !== titular)
-      await ctx.api.asignarTitulares(ctx.instalacionId, p.id, resto, `${tarea.id}:${p.id}`)
+  const leerDeseado = async () => revisar(await ctx.admin.rpc('perfil_deseado', { p_domicilio_id: id })) ?? null
+  let deseado = await leerDeseado()
+  for (let intento = 1; ; intento++) {
+    const perfiles = await ctx.api.listarPerfiles(ctx.instalacionId)
+    // Error simple (no AccessCoreError): no se reintenta. Se revisa antes de tocar ningún perfil.
+    if (deseado != null && !perfiles.some((p) => p.id === deseado)) throw new Error(MSG_PERFIL_INEXISTENTE)
+    const sufijo = intento === 1 ? '' : `:r${intento}`
+    for (const p of perfiles) {
+      const loTiene = p.holder_ids.includes(titular)
+      if (p.id === deseado && !loTiene) {
+        await ctx.api.asignarTitulares(ctx.instalacionId, p.id, [...p.holder_ids, titular], `${tarea.id}:${p.id}${sufijo}`)
+      } else if (p.id !== deseado && loTiene) {
+        const resto = p.holder_ids.filter((h) => h !== titular)
+        await ctx.api.asignarTitulares(ctx.instalacionId, p.id, resto, `${tarea.id}:${p.id}${sufijo}`)
+      }
     }
+    revisar(await ctx.admin.from('domicilios').update({ perfil_asignado_id: deseado }).eq('id', id))
+    const actual = await leerDeseado()
+    if (actual === deseado || intento >= MAX_REAPLICAR) return
+    deseado = actual
   }
-  revisar(await ctx.admin.from('domicilios').update({ perfil_asignado_id: deseado }).eq('id', id))
 }
 
-/** Alinea tarjetas, controles y PIN en access-core con los medios del tipo de cuota; conserva las filas locales. */
+/**
+ * Crea en access-core las tarjetas, controles y PIN que falten para los medios que permite el tipo de cuota.
+ * Nunca borra ni quita nada: un medio no permitido solo se oculta en la app; el acceso lo gobiernan los
+ * perfiles de permisos que el usuario asigna manualmente.
+ */
 const domicilioReconciliar: Operacion = async (ctx, tarea) => {
   const id = domicilioId(tarea)
   const titular = await titularDe(ctx, tarea)
   const medios = await mediosPermitidos(ctx, tarea)
 
-  const tarjetas = revisar(await ctx.admin.from('tarjetas_acceso').select('*').eq('domicilio_id', id)) ?? []
-  for (const t of tarjetas) {
-    // Sufijo por operación: crear y borrar la misma fila en reconciliaciones distintas no comparten llave.
-    const clave = `${tarea.id}:tarjeta:${t.id}`
-    if (!t.tarjeta_id && medios.includes('tarjeta')) {
-      await crearTarjetaRemota(ctx, titular, t, `${clave}:crear`)
-    } else if (t.tarjeta_id && !medios.includes('tarjeta')) {
-      await ctx.api.borrarTarjeta(ctx.instalacionId, t.tarjeta_id, `${clave}:borrar`)
-      revisar(await ctx.admin.from('tarjetas_acceso').update({ tarjeta_id: null }).eq('id', t.id))
+  if (medios.includes('tarjeta')) {
+    const tarjetas = revisar(await ctx.admin.from('tarjetas_acceso').select('*').eq('domicilio_id', id)) ?? []
+    for (const t of tarjetas) {
+      if (!t.tarjeta_id) await crearTarjetaRemota(ctx, titular, t, `${tarea.id}:tarjeta:${t.id}:crear`)
     }
   }
 
-  const controles = revisar(await ctx.admin.from('controles_acceso').select('*').eq('domicilio_id', id)) ?? []
-  for (const c of controles) {
-    const clave = `${tarea.id}:control:${c.id}`
-    if (!c.control_id && medios.includes('control')) {
-      await crearControlRemoto(ctx, tarea, titular, c, `${clave}:crear`)
-    } else if (c.control_id && !medios.includes('control')) {
-      await ctx.api.borrarControl(ctx.instalacionId, c.control_id, `${clave}:borrar`)
-      revisar(await ctx.admin.from('controles_acceso').update({ control_id: null }).eq('id', c.id))
+  if (medios.includes('control')) {
+    const controles = revisar(await ctx.admin.from('controles_acceso').select('*').eq('domicilio_id', id)) ?? []
+    for (const c of controles) {
+      if (!c.control_id) await crearControlRemoto(ctx, tarea, titular, c, `${tarea.id}:control:${c.id}:crear`)
     }
   }
 
-  // Fijar el mismo PIN y quitarlo son idempotentes en access-core: no hace falta leer `has_pin`.
-  const pin = revisar(await ctx.admin.from('pines_acceso').select('pin').eq('domicilio_id', id).maybeSingle())
-  if (pin && medios.includes('pin')) await ctx.api.fijarPin(ctx.instalacionId, titular, pin.pin)
-  else if (pin && !medios.includes('pin')) await ctx.api.quitarPin(ctx.instalacionId, titular)
+  // Fijar el mismo PIN es idempotente en access-core: no hace falta leer `has_pin`.
+  if (medios.includes('pin')) {
+    const pin = revisar(await ctx.admin.from('pines_acceso').select('pin').eq('domicilio_id', id).maybeSingle())
+    if (pin) await ctx.api.fijarPin(ctx.instalacionId, titular, pin.pin)
+  }
+}
+
+/**
+ * Borra el titular (y con él sus tarjetas, controles y PIN). La fila local ya no existe: el id viene en la
+ * carga. Un 404 significa que ya no está en access-core: se da por hecho.
+ */
+const domicilioBorrar: Operacion = async (ctx, tarea) => {
+  const titular = carga(tarea).titular_id
+  if (typeof titular !== 'string' || !titular) return
+  try {
+    await ctx.api.borrarTitular(ctx.instalacionId, titular, tarea.id)
+  } catch (e) {
+    if (e instanceof AccessCoreError && e.status === 404) return
+    throw e
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -295,6 +331,7 @@ const OPERACIONES: Record<string, Operacion | undefined> = {
   'domicilio:actualizar': domicilioActualizar,
   'domicilio:asignar': domicilioAsignar,
   'domicilio:reconciliar': domicilioReconciliar,
+  'domicilio:borrar': domicilioBorrar,
   'tarjeta:crear': tarjetaCrear,
   'tarjeta:actualizar': tarjetaActualizar,
   'tarjeta:borrar': tarjetaBorrar,

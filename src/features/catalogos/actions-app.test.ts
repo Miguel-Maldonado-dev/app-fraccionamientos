@@ -29,14 +29,16 @@ describe('guardarMaxResidentesApp', () => {
     expect(createClient).not.toHaveBeenCalled()
   })
 
-  test.each([0, 21, 2.5, Number.NaN])('rechaza %s', async (v) => {
+  test.each([0, 11, 2.5, Number.NaN])('rechaza %s contra el tope del fraccionamiento', async (v) => {
+    const q = fakeQuery({ data: { max_residentes: 10 } })
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ fraccionamientos: q }) as never)
     const r = await guardarMaxResidentesApp(v)
-    expect(r).toEqual({ ok: false, error: 'Debe ser un número entre 1 y 20' })
-    expect(createClient).not.toHaveBeenCalled()
+    expect(r).toEqual({ ok: false, error: 'Debe ser un número entre 1 y 10' })
+    expect(callsOf(q, 'update')).toHaveLength(0)
   })
 
   test('actualiza solo max_residentes_app del fraccionamiento', async () => {
-    const q = fakeQuery()
+    const q = fakeQuery({ data: { max_residentes: 10 } })
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({ fraccionamientos: q }) as never)
     expect((await guardarMaxResidentesApp(8)).ok).toBe(true)
     expect(callsOf(q, 'update')[0].args).toEqual([{ max_residentes_app: 8 }])

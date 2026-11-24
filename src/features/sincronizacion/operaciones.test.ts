@@ -43,8 +43,38 @@ describe('domicilio', () => {
       db.tablas.domicilios[0].titular_id = 'h-otro'
       return { id: 'h-nuevo' }
     })
-    expect(await ejecutar(ctx, tarea({ carga: { name: 'x', address: 'x', notes: '' } }))).toEqual({ ok: true })
+    const t = tarea({ carga: { name: 'x', address: 'x', notes: '' } })
+    expect(await ejecutar(ctx, t)).toEqual({ ok: true })
     expect(db.tablas.domicilios[0].titular_id).toBe('h-otro')
+    expect(api.borrarTitular).toHaveBeenCalledWith(INST, 'h-nuevo', `${t.id}:huerfano`)
+  })
+
+  it('crear borra el titular recién creado si el domicilio se eliminó mientras tanto', async () => {
+    const { db, ctx } = contexto({ domicilios: [domicilio({ titular_id: null })] })
+    api.crearTitular.mockImplementation(async () => {
+      db.tablas.domicilios.length = 0
+      return { id: 'h-nuevo' }
+    })
+    const t = tarea({ carga: { name: 'x', address: 'x', notes: '' } })
+    expect(await ejecutar(ctx, t)).toEqual({ ok: true })
+    expect(api.borrarTitular).toHaveBeenCalledWith(INST, 'h-nuevo', `${t.id}:huerfano`)
+  })
+
+  it('crear ignora el 404 al borrar el titular huérfano', async () => {
+    const { AccessCoreError } = await import('@/lib/access-core')
+    const { db, ctx } = contexto({ domicilios: [domicilio({ titular_id: null })] })
+    api.crearTitular.mockImplementation(async () => {
+      db.tablas.domicilios.length = 0
+      return { id: 'h-nuevo' }
+    })
+    api.borrarTitular.mockRejectedValue(new AccessCoreError(404, 'not_found', 'No existe'))
+    expect(await ejecutar(ctx, tarea({ carga: { name: 'x', address: 'x', notes: '' } }))).toEqual({ ok: true })
+  })
+
+  it('crear guarda el titular sin borrar nada cuando el domicilio sigue', async () => {
+    const { ctx } = contexto({ domicilios: [domicilio({ titular_id: null })] })
+    expect(await ejecutar(ctx, tarea({ carga: { name: 'x', address: 'x', notes: '' } }))).toEqual({ ok: true })
+    expect(api.borrarTitular).not.toHaveBeenCalled()
   })
 
   it('actualizar edita el titular', async () => {
@@ -54,11 +84,32 @@ describe('domicilio', () => {
     expect(api.editarTitular).toHaveBeenCalledWith(INST, 'h1', { name: 'LAGO 2', address: 'LAGO 2', notes: 'x' }, t.id)
   })
 
-  it('borrar no está soportado', async () => {
-    const { ctx } = contexto({ domicilios: [domicilio()] })
-    const r = await ejecutar(ctx, tarea({ operacion: 'borrar' }))
-    expect(r.ok).toBe(false)
-    expect(!r.ok && r.error.message).toBe('Operación no soportada')
+  it('borrar borra el titular de la carga aunque el domicilio ya no exista', async () => {
+    const { ctx } = contexto({ domicilios: [] })
+    const t = tarea({ operacion: 'borrar', entidad_id: 1, carga: { titular_id: 'h7' } })
+    expect(await ejecutar(ctx, t)).toEqual({ ok: true })
+    expect(api.borrarTitular).toHaveBeenCalledWith(INST, 'h7', t.id)
+  })
+
+  it('borrar con 404 se da por hecho', async () => {
+    const { AccessCoreError } = await import('@/lib/access-core')
+    api.borrarTitular.mockRejectedValue(new AccessCoreError(404, 'not_found', 'No existe'))
+    const { ctx } = contexto({ domicilios: [] })
+    expect(await ejecutar(ctx, tarea({ operacion: 'borrar', carga: { titular_id: 'h7' } }))).toEqual({ ok: true })
+  })
+
+  it('borrar devuelve otros errores de la API', async () => {
+    const { AccessCoreError } = await import('@/lib/access-core')
+    api.borrarTitular.mockRejectedValue(new AccessCoreError(502, 'bad_gateway', 'Caído'))
+    const { ctx } = contexto({ domicilios: [] })
+    const r = await ejecutar(ctx, tarea({ operacion: 'borrar', carga: { titular_id: 'h7' } }))
+    expect(!r.ok && r.error.message).toBe('Caído')
+  })
+
+  it('borrar sin titular en la carga no llama a la API', async () => {
+    const { ctx } = contexto({ domicilios: [] })
+    expect(await ejecutar(ctx, tarea({ operacion: 'borrar' }))).toEqual({ ok: true })
+    expect(api.borrarTitular).not.toHaveBeenCalled()
   })
 
   describe('asignar', () => {
@@ -78,6 +129,24 @@ describe('domicilio', () => {
       expect(api.asignarTitulares).toHaveBeenCalledWith(INST, 'P1', ['h9'], `${t.id}:P1`)
       expect(api.asignarTitulares).toHaveBeenCalledWith(INST, 'P2', ['h1'], `${t.id}:P2`)
       expect(db.tablas.domicilios[0].perfil_asignado_id).toBe('P2')
+    })
+
+    it('si el deseado cambia mientras se procesa (ajuste puesto y quitado), lo reaplica', async () => {
+      // 1.ª lectura: moroso (P2); al terminar ya se quitó el ajuste: al corriente (P1).
+      const lecturas = ['P2', 'P1', 'P1']
+      const rpc = vi.fn(async () => ({ data: lecturas.shift() ?? 'P1', error: null }))
+      const { db, ctx } = contexto({ domicilios: [domicilio()] }, rpc)
+      api.listarPerfiles
+        .mockResolvedValueOnce(perfiles)
+        .mockResolvedValueOnce([
+          { id: 'P1', name: 'Residentes', holder_ids: ['h9'] },
+          { id: 'P2', name: 'Morosos', holder_ids: ['h1'] },
+        ])
+      const t = tarea({ operacion: 'asignar' })
+      expect(await ejecutar(ctx, t)).toEqual({ ok: true })
+      expect(api.asignarTitulares).toHaveBeenCalledWith(INST, 'P1', ['h9', 'h1'], `${t.id}:P1:r2`)
+      expect(api.asignarTitulares).toHaveBeenCalledWith(INST, 'P2', [], `${t.id}:P2:r2`)
+      expect(db.tablas.domicilios[0].perfil_asignado_id).toBe('P1')
     })
 
     it('con deseado nulo solo quita', async () => {
@@ -131,28 +200,44 @@ describe('domicilio', () => {
       expect(db.tablas.tarjetas_acceso[0].tarjeta_id).toBe('tj-nueva')
     })
 
-    it('borra la tarjeta con tarjeta_id cuando el medio ya no está permitido y conserva la fila', async () => {
+    it('no borra la tarjeta remota cuando el medio ya no está permitido (solo se oculta)', async () => {
       const { db, ctx } = contexto({
         ...base([]),
-        tarjetas_acceso: [{ id: 10, domicilio_id: 1, numero: '12345', descripcion: null, tarjeta_id: 'tj-1' }],
-      })
-      const t = tarea({ operacion: 'reconciliar' })
-      expect(await ejecutar(ctx, t)).toEqual({ ok: true })
-      expect(api.borrarTarjeta).toHaveBeenCalledWith(INST, 'tj-1', `${t.id}:tarjeta:10:borrar`)
-      expect(db.tablas.tarjetas_acceso).toHaveLength(1)
-      expect(db.tablas.tarjetas_acceso[0].tarjeta_id).toBeNull()
-    })
-
-    it('sin tipo de cuota no permite ningún medio', async () => {
-      const { ctx } = contexto({
-        domicilios: [domicilio()],
-        tarjetas_acceso: [{ id: 10, domicilio_id: 1, numero: '1', descripcion: null, tarjeta_id: 'tj-1' }],
+        tarjetas_acceso: [
+          { id: 10, domicilio_id: 1, numero: '12345', descripcion: null, tarjeta_id: 'tj-1' },
+          { id: 11, domicilio_id: 1, numero: '6789', descripcion: null, tarjeta_id: null },
+        ],
       })
       expect(await ejecutar(ctx, tarea({ operacion: 'reconciliar' }))).toEqual({ ok: true })
-      expect(api.borrarTarjeta).toHaveBeenCalledTimes(1)
+      expect(api.borrarTarjeta).not.toHaveBeenCalled()
+      expect(api.crearTarjeta).not.toHaveBeenCalled()
+      expect(db.tablas.tarjetas_acceso[0].tarjeta_id).toBe('tj-1')
     })
 
-    it('crea y borra controles según el medio', async () => {
+    it('sin tipo de cuota no crea ni borra nada', async () => {
+      const { ctx } = contexto({
+        domicilios: [domicilio()],
+        tarjetas_acceso: [{ id: 10, domicilio_id: 1, numero: '1', descripcion: null, tarjeta_id: null }],
+        pines_acceso: [{ domicilio_id: 1, pin: '4321' }],
+      })
+      expect(await ejecutar(ctx, tarea({ operacion: 'reconciliar' }))).toEqual({ ok: true })
+      expect(api.crearTarjeta).not.toHaveBeenCalled()
+      expect(api.borrarTarjeta).not.toHaveBeenCalled()
+      expect(api.fijarPin).not.toHaveBeenCalled()
+      expect(api.quitarPin).not.toHaveBeenCalled()
+    })
+
+    it('no borra controles remotos cuando el medio ya no está permitido', async () => {
+      const { db, ctx } = contexto({
+        ...base([]),
+        controles_acceso: [{ id: 20, domicilio_id: 1, control_id: 'c-1', descripcion: null, botones: [] }],
+      })
+      expect(await ejecutar(ctx, tarea({ operacion: 'reconciliar' }))).toEqual({ ok: true })
+      expect(api.borrarControl).not.toHaveBeenCalled()
+      expect(db.tablas.controles_acceso[0].control_id).toBe('c-1')
+    })
+
+    it('crea los controles sin control_id cuando el medio está permitido', async () => {
       api.crearControl.mockResolvedValue({ id: 'c-nuevo', buttons: [{ id: 'b0', button: 0, rf_code: 1, outputs: {} }] })
       const { db, ctx } = contexto({
         ...base(['control']),
@@ -176,10 +261,11 @@ describe('domicilio', () => {
       expect(api.quitarPin).not.toHaveBeenCalled()
     })
 
-    it('quita el PIN en access-core cuando pin ya no está permitido y conserva el local', async () => {
+    it('no quita el PIN en access-core cuando pin ya no está permitido', async () => {
       const { db, ctx } = contexto({ ...base([]), pines_acceso: [{ domicilio_id: 1, pin: '4321' }] })
       expect(await ejecutar(ctx, tarea({ operacion: 'reconciliar' }))).toEqual({ ok: true })
-      expect(api.quitarPin).toHaveBeenCalledWith(INST, 'h1')
+      expect(api.quitarPin).not.toHaveBeenCalled()
+      expect(api.fijarPin).not.toHaveBeenCalled()
       expect(db.tablas.pines_acceso).toHaveLength(1)
     })
   })

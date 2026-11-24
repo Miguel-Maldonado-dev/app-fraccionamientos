@@ -47,7 +47,11 @@ export function AccesoForzado({ domicilioId, estado, puedeAjustar }: { domicilio
       <div className="flex flex-wrap items-center gap-3">
         {forzado ? (
           <>
-            <Badge variant={forzado === 'activo' ? 'success' : 'danger'} dot>
+            <Badge
+              variant={forzado === 'activo' ? 'success' : 'danger'}
+              dot
+              className="h-auto max-w-full items-start py-1 leading-snug whitespace-normal [&>span:first-child]:mt-1.5"
+            >
               {`Acceso ${forzado === 'activo' ? 'activado' : 'desactivado'} manualmente por ${quien} el ${fechaLarga(estado.forzado_en)}`}
             </Badge>
             {puedeAjustar ? (

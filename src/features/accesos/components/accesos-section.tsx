@@ -4,7 +4,8 @@ import { SectionCard } from '@/components/section-card'
 import { Button } from '@/components/ui/button'
 import type { DomicilioInfo } from '@/features/domicilios/queries'
 import type { EstadoEntidad } from '@/features/sincronizacion/queries'
-import { LIMITES, type MedioAcceso } from '@/lib/constants'
+import { LIMITES_DEFAULT, textoConteo, type LimitesDomicilio } from '@/features/fraccionamientos/limites'
+import type { MedioAcceso } from '@/lib/constants'
 import type { Tables } from '@/lib/supabase/types'
 import { ControlesCard } from '@/features/controles/components/controles-card'
 import { PinCard } from '@/features/pin/components/pin-card'
@@ -35,6 +36,7 @@ export function AccesosSection({
   pin = { valor: undefined, sincronizado: false },
   puedeReintentar = true,
   acciones,
+  limites = LIMITES_DEFAULT,
 }: {
   domicilio: DomicilioInfo
   /** Medios del tipo de cuota del domicilio (`domicilios_info.medios`). */
@@ -57,6 +59,8 @@ export function AccesosSection({
   puedeReintentar?: boolean
   /** Por defecto, las del fraccionamiento. */
   acciones?: AccionesAccesos
+  /** Topes por domicilio del fraccionamiento (los teléfonos usan el de residentes). */
+  limites?: LimitesDomicilio
 }) {
   const domicilioId = domicilio.id!
   if (medios.length === 0 && domicilio.id_concepto == null) {
@@ -74,10 +78,15 @@ export function AccesosSection({
       {medios.includes('telefono') && (
         <SectionCard
           title="Números de acceso"
-          description="Máximo 2 números"
+          description={textoConteo(telefonos.length, limites.maxResidentes)}
           icon={Phone}
           action={
-            telefonos.length < LIMITES.TELEFONOS && (
+            telefonos.length >= limites.maxResidentes ? (
+              <Button size="sm" disabled title={`Máximo ${limites.maxResidentes} números`}>
+                <Plus />
+                Agregar Número
+              </Button>
+            ) : (
               <NumeroDialog
                 domicilioId={domicilioId}
                 acciones={acciones}
@@ -91,6 +100,7 @@ export function AccesosSection({
             )
           }
         >
+          <p className="text-xs text-muted-foreground">Los teléfonos comparten el tope de residentes.</p>
           <p className="mb-3 text-xs text-muted-foreground">{MSG_TELEFONO_SIN_SYNC}</p>
           {telefonos.length === 0 ? (
             <EmptyState icon={Phone} title="Sin números" description="No hay números registrados para el acceso." />
@@ -113,10 +123,15 @@ export function AccesosSection({
       {medios.includes('tarjeta') && (
         <SectionCard
           title="Tarjetas de acceso"
-          description="Máximo 3 tarjetas"
+          description={textoConteo(tarjetas.length, limites.maxTarjetas)}
           icon={CreditCard}
           action={
-            tarjetas.length < LIMITES.TARJETAS && (
+            tarjetas.length >= limites.maxTarjetas ? (
+              <Button size="sm" disabled title={`Máximo ${limites.maxTarjetas} tarjetas`}>
+                <Plus />
+                Agregar Tarjeta
+              </Button>
+            ) : (
               <TarjetaDialog
                 domicilioId={domicilioId}
                 acciones={acciones}
@@ -160,6 +175,7 @@ export function AccesosSection({
           puedeReintentar={puedeReintentar}
           reintentar={acciones?.reintentarTarea}
           acciones={acciones}
+          max={limites.maxControles}
         />
       )}
       {medios.includes('pin') && (

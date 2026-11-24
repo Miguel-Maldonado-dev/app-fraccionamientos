@@ -30,15 +30,15 @@ export function LabeledSelect({
   allLabel?: string
 }) {
   return (
-    <div className="flex min-w-[160px] flex-col gap-1.5">
-      <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+    <div className="flex min-w-0 flex-col gap-1 sm:min-w-[160px] sm:gap-1.5">
+      <Label htmlFor={id} className="text-[11px] font-medium text-muted-foreground sm:text-xs">
         {label}
       </Label>
       <Select
         value={value ?? (allLabel ? '__all__' : '')}
         onValueChange={(v) => onChange(v === '__all__' ? null : v)}
       >
-        <SelectTrigger id={id} className="w-full">
+        <SelectTrigger id={id} className="w-full max-sm:h-10">
           {Icon && <Icon className="size-4 text-muted-foreground" />}
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>

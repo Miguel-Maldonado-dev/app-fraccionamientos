@@ -8,7 +8,6 @@ import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import { MSG_ACCESO_NO_ENCONTRADO } from '@/features/accesos/messages'
 import { actualizarControl, crearControl, eliminarControl } from './actions'
-import { MSG_MAX_CONTROLES } from './messages'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -41,12 +40,9 @@ const input = {
 }
 
 describe('crearControl', () => {
-  test('un tercer control → MSG_MAX_CONTROLES sin insertar ni encolar', async () => {
-    const q = fakeQuery({ count: 2 })
-    usar({ controles_acceso: q })
-    expect(await crearControl(9, input)).toEqual({ ok: false, error: MSG_MAX_CONTROLES })
-    expect(MSG_MAX_CONTROLES).toBe('Máximo 2 controles por domicilio')
-    expect(callsOf(q, 'insert')).toHaveLength(0)
+  test('el tope del domicilio (trigger) llega como error sin encolar', async () => {
+    usar({ controles_acceso: fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de controles (2).' } }) })
+    expect(await crearControl(9, input)).toEqual({ ok: false, error: 'Este domicilio ya tiene el máximo de controles (2).' })
     expect(encolar).not.toHaveBeenCalled()
   })
 
@@ -62,9 +58,8 @@ describe('crearControl', () => {
   })
 
   test('inserta los botones (rf_code numérico) y encola control crear con el id nuevo', async () => {
-    const conteo = fakeQuery({ count: 1 })
     const insert = fakeQuery({ data: { id: 41 } })
-    usar({ controles_acceso: [conteo, insert] })
+    usar({ controles_acceso: [insert] })
     const r = await crearControl(9, input)
     expect(r).toEqual({ ok: true, data: undefined })
     expect(callsOf(insert, 'insert')[0].args).toEqual([
@@ -87,7 +82,7 @@ describe('crearControl', () => {
   test('si no se puede encolar, borra el control recién creado', async () => {
     vi.mocked(encolar).mockRejectedValue(new Error('cola caída'))
     const borrar = fakeQuery()
-    usar({ controles_acceso: [fakeQuery({ count: 0 }), fakeQuery({ data: { id: 41 } }), borrar] })
+    usar({ controles_acceso: [fakeQuery({ data: { id: 41 } }), borrar] })
     expect((await crearControl(9, input)).ok).toBe(false)
     expect(callsOf(borrar, 'delete')).toHaveLength(1)
     expect(callsOf(borrar, 'eq')[0].args).toEqual(['id', 41])
@@ -95,7 +90,7 @@ describe('crearControl', () => {
 
   test('sin instalación inserta sin encolar', async () => {
     vi.mocked(instalacionDe).mockResolvedValue(null)
-    usar({ controles_acceso: [fakeQuery({ count: 0 }), fakeQuery({ data: { id: 41 } })] })
+    usar({ controles_acceso: [fakeQuery({ data: { id: 41 } })] })
     expect((await crearControl(9, input)).ok).toBe(true)
     expect(encolar).not.toHaveBeenCalled()
     expect(dispararSincronizacion).not.toHaveBeenCalled()

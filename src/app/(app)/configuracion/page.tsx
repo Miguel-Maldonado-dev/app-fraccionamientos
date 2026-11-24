@@ -42,7 +42,7 @@ async function contenido(tab: TabConfiguracion) {
     case 'app': {
       const fid = (await getTenantContext())?.fraccionamiento?.id
       const { data, error } = fid
-        ? await supabase.from('fraccionamientos').select('max_residentes_app').eq('id', fid).maybeSingle()
+        ? await supabase.from('fraccionamientos').select('max_residentes_app, max_residentes').eq('id', fid).maybeSingle()
         : { data: null, error: null }
       if (error) throw new Error(`No se pudo leer la configuración: ${error.message}`)
       return (
@@ -50,7 +50,11 @@ async function contenido(tab: TabConfiguracion) {
           title="App de residentes"
           description="Cuántos residentes de un mismo domicilio pueden tener acceso a la app."
         >
-          <AppResidentesForm maximo={data?.max_residentes_app ?? 5} guardar={guardarMaxResidentesApp} />
+          <AppResidentesForm
+            maximo={data?.max_residentes_app ?? 5}
+            tope={data?.max_residentes ?? 5}
+            guardar={guardarMaxResidentesApp}
+          />
         </SectionCard>
       )
     }

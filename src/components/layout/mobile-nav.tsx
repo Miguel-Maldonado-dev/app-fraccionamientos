@@ -15,7 +15,7 @@ export function MobileNav({ user }: { user: ShellUser }) {
           <Menu strokeWidth={1.75} />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-[270px] p-0">
+      <SheetContent side="left" className="w-[270px] border-r-0 bg-[#071F49] p-0 [&>[data-slot=sheet-close]]:text-white [&>[data-slot=sheet-close]]:hover:bg-white/10">
         <SheetTitle className="sr-only">Menú</SheetTitle>
         <SidebarContent user={user} onNavigate={() => setOpen(false)} />
       </SheetContent>

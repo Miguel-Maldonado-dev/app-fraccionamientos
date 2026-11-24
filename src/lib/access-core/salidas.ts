@@ -26,5 +26,5 @@ export const abrirSalida = (
   llamar<ResultadoApertura>(
     'POST',
     `/installations/${encodeURIComponent(instalacionId)}/outputs/${encodeURIComponent(salidaId)}/open`,
-    { cuerpo: { holder_id: holderId, requested_by: requestedBy }, idempotencyKey: crypto.randomUUID() },
+    { cuerpo: { holder_id: holderId, requested_by: requestedBy }, idempotencyKey: crypto.randomUUID(), llave: 'aperturas' },
   )

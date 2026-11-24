@@ -95,6 +95,9 @@ export default function Domicilio() {
     [id],
   )
   const { datos, error, cargando, refrescar, refrescando } = useCarga(id === null ? null : cargar)
+  const maxResidentes = domicilio?.max_residentes
+  const totalResidentes = datos && datos.residentes.error === undefined ? datos.residentes.datos.length : undefined
+  const enTope = maxResidentes !== undefined && totalResidentes !== undefined && totalResidentes >= maxResidentes
 
   // Al volver a la pantalla (p. ej. tras "Agregar residente") se recarga; la primera vez ya cargó useCarga.
   const refrescarRef = useRef(refrescar)
@@ -186,16 +189,33 @@ export default function Domicilio() {
 
           <Seccion
             icono={Users}
-            titulo={datos.residentes.error === undefined ? `Residentes · ${datos.residentes.datos.length}` : 'Residentes'}
+            titulo={
+              totalResidentes === undefined
+                ? 'Residentes'
+                : maxResidentes === undefined
+                  ? `Residentes · ${totalResidentes}`
+                  : `Residentes · ${totalResidentes} de ${maxResidentes}${enTope ? ' (máximo alcanzado)' : ''}`
+            }
             accion={
-              principal ? (
+              principal && !enTope ? (
                 <Enlace
                   texto="+ Agregar"
-                  onPress={() => router.push({ pathname: '/residentes/agregar', params: { domicilio: String(id) } })}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/residentes/agregar',
+                      params: {
+                        domicilio: String(id),
+                        ...(maxResidentes !== undefined && totalResidentes !== undefined
+                          ? { total: String(totalResidentes), max: String(maxResidentes) }
+                          : {}),
+                      },
+                    })
+                  }
                 />
               ) : undefined
             }
           >
+            {principal && enTope ? <Text style={styles.aviso}>{`Máximo de ${maxResidentes} residentes alcanzado.`}</Text> : null}
             {aviso ? <Text style={styles.aviso}>{aviso}</Text> : null}
             {datos.residentes.error !== undefined ? <Vacio texto={datos.residentes.error} /> : null}
             {(datos.residentes.datos ?? []).map((r, i) => (

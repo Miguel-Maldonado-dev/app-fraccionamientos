@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { actualizarFraccionamiento, crearFraccionamiento } from '../actions'
-import { FraccionamientoDialog } from './fraccionamiento-dialog'
+import { AVISO_DESVINCULAR, FraccionamientoDialog } from './fraccionamiento-dialog'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../actions', () => ({ crearFraccionamiento: vi.fn(), actualizarFraccionamiento: vi.fn() }))
 
-const item = { id: 5, nombre: 'Los Pinos', slug: 'los-pinos', activo: false, instalacionId: null, instalacionNombre: null, usuarios: 0, domicilios: 0 }
+const item = { id: 5, nombre: 'Los Pinos', slug: 'los-pinos', activo: false, instalacionId: null, instalacionNombre: null, usuarios: 0, domicilios: 0, maxDomicilios: 150 }
 
 async function abrir(props: Partial<Parameters<typeof FraccionamientoDialog>[0]> = {}) {
   const user = userEvent.setup()
@@ -52,6 +52,7 @@ describe('FraccionamientoDialog', () => {
       instalacionId: '',
       instalacionNombre: null,
       activo: true,
+      maxDomicilios: 150,
     })
     expect(toast.success).toHaveBeenCalled()
   })
@@ -67,6 +68,7 @@ describe('FraccionamientoDialog', () => {
       instalacionId: '',
       instalacionNombre: null,
       activo: false,
+      maxDomicilios: 150,
     })
   })
 
@@ -110,7 +112,9 @@ describe('FraccionamientoDialog', () => {
     })
     await user.click(screen.getByRole('combobox', { name: /Instalación/ }))
     expect(screen.getByRole('option', { name: 'Sur' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await user.click(screen.getByRole('option', { name: 'Sin instalación' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(AVISO_DESVINCULAR)
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(actualizarFraccionamiento).toHaveBeenCalledWith(
       5,

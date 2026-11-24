@@ -23,6 +23,9 @@ type Opciones = { fraccionamientoId?: number; limite?: number; ahora?: Date }
 /** Señal interna para cortar la corrida completa (429 o access-core sin configurar). */
 class Detener extends Error {}
 
+/** Nota en las tareas que quedaron sin enviar porque su domicilio se eliminó. */
+export const MSG_DOMICILIO_ELIMINADO = 'Omitida: el domicilio se eliminó'
+
 const ESPERA_429_S = 60
 /** Se renueva el lease (300 s en la base) cada tantas tareas ejecutadas. */
 const RENOVAR_CADA = 10
@@ -123,14 +126,21 @@ async function procesarFraccionamiento(
     ) ?? []
   if (tareas.length === 0) return
 
-  const { conTitular, esperandoCrear } = await estadoDomicilios(ctx, tareas)
+  const { existentes, conTitular, esperandoCrear } = await estadoDomicilios(ctx, tareas)
 
   let ejecutadas = 0
   for (const tarea of tareas) {
     const d = tarea.domicilio_id
     const esCrearDomicilio = tarea.entidad === 'domicilio' && tarea.operacion === 'crear'
+    // `domicilio borrar` se encola antes de borrar la fila: lleva el titular en la carga y no espera nada.
+    const esBorrarDomicilio = tarea.entidad === 'domicilio' && tarea.operacion === 'borrar'
+    if (d != null && !esBorrarDomicilio && !existentes.has(d)) {
+      // El domicilio se eliminó: borrar su titular ya quita todo en access-core; no queda nada que enviar.
+      await actualizar(ctx, tarea, { estado: 'ok', ultimo_error: MSG_DOMICILIO_ELIMINADO, updated_at: ahora.toISOString() })
+      continue
+    }
     // Todo lo de un domicilio espera a su `domicilio crear` y a tener titular en access-core.
-    if (d != null && !esCrearDomicilio && (esperandoCrear.has(d) || !conTitular.has(d))) continue
+    if (d != null && !esCrearDomicilio && !esBorrarDomicilio && (esperandoCrear.has(d) || !conTitular.has(d))) continue
 
     if (ejecutadas >= limite) return
     if (ejecutadas > 0 && ejecutadas % RENOVAR_CADA === 0 && !(await renovar())) return // perdió el lease
@@ -176,15 +186,19 @@ async function procesarFraccionamiento(
   }
 }
 
-/** Domicilios con `titular_id` y domicilios cuyo `domicilio crear` aún no está `ok`. */
+/** Domicilios que existen, con `titular_id` y domicilios cuyo `domicilio crear` aún no está `ok`. */
 async function estadoDomicilios(ctx: Contexto, tareas: Tarea[]) {
   const ids = [...new Set(tareas.map((t) => t.domicilio_id).filter((id): id is number => id != null))]
+  const existentes = new Set<number>()
   const conTitular = new Set<number>()
   const esperandoCrear = new Set<number>()
-  if (ids.length === 0) return { conTitular, esperandoCrear }
+  if (ids.length === 0) return { existentes, conTitular, esperandoCrear }
 
   const doms = revisar(await ctx.admin.from('domicilios').select('id, titular_id').in('id', ids)) ?? []
-  for (const d of doms) if (d.titular_id) conTitular.add(d.id)
+  for (const d of doms) {
+    existentes.add(d.id)
+    if (d.titular_id) conTitular.add(d.id)
+  }
 
   const crear =
     revisar(
@@ -196,7 +210,7 @@ async function estadoDomicilios(ctx: Contexto, tareas: Tarea[]) {
         .in('domicilio_id', ids),
     ) ?? []
   for (const c of crear) if (c.estado !== 'ok' && c.domicilio_id != null) esperandoCrear.add(c.domicilio_id)
-  return { conTitular, esperandoCrear }
+  return { existentes, conTitular, esperandoCrear }
 }
 
 async function actualizar(ctx: Contexto, tarea: Tarea, valores: Partial<Tarea>) {

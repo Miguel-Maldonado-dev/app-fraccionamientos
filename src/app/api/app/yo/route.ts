@@ -18,12 +18,13 @@ export async function GET(request: Request) {
     fraccionamiento: string
     es_principal: boolean
     nombre: string
+    max_residentes: number
   }[] = []
   if (ids.length > 0) {
     // Los ids provienen de las filas visibles por RLS del residente; el service-role solo completa nombres.
     const { data: doms, error: errDoms } = await createAdminClient()
       .from('domicilios')
-      .select('id, direccion, fraccionamientos(nombre)')
+      .select('id, direccion, fraccionamientos(nombre, max_residentes)')
       .in('id', ids)
       .order('id')
     if (errDoms) return jsonError(500, 'No se pudo cargar la cuenta')
@@ -31,6 +32,8 @@ export async function GET(request: Request) {
       id: d.id,
       direccion: d.direccion,
       fraccionamiento: (d.fraccionamientos as { nombre: string } | null)?.nombre ?? '',
+      // Tope de residentes registrados por domicilio (lo fija la plataforma).
+      max_residentes: (d.fraccionamientos as { max_residentes: number } | null)?.max_residentes ?? 5,
       es_principal: (filas ?? []).some((f) => f.domicilio_id === d.id && f.es_principal === true),
       // Nombre del residente en ese domicilio (puede variar por domicilio).
       nombre: (filas ?? []).find((f) => f.domicilio_id === d.id)?.nombre ?? '',

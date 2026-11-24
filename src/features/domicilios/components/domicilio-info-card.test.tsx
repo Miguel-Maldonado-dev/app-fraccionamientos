@@ -13,6 +13,8 @@ const domicilio = (over: Partial<DomicilioInfo> = {}): DomicilioInfo => ({
   tipo_cuota: 'Acceso Completo',
   medios: ['tarjeta', 'telefono'],
   estatus: 'Al corriente',
+  acceso: null,
+  acceso_manual: false,
   ...over,
 })
 

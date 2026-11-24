@@ -13,11 +13,22 @@ export const ROLES = {
 export type RoleName = (typeof ROLES)[keyof typeof ROLES]
 
 export const SUPER_ADMIN = 'super_admin' as const
+export const SOPORTE = 'soporte' as const
+export const COBRANZA = 'cobranza' as const
+
+/**
+ * Usuarios de la plataforma (consola, sin fraccionamiento). Soporte = super admin sin administrar la consola;
+ * cobranza = solo la cobranza de la plataforma.
+ */
+export const ROLES_PLATAFORMA = [SUPER_ADMIN, SOPORTE, COBRANZA] as const
+export type RolPlataforma = (typeof ROLES_PLATAFORMA)[number]
 
 export const ROLES_FRACCIONAMIENTO = [ROLES.ADMINISTRADOR, ROLES.TESORERO, ROLES.COMITE, ROLES.VIGILANCIA] as const
 
 export const ROL_LABEL: Record<Rol, string> = {
   super_admin: 'Super admin',
+  soporte: 'Soporte',
+  cobranza: 'Cobranza',
   administrador: 'Administrador',
   tesorero: 'Tesorero',
   comite: 'Comité',
@@ -31,8 +42,6 @@ export const ROLES_GESTION: RoleName[] = [ROLES.ADMINISTRADOR, ROLES.TESORERO]
 export const ESTATUS = { PENDIENTE: 1, PAGADO: 2, VENCIDO: 3, CANCELADO: 4 } as const
 export const TIPO_PAGO = { RECURRENTE: 1, EXTRA: 2 } as const
 export const TIPO_MOVIMIENTO = { INGRESO: 1, EGRESO: 2 } as const
-export const LIMITES = { TELEFONOS: 2, TARJETAS: 3, CONTROLES: 2 } as const
-
 export const MEDIOS_ACCESO: readonly MedioAcceso[] = ['tarjeta', 'control', 'pin', 'telefono', 'qr']
 
 export const MEDIO_LABEL: Record<MedioAcceso, string> = {

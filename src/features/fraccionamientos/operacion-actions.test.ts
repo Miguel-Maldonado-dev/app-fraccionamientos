@@ -5,9 +5,8 @@ import { MSG_NO_PERMISO } from '@/lib/auth/run-action'
 import { createClient } from '@/lib/supabase/server'
 import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { callsOf, fakeQuery, fakeSupabase, type FakeQuery } from '@/test/fake-query'
-import { MSG_ACCESO_NO_ENCONTRADO, MSG_MAX_TARJETAS, MSG_MAX_TELEFONOS } from '@/features/accesos/messages'
+import { MSG_ACCESO_NO_ENCONTRADO } from '@/features/accesos/messages'
 import { MSG_DOMICILIO_DUPLICADO, MSG_DOMICILIO_NO_ENCONTRADO } from '@/features/domicilios/messages'
-import { MSG_MAX_CONTROLES } from '@/features/controles/messages'
 import { fijarPin, generarPin } from '@/lib/access-core'
 import {
   actualizarControlEnFraccionamiento,
@@ -20,6 +19,7 @@ import {
   crearResidenteEnFraccionamiento,
   crearTarjetaEnFraccionamiento,
   crearTelefonoEnFraccionamiento,
+  eliminarDomicilioEnFraccionamiento,
   eliminarControlEnFraccionamiento,
   eliminarResidenteEnFraccionamiento,
   eliminarTarjetaEnFraccionamiento,
@@ -27,6 +27,7 @@ import {
   fijarPinDomicilioEnFraccionamiento,
   generarPinDomicilioEnFraccionamiento,
   quitarPinDomicilioEnFraccionamiento,
+  resumenEliminarDomicilioEnFraccionamiento,
 } from './operacion-actions'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
@@ -88,6 +89,8 @@ describe('permisos', () => {
       crearTarjetaEnFraccionamiento(7, 1, { numero: '123' }),
       actualizarTarjetaEnFraccionamiento(7, 2, 1, 'Auto'),
       eliminarTarjetaEnFraccionamiento(7, 2, 1),
+      eliminarDomicilioEnFraccionamiento(7, 1),
+      resumenEliminarDomicilioEnFraccionamiento(7, 1),
     ])
     for (const r of resultados) expect(r).toEqual({ ok: false, error: MSG_NO_PERMISO })
     expect(createClient).not.toHaveBeenCalled()
@@ -205,15 +208,12 @@ describe('residentes', () => {
 })
 
 describe('teléfonos y tarjetas', () => {
-  test('con 2 teléfonos en ese domicilio y fraccionamiento → mensaje de límite sin insertar', async () => {
-    const q = fakeQuery({ count: 2 })
-    usar({ telefonos_acceso: q })
-    expect(await crearTelefonoEnFraccionamiento(7, 9, '5512345678')).toEqual({ ok: false, error: MSG_MAX_TELEFONOS })
-    expect(eqs(q)).toEqual([
-      ['domicilio_id', 9],
-      ['fraccionamiento_id', 7],
-    ])
-    expect(callsOf(q, 'insert')).toHaveLength(0)
+  test('teléfono sobre el tope del domicilio (trigger) → mensaje de límite', async () => {
+    usar({ telefonos_acceso: fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de teléfonos (5).' } }) })
+    expect(await crearTelefonoEnFraccionamiento(7, 9, '5512345678')).toEqual({
+      ok: false,
+      error: 'Este domicilio ya tiene el máximo de teléfonos (5).',
+    })
   })
 
   test('crear teléfono bajo el límite inserta con fraccionamiento_id', async () => {
@@ -224,15 +224,18 @@ describe('teléfonos y tarjetas', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/admin/fraccionamientos/7/domicilios/9')
   })
 
-  test('con 3 tarjetas → mensaje de límite', async () => {
-    usar({ tarjetas_acceso: fakeQuery({ count: 3 }) })
-    expect(await crearTarjetaEnFraccionamiento(7, 9, { numero: '123' })).toEqual({ ok: false, error: MSG_MAX_TARJETAS })
+  test('tarjeta sobre el tope del domicilio (trigger) → mensaje de límite', async () => {
+    usar({ tarjetas_acceso: fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de tarjetas (5).' } }) })
+    expect(await crearTarjetaEnFraccionamiento(7, 9, { numero: '123' })).toEqual({
+      ok: false,
+      error: 'Este domicilio ya tiene el máximo de tarjetas (5).',
+    })
   })
 
   test('crear tarjeta inserta con fraccionamiento_id y encola en ese fraccionamiento', async () => {
     vi.mocked(instalacionDe).mockResolvedValue({ fid: 7, instalacionId: 'inst-1' })
     const insert = fakeQuery({ data: { id: 31 } })
-    usar({ tarjetas_acceso: [fakeQuery({ count: 0 }), insert] })
+    usar({ tarjetas_acceso: [insert] })
     expect((await crearTarjetaEnFraccionamiento(7, 9, { numero: '123' })).ok).toBe(true)
     expect(callsOf(insert, 'insert')[0].args).toEqual([
       { domicilio_id: 9, numero: '123', descripcion: null, fraccionamiento_id: 7 },
@@ -295,20 +298,18 @@ describe('controles y PIN', () => {
     expect(createClient).not.toHaveBeenCalled()
   })
 
-  test('con 2 controles → MSG_MAX_CONTROLES (contando en ese fraccionamiento)', async () => {
-    const q = fakeQuery({ count: 2 })
-    usar({ controles_acceso: q })
-    expect(await crearControlEnFraccionamiento(7, 9, input)).toEqual({ ok: false, error: MSG_MAX_CONTROLES })
-    expect(eqs(q)).toEqual([
-      ['domicilio_id', 9],
-      ['fraccionamiento_id', 7],
-    ])
+  test('control sobre el tope del domicilio (trigger) → mensaje de límite', async () => {
+    usar({ controles_acceso: fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de controles (2).' } }) })
+    expect(await crearControlEnFraccionamiento(7, 9, input)).toEqual({
+      ok: false,
+      error: 'Este domicilio ya tiene el máximo de controles (2).',
+    })
   })
 
   test('crear control inserta con fraccionamiento_id y encola en ese fraccionamiento', async () => {
     vi.mocked(instalacionDe).mockResolvedValue({ fid: 7, instalacionId: 'inst-1' })
     const insert = fakeQuery({ data: { id: 41 } })
-    usar({ controles_acceso: [fakeQuery({ count: 0 }), insert] })
+    usar({ controles_acceso: [insert] })
     expect((await crearControlEnFraccionamiento(7, 9, input)).ok).toBe(true)
     expect(callsOf(insert, 'insert')[0].args).toEqual([
       { domicilio_id: 9, descripcion: null, botones: [{ boton: 1, rf_code: 55, boton_id: null }], fraccionamiento_id: 7 },
@@ -351,5 +352,33 @@ describe('controles y PIN', () => {
     usar({ domicilios: fakeQuery({ data: null }), pines_acceso: fakeQuery() })
     expect(await generarPinDomicilioEnFraccionamiento(7, 9)).toEqual({ ok: false, error: MSG_DOMICILIO_NO_ENCONTRADO })
     expect(generarPin).not.toHaveBeenCalled()
+  })
+})
+
+describe('eliminarDomicilioEnFraccionamiento', () => {
+  test('pasa el fraccionamiento a la RPC atómica, dispara y revalida la consola', async () => {
+    vi.mocked(instalacionDe).mockResolvedValue({ fid: 7, instalacionId: 'i1' })
+    const sb = usar({ residentes: fakeQuery({ data: [] }) })
+    sb.rpc.mockResolvedValue({ data: true, error: null })
+    expect(await eliminarDomicilioEnFraccionamiento(7, 5)).toEqual({ ok: true, data: undefined })
+    expect(sb.rpc).toHaveBeenCalledWith('eliminar_domicilio', { p_domicilio_id: 5, p_fraccionamiento_id: 7 })
+    expect(instalacionDe).toHaveBeenCalledWith(sb, 7)
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/fraccionamientos/7')
+  })
+
+  test('otro fraccionamiento (P0002): no encontrado', async () => {
+    const sb = usar({ residentes: fakeQuery({ data: [] }) })
+    sb.rpc.mockResolvedValue({ data: null, error: { code: 'P0002', message: 'x' } })
+    expect(await eliminarDomicilioEnFraccionamiento(7, 5)).toEqual({ ok: false, error: MSG_DOMICILIO_NO_ENCONTRADO })
+  })
+})
+
+describe('resumenEliminarDomicilioEnFraccionamiento', () => {
+  test('el super admin lee el resumen por RPC', async () => {
+    const fila = { residentes: 1, cuotas: 0, tarjetas: 0, controles: 0, pin: false, pagos: false }
+    const rpc = vi.fn().mockResolvedValue({ data: [fila], error: null })
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({}, { rpc }) as never)
+    expect(await resumenEliminarDomicilioEnFraccionamiento(7, 1)).toEqual({ ok: true, data: fila })
+    expect(rpc).toHaveBeenCalledWith('resumen_eliminar_domicilio', { p_domicilio_id: 1 })
   })
 })

@@ -58,7 +58,7 @@ select is(
   '0', 'administrador de otro fraccionamiento no ve el dispositivo');
 
 delete from public.cuentas_residente where user_id = tests.uid('3300000901@auth.internal');
-select is((select count(*) from public.dispositivos_residente)::int, 0, 'borrar la cuenta borra el dispositivo');
+select is((select count(*) from public.dispositivos_residente where user_id = tests.uid('3300000901@auth.internal'))::int, 0, 'borrar la cuenta borra el dispositivo');
 
 select * from finish();
 rollback;

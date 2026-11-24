@@ -198,14 +198,14 @@ select throws_ok(
   format('update public.fraccionamientos set max_residentes_app = 0 where id = %s', tests.fid('fracc-a')),
   '23514', null, 'max_residentes_app 0 -> 23514');
 select throws_ok(
-  format('update public.fraccionamientos set max_residentes_app = 21 where id = %s', tests.fid('fracc-a')),
-  '23514', null, 'max_residentes_app 21 -> 23514');
+  format('update public.fraccionamientos set max_residentes_app = 51 where id = %s', tests.fid('fracc-a')),
+  '23514', null, 'max_residentes_app 51 -> 23514');
 select is(
-  tests.probar('admin.a@test.local', 'update public.fraccionamientos set max_residentes_app = 8') || '/' ||
+  tests.probar('admin.a@test.local', 'update public.fraccionamientos set max_residentes_app = 4') || '/' ||
   tests.probar('admin.a@test.local', $q$update public.fraccionamientos set nombre = 'X'$q$),
   '1/42501', 'administrador actualiza max_residentes_app y nada más');
 select is(
-  tests.probar('tesorero.a@test.local', 'update public.fraccionamientos set max_residentes_app = 8'),
+  tests.probar('tesorero.a@test.local', 'update public.fraccionamientos set max_residentes_app = 4'),
   '0', 'tesorero no actualiza max_residentes_app');
 select is(
   tests.probar('admin.a@test.local', 'select count(*) from public.domicilios') || '/' ||

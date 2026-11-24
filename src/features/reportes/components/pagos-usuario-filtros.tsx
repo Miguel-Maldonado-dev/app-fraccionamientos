@@ -31,7 +31,7 @@ export function PagosUsuarioFiltros({
   const [usuario, setUsuario] = useState(usuarioProp)
   const [inicio, setInicio] = useState(inicioProp)
   const [fin, setFin] = useState(finProp)
-  // Opcional: vacío equivale a "Todos los métodos".
+  // Opcional: vacío equivale a "Todos".
   const [metodo, setMetodo] = useState(metodoProp)
   const hoy = todayISO()
 
@@ -104,7 +104,7 @@ export function PagosUsuarioFiltros({
         label="Método de pago"
         icon={Wallet}
         options={metodos.map((m) => ({ value: String(m.id), label: m.name }))}
-        allLabel="Todos los métodos"
+        allLabel="Todos"
         value={metodo || null}
         onChange={(v) => setMetodo(v ?? '')}
       />

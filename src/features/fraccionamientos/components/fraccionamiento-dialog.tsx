@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { actualizarFraccionamiento, crearFraccionamiento } from '../actions'
+import { MAX_DOMICILIOS_DEFAULT, MAX_DOMICILIOS_TOPE } from '../limites'
 import type { FraccionamientoResumen } from '../queries'
 import { fraccionamientoSchema, type FraccionamientoInput } from '../schemas'
 import { slugify } from '../slug'
@@ -20,12 +21,16 @@ const FORM_ID = 'fraccionamiento-form'
 /** Radix no admite `value=""` en un item; este valor representa "Sin instalación". */
 const SIN_INSTALACION = '__sin_instalacion__'
 
+export const AVISO_DESVINCULAR =
+  'Al guardar se desvincula la instalación: la app olvida los titulares, tarjetas, controles, permisos y botones ligados a ella (no se borra nada en access-core). Al elegir de nuevo una instalación se vuelve a crear todo; úsalo solo si la instalación está vacía o es nueva, para no duplicar datos.'
+
 const valoresDe = (item?: FraccionamientoResumen): FraccionamientoInput => ({
   nombre: item?.nombre ?? '',
   slug: item?.slug ?? '',
   instalacionId: item?.instalacionId ?? '',
   instalacionNombre: item?.instalacionNombre ?? null,
   activo: item?.activo ?? true,
+  maxDomicilios: item?.maxDomicilios ?? MAX_DOMICILIOS_DEFAULT,
 })
 
 export type InstalacionOpcion = { id: string; nombre: string }
@@ -142,6 +147,7 @@ export function FraccionamientoDialog({
             control={control}
             name="instalacionId"
             render={({ field }) => (
+              <>
               <Select
                 value={field.value || SIN_INSTALACION}
                 disabled={instalaciones === null}
@@ -163,16 +169,38 @@ export function FraccionamientoDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {item?.instalacionId && !field.value ? (
+                <p role="alert" className="rounded-md bg-warning-light px-3 py-2 text-xs text-warning-foreground">
+                  {AVISO_DESVINCULAR}
+                </p>
+              ) : null}
+              </>
             )}
           />
-          {instalaciones === null ? (
+          {instalaciones === null && (
             <p className="text-xs text-danger-foreground">No se pudo consultar access-core</p>
-          ) : (
-            <p className="text-xs text-secondary-foreground">
-              Solo aparecen las instalaciones que ningún fraccionamiento tiene vinculadas.
-            </p>
           )}
           {errors.instalacionId && <p className="text-xs text-danger-foreground">{errors.instalacionId.message}</p>}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="fracc-max-domicilios" className="text-xs font-medium">
+            Máximo de domicilios
+          </Label>
+          <Input
+            id="fracc-max-domicilios"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_DOMICILIOS_TOPE}
+            {...register('maxDomicilios', { valueAsNumber: true })}
+          />
+          {errors.maxDomicilios ? (
+            <p className="text-xs text-danger-foreground">{errors.maxDomicilios.message}</p>
+          ) : (
+            <p className="text-xs text-secondary-foreground">
+              Bajarlo no borra los que ya existen.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Controller

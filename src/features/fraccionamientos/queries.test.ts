@@ -3,23 +3,23 @@ import { callsOf, fakeQuery, fakeSupabase } from '@/test/fake-query'
 import { getFraccionamiento, listBotones, listFraccionamientos, listInstalacionesEnUso, listMedios } from './queries'
 
 const sb = (q: ReturnType<typeof fakeQuery>) => fakeSupabase({ fraccionamientos: q }) as never
-const SELECT = 'id, nombre, slug, activo, instalacion_id, instalacion_nombre, perfiles(count), domicilios(count)'
+const SELECT = 'id, nombre, slug, activo, instalacion_id, instalacion_nombre, max_domicilios, perfiles(count), domicilios(count)'
 const UUID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
 
 describe('listFraccionamientos', () => {
   test('lee los fraccionamientos con sus conteos, ordenados por nombre', async () => {
     const q = fakeQuery({
       data: [
-        { id: 2, nombre: 'Lago Amadeo', slug: 'lago-amadeo', activo: true, instalacion_id: UUID, instalacion_nombre: 'Norte', perfiles: [{ count: 4 }], domicilios: [{ count: 120 }] },
-        { id: 5, nombre: 'Nuevo', slug: 'nuevo', activo: false, instalacion_id: null, instalacion_nombre: null, perfiles: [], domicilios: null },
+        { id: 2, nombre: 'Lago Amadeo', slug: 'lago-amadeo', activo: true, instalacion_id: UUID, instalacion_nombre: 'Norte', max_domicilios: 150, perfiles: [{ count: 4 }], domicilios: [{ count: 120 }] },
+        { id: 5, nombre: 'Nuevo', slug: 'nuevo', activo: false, instalacion_id: null, instalacion_nombre: null, max_domicilios: 150, perfiles: [], domicilios: null },
       ],
     })
     const rows = await listFraccionamientos(sb(q))
     expect(callsOf(q, 'select')[0].args).toEqual([SELECT])
     expect(callsOf(q, 'order')[0].args[0]).toBe('nombre')
     expect(rows).toEqual([
-      { id: 2, nombre: 'Lago Amadeo', slug: 'lago-amadeo', activo: true, instalacionId: UUID, instalacionNombre: 'Norte', usuarios: 4, domicilios: 120 },
-      { id: 5, nombre: 'Nuevo', slug: 'nuevo', activo: false, instalacionId: null, instalacionNombre: null, usuarios: 0, domicilios: 0 },
+      { id: 2, nombre: 'Lago Amadeo', slug: 'lago-amadeo', activo: true, instalacionId: UUID, instalacionNombre: 'Norte', usuarios: 4, domicilios: 120, maxDomicilios: 150 },
+      { id: 5, nombre: 'Nuevo', slug: 'nuevo', activo: false, instalacionId: null, instalacionNombre: null, usuarios: 0, domicilios: 0, maxDomicilios: 150 },
     ])
   })
 
@@ -33,7 +33,7 @@ describe('listFraccionamientos', () => {
 describe('getFraccionamiento', () => {
   test('lee uno por id', async () => {
     const q = fakeQuery({
-      data: { id: 2, nombre: 'Lago Amadeo', slug: 'lago-amadeo', activo: true, instalacion_id: null, instalacion_nombre: null, perfiles: [{ count: 1 }], domicilios: [{ count: 3 }] },
+      data: { id: 2, nombre: 'Lago Amadeo', slug: 'lago-amadeo', activo: true, instalacion_id: null, instalacion_nombre: null, max_domicilios: 150, perfiles: [{ count: 1 }], domicilios: [{ count: 3 }] },
     })
     expect(await getFraccionamiento(sb(q), 2)).toEqual({
       id: 2,
@@ -44,6 +44,7 @@ describe('getFraccionamiento', () => {
       instalacionNombre: null,
       usuarios: 1,
       domicilios: 3,
+      maxDomicilios: 150,
     })
     expect(callsOf(q, 'select')[0].args).toEqual([SELECT])
     expect(callsOf(q, 'eq')[0].args).toEqual(['id', 2])

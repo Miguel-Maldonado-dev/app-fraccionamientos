@@ -2,7 +2,7 @@
 
 import { CARD_TABLE_HEAD_ROW } from './card-table-head'
 
-import { useId, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
+import { useId, useMemo, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ChevronDown,
@@ -43,9 +43,37 @@ export type Column<T> = {
   className?: string
   sortValue?: (row: T) => SortValue
   align?: 'left' | 'right'
-  hideBelow?: 'md' | 'lg'
+  hideBelow?: 'sm' | 'md' | 'lg'
   /** Ícono decorativo antes del encabezado; solo se muestra con `variante="tarjeta"`. */
   icon?: LucideIcon
+  /**
+   * En celular (fila como tarjeta): `'titulo'` encabeza la tarjeta; `false` no se muestra (el dato está
+   * en el detalle). Por defecto la primera columna es el título y las columnas con `hideBelow` no se muestran.
+   */
+  tarjeta?: 'titulo' | false
+}
+
+/** Celular (< 640 px): las tablas se ven como tarjetas y sin paginación. */
+const CONSULTA_CELULAR = '(width < 40rem)'
+const hayMatchMedia = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+function suscribirCelular(avisar: () => void) {
+  if (!hayMatchMedia()) return () => {}
+  const mq = window.matchMedia(CONSULTA_CELULAR)
+  mq.addEventListener('change', avisar)
+  return () => mq.removeEventListener('change', avisar)
+}
+function useEsCelular() {
+  return useSyncExternalStore(
+    suscribirCelular,
+    () => hayMatchMedia() && window.matchMedia(CONSULTA_CELULAR).matches,
+    () => false,
+  )
+}
+
+function atributosTarjeta<T>(c: Column<T>) {
+  if (c.tarjeta === 'titulo') return { 'data-titulo': '' }
+  if (c.tarjeta === false) return { 'data-oculto-tarjeta': '' }
+  return {}
 }
 
 type SortState = { key: string; dir: 'asc' | 'desc' } | null
@@ -53,6 +81,7 @@ type SortState = { key: string; dir: 'asc' | 'desc' } | null
 const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50]
 
 const HIDE_BELOW_CLASS = {
+  sm: 'hidden sm:table-cell',
   md: 'hidden md:table-cell',
   lg: 'hidden lg:table-cell',
 } as const
@@ -154,6 +183,7 @@ export function DataTable<T>({
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(pageSize)
   const [sort, setSort] = useState<SortState>(null)
+  const celular = useEsCelular()
 
   // Ajuste de estado durante el render: volver a la página 1 si cambian filas, orden o tamaño.
   const [prev, setPrev] = useState({ rows, sort, size })
@@ -177,10 +207,12 @@ export function DataTable<T>({
   }
 
   const total = sorted.length
-  const totalPages = Math.max(1, Math.ceil(total / size))
+  // En celular se muestra la lista completa, sin paginación.
+  const efectivo = celular ? Math.max(total, 1) : size
+  const totalPages = Math.max(1, Math.ceil(total / efectivo))
   const current = Math.min(page, totalPages)
-  const start = (current - 1) * size
-  const visible = sorted.slice(start, start + size)
+  const start = (current - 1) * efectivo
+  const visible = sorted.slice(start, start + efectivo)
   const desde = start + 1
   const hasta = start + visible.length
   const isFirst = current <= 1
@@ -196,7 +228,7 @@ export function DataTable<T>({
   return (
     <div>
       {toolbar ? <div className="px-4 py-3">{toolbar}</div> : null}
-      <div className={cn('overflow-x-auto', tarjeta && 'px-5')}>
+      <div className={cn('overflow-x-auto', tarjeta && 'sm:px-5')}>
         <Table>
           <TableHeader className={tarjeta ? '[&_tr]:border-b-0' : undefined}>
             <TableRow
@@ -245,7 +277,7 @@ export function DataTable<T>({
           <TableBody>
             {visible.map((row) => {
               const cells = columns.map((c) => (
-                <TableCell key={c.key} className={columnClass(c)}>
+                <TableCell key={c.key} className={columnClass(c)} {...atributosTarjeta(c)}>
                   {c.cell(row)}
                 </TableCell>
               ))
@@ -261,7 +293,7 @@ export function DataTable<T>({
           </TableBody>
         </Table>
       </div>
-      <div className="flex flex-col gap-3 border-t border-border px-4 py-3 md:flex-row md:items-center md:justify-between">
+      <div className="hidden flex-col gap-3 border-t border-border px-4 py-3 sm:flex md:flex-row md:items-center md:justify-between">
         <p className="text-[13px] text-muted-foreground">
           Mostrando {desde} a {hasta} de {total} {entityLabel}
         </p>

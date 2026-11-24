@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useId, useState, useTransition } from 'react'
 import {
   closestCenter,
   DndContext,
@@ -57,6 +57,7 @@ export function ConstructorBotones({
   tieneInstalacion: boolean
   acciones: AccionesBotones
 }) {
+  const dndId = useId()
   const router = useRouter()
   // Orden optimista: la lista y la vista previa se mueven al instante; si falla se regresa.
   const [orden, setOrden] = useState<{
@@ -134,8 +135,8 @@ export function ConstructorBotones({
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
-      <div className="space-y-4">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-foreground">Botones de la pantalla de inicio</p>
@@ -163,6 +164,8 @@ export function ConstructorBotones({
           </div>
         ) : (
           <DndContext
+            // id estable: sin él dnd-kit numera sus `aria-describedby` distinto en servidor y cliente.
+            id={dndId}
             sensors={sensores}
             collisionDetection={closestCenter}
             modifiers={[restrictToVerticalAxis]}
@@ -200,7 +203,7 @@ export function ConstructorBotones({
         )}
       </div>
 
-      <div className="lg:sticky lg:top-4 lg:self-start">
+      <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
         <VistaTelefono botones={botones} resaltado={enfoque} />
       </div>
 
@@ -291,7 +294,8 @@ function FilaBoton({
       >
         <GripVertical className="size-4" aria-hidden />
       </button>
-      <span className="w-4 text-center font-mono text-xs text-muted-foreground">{i + 1}</span>
+      {/* En celular se ordena arrastrando: sin número ni flechas para que quepan nombre y acciones. */}
+      <span className="hidden w-4 text-center font-mono text-xs text-muted-foreground sm:inline">{i + 1}</span>
       <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-light text-primary">
         <Icon className="size-5" aria-hidden />
       </span>
@@ -313,6 +317,7 @@ function FilaBoton({
         <Button
           size="icon-sm"
           variant="ghost"
+          className="hidden sm:inline-flex"
           aria-label={`Subir ${b.nombre}`}
           disabled={i === 0 || pendiente}
           onClick={() => onMover(-1)}
@@ -322,6 +327,7 @@ function FilaBoton({
         <Button
           size="icon-sm"
           variant="ghost"
+          className="hidden sm:inline-flex"
           aria-label={`Bajar ${b.nombre}`}
           disabled={i === total - 1 || pendiente}
           onClick={() => onMover(1)}

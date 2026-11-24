@@ -14,7 +14,7 @@ function fake(handler: Handler) {
   const client = {
     ops,
     rpc: vi.fn(async (name: string, args: unknown) => handler({ table: `rpc:${name}`, op: 'rpc', filters: args as Record<string, unknown> })),
-    auth: { admin: { createUser: vi.fn(), updateUserById: vi.fn(async () => ({ error: null })), deleteUser: vi.fn() } },
+    auth: { admin: { createUser: vi.fn(), updateUserById: vi.fn(async () => ({ error: null })), deleteUser: vi.fn(async () => ({ error: null })) } },
     from(table: string) {
       const o: Op = { table, op: 'select', filters: {} }
       const chain: Record<string, unknown> = {}
@@ -63,7 +63,9 @@ function residenteCliente(es_principal: boolean | null, extra: Handler = () => (
   }) as never
 }
 
-const adminCon = (opts: { conCuenta?: number; cuentaExistente?: string | null; enDomicilio?: number } = {}) =>
+const adminCon = (
+  opts: { conCuenta?: number; cuentaExistente?: string | null; enDomicilio?: number; insertError?: unknown } = {},
+) =>
   fake((o) => {
     if (o.table === 'fraccionamientos') return { data: { max_residentes_app: 3 } }
     if (o.table === 'rpc:residentes_con_cuenta') return { data: opts.conCuenta ?? 0 }
@@ -71,7 +73,8 @@ const adminCon = (opts: { conCuenta?: number; cuentaExistente?: string | null; e
       return { data: opts.cuentaExistente ? { user_id: opts.cuentaExistente, activo: true } : null }
     if (o.table === 'residentes' && o.op === 'select' && 'user_id' in o.filters && !('id' in o.filters))
       return { data: [], count: opts.enDomicilio ?? 0 }
-    if (o.table === 'residentes' && o.op === 'insert') return { data: { id: 50 } }
+    if (o.table === 'residentes' && o.op === 'insert')
+      return opts.insertError ? { data: null, error: opts.insertError } : { data: { id: 50 } }
     if (o.table === 'domicilio_concepto') return { data: null }
     return {}
   })
@@ -119,6 +122,14 @@ describe('residentes por el principal', () => {
     expect(r).toMatchObject({ ok: false, status: 422 })
     expect(admin.auth.admin.createUser).not.toHaveBeenCalled()
     expect(admin.ops.some((o) => o.op === 'insert')).toBe(false)
+  })
+
+  it('agregar: tope de residentes del domicilio (trigger) ⇒ 422 con el mensaje', async () => {
+    const msg = 'Este domicilio ya tiene el máximo de residentes (5).'
+    admin = adminCon({ insertError: { code: 'P0001', message: msg } })
+    const r = await agregarResidentePorPrincipal(residenteCliente(true), 'u', 9, { nombre: 'B', telefono: '5512345678', password: 'secreta123' })
+    expect(r).toEqual({ ok: false, status: 422, error: msg })
+    expect(admin.auth.admin.createUser).not.toHaveBeenCalled()
   })
 
   it('agregar: teléfono inválido ⇒ 422', async () => {
@@ -171,15 +182,15 @@ describe('residentes por el principal', () => {
     expect(admin.ops).toHaveLength(0)
   })
 
-  it('quitar: con acceso ⇒ limpia teléfonos, borra y desactiva cuenta sin domicilios', async () => {
-    admin = fake((o) => (o.table === 'residentes' && o.op === 'select' ? { count: 0 } : {}))
+  it('quitar: con acceso ⇒ limpia teléfonos, borra y elimina el usuario sin domicilios', async () => {
+    admin = fake((o) => ((o.table === 'residentes' || o.table === 'perfiles') && o.op === 'select' ? { count: 0 } : {}))
     const sb = residenteCliente(true, (o) =>
       o.table === 'residentes' && o.filters.id === 2 ? { data: { id: 2, user_id: 'x' } } : {},
     )
     const r = await quitarResidentePorPrincipal(sb, 'u', 9, 2)
     expect(r).toEqual({ ok: true, data: null })
     const t = admin.ops.map((o) => `${o.table}:${o.op}`)
-    expect(t).toEqual(['telefonos_acceso:delete', 'residentes:delete', 'residentes:select', 'cuentas_residente:update'])
-    expect(admin.auth.admin.updateUserById).toHaveBeenCalledWith('x', expect.anything())
+    expect(t).toEqual(['telefonos_acceso:delete', 'residentes:delete', 'residentes:select', 'perfiles:select'])
+    expect(admin.auth.admin.deleteUser).toHaveBeenCalledWith('x')
   })
 })

@@ -88,6 +88,27 @@ describe('ResidentesSection · acciones personalizadas', () => {
   })
 })
 
+describe('ResidentesSection · tope de residentes', () => {
+  it('muestra "N de M" y deshabilita agregar en el tope', () => {
+    render(<ResidentesSection domicilioId={7} residentes={[residente(1, 'Ana López', true), residente(2, 'Luis', false)]} max={2} />)
+    expect(screen.getByText('2 de 2 (máximo alcanzado)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Agregar Residente/ })).toBeDisabled()
+  })
+
+  it('sobre el tope (tope bajado después) también deshabilita', () => {
+    const tres = [residente(1, 'Ana López', true), residente(2, 'Luis', false), residente(3, 'Eva', false)]
+    render(<ResidentesSection domicilioId={7} residentes={tres} max={2} />)
+    expect(screen.getByText('3 de 2 (máximo alcanzado)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Agregar Residente/ })).toBeDisabled()
+  })
+
+  it('bajo el tope permite agregar', () => {
+    render(<ResidentesSection domicilioId={7} residentes={[residente(1, 'Ana López', true)]} max={2} />)
+    expect(screen.getByText('1 de 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Agregar Residente/ })).toBeEnabled()
+  })
+})
+
 describe('ResidentesSection · acceso a la app', () => {
   const conCuenta = { ...residente(2, 'Luis Pérez', false), user_id: 'u-1' }
   const sinCuenta = residente(1, 'Ana López', true)
@@ -101,7 +122,7 @@ describe('ResidentesSection · acceso a la app', () => {
 
   it('muestra el contador y la insignia de cada residente', () => {
     render(<ResidentesSection domicilioId={7} residentes={[sinCuenta, conCuenta]} accesoApp={{ max: 5 }} />)
-    expect(screen.getByText('Acceso a la app: 1 de 5')).toBeInTheDocument()
+    expect(screen.getByText('2 de 5 · Acceso a la app: 1 de 5')).toBeInTheDocument()
     expect(screen.getByText('1 / 5')).toBeInTheDocument()
     expect(screen.getByText('con acceso')).toBeInTheDocument()
     const fila = (n: string) => screen.getByText(n).closest('tr')!

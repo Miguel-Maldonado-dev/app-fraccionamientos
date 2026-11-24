@@ -9,11 +9,11 @@ export type MetricasFraccionamiento = {
   residentes: number
   usuariosActivos: number
   tarjetas: number
-  telefonos: number
+  controles: number
 }
 
 const SELECT =
-  'id, nombre, activo, domicilios(count), residentes(count), tarjetas_acceso(count), telefonos_acceso(count), usuarios_activos:perfiles(count)'
+  'id, nombre, activo, domicilios(count), residentes(count), tarjetas_acceso(count), controles_acceso(count), usuarios_activos:perfiles(count)'
 
 type Conteo = { count: number }[] | { count: number } | null
 type Fila = {
@@ -23,7 +23,7 @@ type Fila = {
   domicilios: Conteo
   residentes: Conteo
   tarjetas_acceso: Conteo
-  telefonos_acceso: Conteo
+  controles_acceso: Conteo
   usuarios_activos: Conteo
 }
 
@@ -52,7 +52,7 @@ export async function listMetricasFraccionamientos(
     residentes: contar(r.residentes),
     usuariosActivos: contar(r.usuarios_activos),
     tarjetas: contar(r.tarjetas_acceso),
-    telefonos: contar(r.telefonos_acceso),
+    controles: contar(r.controles_acceso),
   }))
 }
 
@@ -65,6 +65,6 @@ export function totalesPlataforma(rows: MetricasFraccionamiento[]) {
     residentes: suma((r) => r.residentes),
     usuariosActivos: suma((r) => r.usuariosActivos),
     tarjetas: suma((r) => r.tarjetas),
-    telefonos: suma((r) => r.telefonos),
+    controles: suma((r) => r.controles),
   }
 }

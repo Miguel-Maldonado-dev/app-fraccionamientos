@@ -22,11 +22,11 @@ export function StatChip({
 }) {
   const t = TONO[tono]
   return (
-    <div data-slot="stat-chip" data-tono={tono} className={cn('flex items-center gap-3 rounded-xl px-4 py-2', t.box)}>
-      <Icon className={cn('size-6 shrink-0', t.icon)} aria-hidden="true" />
-      <div className="flex flex-col leading-tight">
-        <span className="font-heading text-lg font-semibold text-brand-navy">{valor}</span>
-        <span className="text-xs text-muted-foreground">{etiqueta}</span>
+    <div data-slot="stat-chip" data-tono={tono} className={cn('flex min-w-0 items-center gap-1.5 rounded-xl px-2.5 py-2 sm:gap-3 sm:px-4', t.box)}>
+      <Icon className={cn('size-5 shrink-0 sm:size-6', t.icon)} aria-hidden="true" />
+      <div className="flex min-w-0 flex-col leading-tight">
+        <span className="font-heading text-base font-semibold text-brand-navy sm:text-lg">{valor}</span>
+        <span className="truncate text-[11px] text-muted-foreground sm:text-xs">{etiqueta}</span>
       </div>
     </div>
   )

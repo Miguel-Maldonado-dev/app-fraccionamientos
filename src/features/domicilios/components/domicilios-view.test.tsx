@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { DomicilioInfo } from '../queries'
 import { DomiciliosView } from './domicilios-view'
@@ -15,9 +15,28 @@ const row: DomicilioInfo = {
   tipo_cuota: null,
   medios: null,
   estatus: null,
+  acceso: null,
+  acceso_manual: false,
 }
 
 describe('DomiciliosView', () => {
+  it('sin instalación no muestra la columna ni el filtro de acceso', () => {
+    render(<DomiciliosView rows={[row]} />)
+    expect(screen.queryByRole('columnheader', { name: 'Acceso' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Acceso')).not.toBeInTheDocument()
+  })
+
+  it('con instalación muestra el acceso aplicado, la marca Manual y el filtro', () => {
+    render(
+      <DomiciliosView rows={[{ ...row, estatus: 'Al corriente', acceso: 'Inactivo', acceso_manual: true }]} mostrarAcceso />,
+    )
+    expect(screen.getByRole('columnheader', { name: 'Acceso' })).toBeInTheDocument()
+    const fila = screen.getByRole('row', { name: /LAGO UNO/ })
+    expect(within(fila).getByText('Inactivo')).toBeInTheDocument()
+    expect(within(fila).getByText('Manual')).toBeInTheDocument()
+    expect(screen.getByLabelText('Acceso')).toBeInTheDocument()
+  })
+
   it('por defecto muestra estatus, métricas de pago y enlaces del administrador', () => {
     render(<DomiciliosView rows={[{ ...row, estatus: 'Moroso' }]} />)
     expect(screen.getByRole('columnheader', { name: 'Estatus' })).toBeInTheDocument()

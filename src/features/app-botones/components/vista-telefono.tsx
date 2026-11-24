@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { ArrowRight, ChevronRight, CircleUserRound, Home, KeyRound, LayoutGrid, Lock } from 'lucide-react'
+import { ArrowRight, CircleUserRound, Home, KeyRound, LayoutGrid, Lock } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -41,17 +41,17 @@ export function VistaTelefono({
   const lados = distribucion(botones)
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex w-full flex-col items-center gap-3">
       <div
         aria-label="Vista previa de la app"
         role="region"
         className={cn(
-          'relative rounded-[2.5rem] border-[10px] border-brand-navy bg-brand-navy shadow-xl',
-          compacto ? 'w-[250px]' : 'w-[300px]',
+          'relative rounded-[2.5rem] border-[10px] border-[#071F49] bg-[#071F49] shadow-xl',
+          compacto ? 'w-[250px]' : 'w-full max-w-[300px]',
         )}
       >
         <div
-          className="absolute top-0 left-1/2 z-10 h-5 w-24 -translate-x-1/2 rounded-b-2xl bg-brand-navy"
+          className="absolute top-0 left-1/2 z-10 h-5 w-24 -translate-x-1/2 rounded-b-2xl bg-[#071F49]"
           aria-hidden
         />
         <div
@@ -60,7 +60,7 @@ export function VistaTelefono({
             compacto ? 'h-[440px]' : 'h-[560px]',
           )}
         >
-          <div className="relative flex-1 space-y-3 overflow-y-auto px-4 pt-9 pb-4" style={{ background: FONDO }}>
+          <div className="relative flex-1 space-y-3 overflow-y-auto px-4 pt-10 pb-4" style={{ background: FONDO }}>
             <div
               aria-hidden
               className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full opacity-70"
@@ -87,7 +87,16 @@ export function VistaTelefono({
                 </p>
                 <p className="truncate text-[11px] text-slate-500">Fraccionamiento</p>
               </div>
-              <ChevronRight className="size-4 text-slate-400" aria-hidden />
+              {/* Igual que la app: el estado del acceso va en la fila del domicilio. */}
+              <span
+                className={cn(
+                  'flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold',
+                  moroso ? 'bg-danger-light text-danger-foreground' : 'bg-success-light text-success-foreground',
+                )}
+              >
+                <span className={cn('size-1.5 rounded-full', moroso ? 'bg-danger' : 'bg-success')} aria-hidden />
+                {moroso ? 'Inactivo' : 'Activo'}
+              </span>
             </div>
             {botones.length === 0 ? (
               <p className="relative rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
@@ -170,14 +179,6 @@ export function VistaTelefono({
                   ••••
                 </p>
               </div>
-              <span
-                className={cn(
-                  'rounded-full px-2 py-1 text-[10px] font-semibold',
-                  moroso ? 'bg-danger-light text-danger-foreground' : 'bg-success-light text-success-foreground',
-                )}
-              >
-                {moroso ? 'Moroso' : 'Al corriente'}
-              </span>
             </div>
           </div>
           <nav className="grid grid-cols-4 border-t border-border bg-card py-2" aria-label="Pestañas de la app">
@@ -201,7 +202,7 @@ export function VistaTelefono({
           <div className="flex items-center gap-2">
             <Checkbox id={idMoroso} checked={moroso} onCheckedChange={(v) => setMoroso(v === true)} />
             <Label htmlFor={idMoroso} className="text-sm">
-              Ver como moroso
+              Ver como inactivo
             </Label>
           </div>
           <p className="max-w-[300px] text-center text-xs text-muted-foreground">

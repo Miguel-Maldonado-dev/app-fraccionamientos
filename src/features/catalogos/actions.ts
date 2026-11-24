@@ -3,14 +3,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { revalidatePath } from 'next/cache'
 import { fail, ok, type ActionResult } from '@/lib/action-result'
-import { runAction } from '@/lib/auth/run-action'
+import { runAction, runSuperAdminAction } from '@/lib/auth/run-action'
 import { ROLES, TIPO_PAGO } from '@/lib/constants'
 import { getTenantContext } from '@/lib/auth/tenant-context'
 import { createClient } from '@/lib/supabase/server'
 import { encolar, instalacionDe, recalcularPermisos } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import type { CatalogoSimple } from './catalogos'
-import { MSG_MAX_APP_INVALIDO, MSG_NO_ENCONTRADO, MSG_NOMBRE_DUPLICADO } from './messages'
+import { MSG_NO_ENCONTRADO, MSG_NOMBRE_DUPLICADO } from './messages'
 import { catalogoSchema, maxResidentesAppSchema, tipoCuotaSchema, type CatalogoInput, type TipoCuotaInput } from './schemas'
 
 type TablaCatalogo = 'conceptos_pago' | 'conceptos_descuento' | 'conceptos_recargo'
@@ -237,14 +237,42 @@ export async function guardarTipoCuota(id: number | null, input: TipoCuotaInput)
   return runAction(ADMIN, () => guardarTipoCuotaEn(null, id, input))
 }
 
+/** Consola del super admin: tipos de cuota (con perfiles de acceso) de un fraccionamiento específico. */
+export async function guardarTipoCuotaConsola(
+  fraccionamientoId: number,
+  id: number | null,
+  input: TipoCuotaInput,
+): Promise<ActionResult> {
+  return runSuperAdminAction(() => guardarTipoCuotaEn(fraccionamientoId, id, input))
+}
+
+/** Conceptos de recargo desde la consola (pestaña Cobro): solo super admin, fraccionamiento explícito. */
+export async function guardarRecargoConsola(
+  fraccionamientoId: number,
+  catalogo: CatalogoSimple,
+  id: number | null,
+  input: CatalogoInput,
+): Promise<ActionResult> {
+  return runSuperAdminAction(async () =>
+    catalogo === 'recargos' ? guardarCatalogoEn(fraccionamientoId, 'recargos', id, input) : fail(MSG_NO_ENCONTRADO),
+  )
+}
+
 /** Máximo de residentes con acceso a la app por domicilio. Solo administrador; RLS limita al suyo. */
 export async function guardarMaxResidentesApp(valor: number): Promise<ActionResult> {
   return runAction(ADMIN, async () => {
-    const parsed = maxResidentesAppSchema.safeParse(valor)
-    if (!parsed.success) return fail(MSG_MAX_APP_INVALIDO)
     const fid = (await getTenantContext())?.fraccionamiento?.id
     if (fid == null) return fail(MSG_NO_ENCONTRADO)
     const supabase = await createClient()
+    const { data: fracc, error: errFracc } = await supabase
+      .from('fraccionamientos')
+      .select('max_residentes')
+      .eq('id', fid)
+      .maybeSingle()
+    if (errFracc) throw new Error(errFracc.message)
+    if (!fracc) return fail(MSG_NO_ENCONTRADO)
+    const parsed = maxResidentesAppSchema(fracc.max_residentes).safeParse(valor)
+    if (!parsed.success) return fail(parsed.error.issues[0].message)
     const { error } = await supabase
       .from('fraccionamientos')
       .update({ max_residentes_app: parsed.data })

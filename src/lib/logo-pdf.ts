@@ -1,5 +1,5 @@
 /** Logo WEADMI para los PDF generados en el navegador (exportaciones). */
-export const LOGO_PDF = '/brand/weadmi-logotipo-recibo.png'
+export const LOGO_PDF = '/brand/weadmi-logotipo-recibo-v2.png'
 
 /** Carga el logo en el navegador como data URL; `null` si falla (el PDF sale sin logo). */
 export async function cargarLogo(url: string = LOGO_PDF): Promise<string | null> {

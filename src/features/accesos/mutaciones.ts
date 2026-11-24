@@ -1,12 +1,13 @@
 import { fail, ok, type ActionResult } from '@/lib/action-result'
-import { LIMITES } from '@/lib/constants'
+import { falloDeAlta } from '@/features/fraccionamientos/limites'
 import { createClient } from '@/lib/supabase/server'
 import type { TablesInsert } from '@/lib/supabase/types'
 import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
+import type { OpcionesCrear } from '@/features/domicilios/mutaciones'
 import type { Operacion } from '@/features/sincronizacion/tipos'
 import { revalidar } from './revalidar'
-import { MSG_ACCESO_NO_ENCONTRADO, MSG_MAX_TARJETAS, MSG_MAX_TELEFONOS } from './messages'
+import { MSG_ACCESO_NO_ENCONTRADO } from './messages'
 import { descripcionTarjetaSchema, numeroSchema, tarjetaSchema, type TarjetaInput } from './schemas'
 
 /*
@@ -22,15 +23,11 @@ type Fraccionamiento = number | null
 export type AccesoConfig = {
   table: 'telefonos_acceso'
   column: 'telefono'
-  limit: number
-  maxMessage: string
 }
 
 export const TELEFONO: AccesoConfig = {
   table: 'telefonos_acceso',
   column: 'telefono',
-  limit: LIMITES.TELEFONOS,
-  maxMessage: MSG_MAX_TELEFONOS,
 }
 
 export async function crearAccesoEn(
@@ -43,17 +40,12 @@ export async function crearAccesoEn(
   if (!parsed.success) return fail(parsed.error.issues[0].message)
 
   const supabase = await createClient()
-  let conteo = supabase.from(config.table).select('id', { count: 'exact', head: true }).eq('domicilio_id', domicilioId)
-  if (fraccionamientoId !== null) conteo = conteo.eq('fraccionamiento_id', fraccionamientoId)
-  const { count, error: countError } = await conteo
-  if (countError) throw new Error(countError.message)
-  if ((count ?? 0) >= config.limit) return fail(config.maxMessage)
-
+  // El tope por domicilio lo valida la base (trigger) al insertar.
   const fila = { domicilio_id: domicilioId, [config.column]: parsed.data.valor }
   const { error } = await supabase
     .from(config.table)
     .insert((fraccionamientoId === null ? fila : { ...fila, fraccionamiento_id: fraccionamientoId }) as never)
-  if (error) throw new Error(error.message)
+  if (error) return falloDeAlta(error)
 
   revalidar(fraccionamientoId, domicilioId)
   return ok(undefined)
@@ -150,17 +142,13 @@ export async function crearTarjetaEn(
   fraccionamientoId: Fraccionamiento,
   domicilioId: number,
   input: TarjetaInput,
+  { disparar = true }: OpcionesCrear = {},
 ): Promise<ActionResult> {
   const parsed = tarjetaSchema.safeParse(input)
   if (!parsed.success) return fail(parsed.error.issues[0].message)
 
   const supabase = await createClient()
-  let conteo = supabase.from('tarjetas_acceso').select('id', { count: 'exact', head: true }).eq('domicilio_id', domicilioId)
-  if (fraccionamientoId !== null) conteo = conteo.eq('fraccionamiento_id', fraccionamientoId)
-  const { count, error: countError } = await conteo
-  if (countError) throw new Error(countError.message)
-  if ((count ?? 0) >= LIMITES.TARJETAS) return fail(MSG_MAX_TARJETAS)
-
+  // El tope de tarjetas por domicilio lo valida la base (trigger) al insertar.
   const fila: TablesInsert<'tarjetas_acceso'> = {
     domicilio_id: domicilioId,
     numero: parsed.data.numero,
@@ -172,7 +160,7 @@ export async function crearTarjetaEn(
     .insert(fila)
     .select('id')
     .single()
-  if (error) throw new Error(error.message)
+  if (error) return falloDeAlta(error)
 
   let fid: number | null
   try {
@@ -183,7 +171,7 @@ export async function crearTarjetaEn(
     if (errBorrar) console.error(`No se pudo deshacer la tarjeta ${creada.id}: ${errBorrar.message}`)
     throw e
   }
-  if (fid !== null) dispararSincronizacion(fid)
+  if (fid !== null && disparar) dispararSincronizacion(fid)
 
   revalidar(fraccionamientoId, domicilioId)
   return ok(undefined)

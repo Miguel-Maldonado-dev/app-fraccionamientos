@@ -17,7 +17,7 @@ const columns: Column<Movimiento>[] = [
   },
   {
     key: 'descripcion',
-    header: 'Descripción',
+    header: 'Descripción', tarjeta: 'titulo',
     cell: (r) => {
       const d = r.descripcion ?? ''
       return (

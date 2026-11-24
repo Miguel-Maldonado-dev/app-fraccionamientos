@@ -4,11 +4,14 @@ import { getCurrentUser } from '@/lib/auth/tenant-context'
 import { MSG_NO_PERMISO } from '@/lib/auth/run-action'
 import { createClient } from '@/lib/supabase/server'
 import { callsOf, fakeQuery, fakeSupabase } from '@/test/fake-query'
-import { instalacionDe } from '@/features/sincronizacion/cola'
+import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
-import { actualizarDomicilio, crearDomicilio, forzarAcceso } from './actions'
+import { actualizarDomicilio, crearDomicilio, eliminarDomicilio, forzarAcceso, resumenEliminarDomicilio } from './actions'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+const eliminarCuentaSiSinDomicilios = vi.hoisted(() => vi.fn())
+vi.mock('@/features/residentes/cuentas', () => ({ eliminarCuentaSiSinDomicilios }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ admin: true }) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth/tenant-context', () => ({ getCurrentUser: vi.fn() }))
 vi.mock('@/features/sincronizacion/cola', () => ({ encolar: vi.fn(), instalacionDe: vi.fn().mockResolvedValue(null) }))
@@ -33,6 +36,19 @@ describe('crearDomicilio', () => {
     expect(r).toEqual({ ok: false, error: 'Este domicilio ya se encuentra registrado.' })
     expect(callsOf(domicilios, 'insert')).toHaveLength(0)
     expect(callsOf(info, 'eq')[0].args).toEqual(['direccion', 'LAGO 1'])
+  })
+
+  test('al llegar al tope de domicilios devuelve el aviso de la base', async () => {
+    const domicilios = fakeQuery({
+      error: { code: 'P0001', message: 'Este fraccionamiento ya tiene el máximo de domicilios (150).' },
+    })
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase({ domicilios_info: fakeQuery({ data: [] }), domicilios }) as never,
+    )
+    expect(await crearDomicilio(input)).toEqual({
+      ok: false,
+      error: 'Este fraccionamiento ya tiene el máximo de domicilios (150).',
+    })
   })
 
   test('inserta con created_by y concepto', async () => {
@@ -146,5 +162,87 @@ describe('forzarAcceso', () => {
     expect(await forzarAcceso(5, null)).toEqual({ ok: true, data: undefined })
     expect(dispararSincronizacion).toHaveBeenCalledWith(3)
     expect(revalidatePath).toHaveBeenCalledWith('/domicilios/5')
+  })
+})
+
+describe('eliminarDomicilio', () => {
+  function montar(data: unknown, error: unknown = null, cuentas: { user_id: string }[] = []) {
+    const rpc = vi.fn().mockResolvedValue({ data, error })
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ residentes: fakeQuery({ data: cuentas }) }, { rpc }) as never)
+    return { rpc }
+  }
+
+  test('borra el usuario de Auth de los residentes que solo tenían este domicilio', async () => {
+    eliminarCuentaSiSinDomicilios.mockResolvedValue(true)
+    montar(false, null, [{ user_id: 'u1' }, { user_id: 'u2' }, { user_id: 'u1' }])
+    expect((await eliminarDomicilio(5)).ok).toBe(true)
+    expect(eliminarCuentaSiSinDomicilios.mock.calls.map((c) => c[1])).toEqual(['u1', 'u2'])
+  })
+
+  test('si el borrado del domicilio falla, no toca cuentas', async () => {
+    montar(null, { code: 'P0001', message: 'x' }, [{ user_id: 'u1' }])
+    await eliminarDomicilio(5)
+    expect(eliminarCuentaSiSinDomicilios).not.toHaveBeenCalled()
+  })
+
+  test('con pagos (P0001) no borra y da el mensaje', async () => {
+    montar(null, { code: 'P0001', message: 'x' })
+    const r = await eliminarDomicilio(5)
+    expect(r).toEqual({ ok: false, error: 'Este domicilio tiene pagos registrados y no se puede eliminar.' })
+    expect(dispararSincronizacion).not.toHaveBeenCalled()
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  test('la FK de pagos (23503) da el mismo mensaje', async () => {
+    montar(null, { code: '23503', message: 'fk' })
+    const r = await eliminarDomicilio(5)
+    expect(r).toEqual({ ok: false, error: 'Este domicilio tiene pagos registrados y no se puede eliminar.' })
+  })
+
+  test('sin pagos con tarea encolada (borrar titular) dispara la sincronización', async () => {
+    vi.mocked(instalacionDe).mockResolvedValueOnce({ fid: 3, instalacionId: 'i1' })
+    const { rpc } = montar(true)
+    const r = await eliminarDomicilio(5)
+    expect(r).toEqual({ ok: true, data: undefined })
+    expect(rpc).toHaveBeenCalledWith('eliminar_domicilio', { p_domicilio_id: 5 })
+    expect(encolar).not.toHaveBeenCalled()
+    expect(dispararSincronizacion).toHaveBeenCalledWith(3)
+    expect(revalidatePath).toHaveBeenCalledWith('/domicilios')
+  })
+
+  test('sin titular (no encoló) no dispara la sincronización', async () => {
+    montar(false)
+    expect((await eliminarDomicilio(5)).ok).toBe(true)
+    expect(instalacionDe).not.toHaveBeenCalled()
+    expect(dispararSincronizacion).not.toHaveBeenCalled()
+  })
+
+  test('tesorero no tiene permiso', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({ ...user, roleName: 'tesorero' } as never)
+    const r = await eliminarDomicilio(5)
+    expect(r).toEqual({ ok: false, error: MSG_NO_PERMISO })
+    expect(createClient).not.toHaveBeenCalled()
+  })
+
+  test.each(['42501', 'P0002'])('%s (otro fraccionamiento o inexistente): no encontrado', async (code) => {
+    montar(null, { code, message: 'x' })
+    expect(await eliminarDomicilio(5)).toEqual({ ok: false, error: 'El domicilio ya no existe. Recarga la página.' })
+  })
+})
+
+describe('resumenEliminarDomicilio', () => {
+  const fila = { residentes: 1, cuotas: 2, tarjetas: 0, controles: 0, pin: false, pagos: false }
+
+  test('administrador lee el resumen por RPC', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [fila], error: null })
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({}, { rpc }) as never)
+    expect(await resumenEliminarDomicilio(5)).toEqual({ ok: true, data: fila })
+    expect(rpc).toHaveBeenCalledWith('resumen_eliminar_domicilio', { p_domicilio_id: 5 })
+  })
+
+  test('tesorero no tiene permiso', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({ ...user, roleName: 'tesorero' } as never)
+    expect(await resumenEliminarDomicilio(5)).toEqual({ ok: false, error: MSG_NO_PERMISO })
+    expect(createClient).not.toHaveBeenCalled()
   })
 })

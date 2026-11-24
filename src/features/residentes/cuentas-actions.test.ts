@@ -4,7 +4,13 @@ import { MSG_NO_PERMISO } from '@/lib/auth/run-action'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { callsOf, fakeQuery, fakeSupabase, type FakeQuery } from '@/test/fake-query'
-import { darAccesoApp, desligarDispositivo, quitarAccesoApp, restablecerPasswordResidente } from './cuentas-actions'
+import {
+  darAccesoApp,
+  desligarDispositivo,
+  quitarAccesoApp,
+  restablecerPasswordResidente,
+  telefonoTieneCuenta,
+} from './cuentas-actions'
 import { MSG_CUENTA_EN_OTRO_FRACCIONAMIENTO, MSG_RESIDENTE_NO_ENCONTRADO, MSG_TELEFONO_YA_EN_DOMICILIO } from './messages'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
@@ -129,15 +135,14 @@ describe('darAccesoApp', () => {
 })
 
 describe('quitarAccesoApp', () => {
-  test('último domicilio ⇒ quita user_id y banea', async () => {
+  test('último domicilio ⇒ quita user_id y borra el usuario', async () => {
     usuario({ ...residente, user_id: 'u1' })
     const upd = fakeQuery({})
-    const cuentas = fakeQuery({})
-    admin({ residentes: [upd, fakeQuery({ count: 0 })], cuentas_residente: cuentas })
+    admin({ residentes: [upd, fakeQuery({ count: 0 })], perfiles: fakeQuery({ count: 0 }) })
     const r = await quitarAccesoApp(5)
     expect(r).toEqual({ ok: true, data: undefined })
     expect(callsOf(upd, 'update')[0].args).toEqual([{ user_id: null }])
-    expect(auth.updateUserById).toHaveBeenCalledWith('u1', { ban_duration: '876000h' })
+    expect(auth.deleteUser).toHaveBeenCalledWith('u1')
   })
 
   test('con medio teléfono habilitado borra el teléfono del residente', async () => {
@@ -145,7 +150,7 @@ describe('quitarAccesoApp', () => {
     const ta = fakeQuery({})
     admin({
       residentes: [fakeQuery({}), fakeQuery({ count: 1 })],
-      cuentas_residente: fakeQuery({}),
+      perfiles: fakeQuery({ count: 0 }),
       domicilio_concepto: fakeQuery({ data: { concepto_id: 3 } }),
       concepto_pago_acceso: fakeQuery({ data: { medios: ['telefono'] } }),
       telefonos_acceso: ta,
@@ -156,12 +161,12 @@ describe('quitarAccesoApp', () => {
     expect(callsOf(ta, 'eq').map((c) => c.args)).toEqual([['domicilio_id', 9], ['telefono', '3312345678'], ['residente_id', 5]])
   })
 
-  test('con otro domicilio restante ⇒ sin ban', async () => {
+  test('con otro domicilio restante ⇒ no borra el usuario', async () => {
     usuario({ ...residente, user_id: 'u1' })
-    admin({ residentes: [fakeQuery({}), fakeQuery({ count: 1 })], cuentas_residente: fakeQuery({}) })
+    admin({ residentes: [fakeQuery({}), fakeQuery({ count: 1 })], perfiles: fakeQuery({ count: 0 }) })
     const r = await quitarAccesoApp(5)
     expect(r.ok).toBe(true)
-    expect(auth.updateUserById).not.toHaveBeenCalled()
+    expect(auth.deleteUser).not.toHaveBeenCalled()
   })
 
   test('residente no visible ⇒ no encontrado sin service-role', async () => {
@@ -225,5 +230,26 @@ describe('desligarDispositivo', () => {
     const r = await desligarDispositivo(5)
     expect(r).toEqual({ ok: false, error: MSG_NO_PERMISO })
     expect(createAdminClient).not.toHaveBeenCalled()
+  })
+})
+
+describe('telefonoTieneCuenta', () => {
+  test('busca por teléfono normalizado y responde sí/no', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(tesorero as never)
+    const q = fakeQuery({ count: 1 })
+    vi.mocked(createAdminClient).mockReturnValue(fakeSupabase({ cuentas_residente: q }) as never)
+    expect(await telefonoTieneCuenta('331 234 5678')).toEqual({ ok: true, data: true })
+    expect(callsOf(q, 'eq')).toContainEqual({ method: 'eq', args: ['telefono', '3312345678'] })
+  })
+
+  test('teléfono inválido ⇒ false sin consultar', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(tesorero as never)
+    expect(await telefonoTieneCuenta('12')).toEqual({ ok: true, data: false })
+    expect(createAdminClient).not.toHaveBeenCalled()
+  })
+
+  test('sin rol de gestión ⇒ sin permiso', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(null)
+    expect((await telefonoTieneCuenta('3312345678')).ok).toBe(false)
   })
 })

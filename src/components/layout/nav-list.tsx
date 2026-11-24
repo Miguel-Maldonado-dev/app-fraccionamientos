@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import type { RoleName } from '@/lib/constants'
+import type { RoleName, RolPlataforma } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { navItemsPara, type VarianteShell } from './nav-items'
 
@@ -14,16 +14,18 @@ function isActive(pathname: string, href: string) {
 export function NavList({
   roleName,
   variante,
+  rolPlataforma = null,
   onNavigate,
 }: {
   roleName: RoleName | null
   variante: VarianteShell
+  rolPlataforma?: RolPlataforma | null
   onNavigate?: () => void
 }) {
   const pathname = usePathname()
-  const items = navItemsPara(variante, roleName)
+  const items = navItemsPara(variante, roleName, rolPlataforma)
   return (
-    <nav className="flex flex-col gap-1 px-3">
+    <nav className="flex flex-col gap-1.5 px-3">
       {items.map(({ label, href, icon: Icon }) => {
         const active = isActive(pathname, href)
         return (
@@ -33,10 +35,10 @@ export function NavList({
             onClick={onNavigate}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'relative flex h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'flex h-12 items-center gap-3 rounded-lg px-3.5 text-[14.5px] font-medium whitespace-nowrap text-white transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00C7C7] focus-visible:ring-offset-2 focus-visible:ring-offset-[#071F49] [&_svg]:text-white',
               active
-                ? "bg-primary-light text-primary before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:rounded-r before:bg-brand-primary before:content-[''] [&_svg]:text-brand-primary"
-                : 'text-brand-navy hover:bg-muted [&_svg]:text-secondary-foreground',
+                ? 'nav-activo bg-gradient-to-r from-[#087BE8] to-[#00C7C7]'
+                : 'text-white/90 hover:bg-white/[0.08] hover:text-white',
             )}
           >
             <Icon className="size-5" strokeWidth={1.75} />

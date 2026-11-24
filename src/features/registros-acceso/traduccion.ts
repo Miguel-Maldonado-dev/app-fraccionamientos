@@ -56,7 +56,8 @@ export function traducirLog(log: Log, domicilioPorTitular: Map<string, string>):
   const titular =
     (log.holder_id ? domicilioPorTitular.get(log.holder_id) : undefined) || log.holder_name || RAYA
   const credencial = log.credential_label || (log.code != null ? String(log.code) : RAYA)
-  const salida = log.output_alias || (log.output_index != null ? `Salida ${log.output_index}` : RAYA)
+  // access-core numera las salidas desde 0 (0–3 = S1–S4); se muestra como en el panel.
+  const salida = log.output_alias || (log.output_index != null ? `Salida ${log.output_index + 1}` : RAYA)
   return {
     id: log.id,
     fechaHora: formatearTs(log.ts),

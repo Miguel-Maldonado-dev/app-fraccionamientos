@@ -70,8 +70,12 @@ export function MetricCard({
           <p className="truncate text-xs font-medium text-secondary-foreground" title={label}>
             {label}
           </p>
-          <p className={cn('whitespace-nowrap font-heading font-semibold tabular-nums text-brand-navy', d.value)}>{value}</p>
-          {helper ? <p className="text-[13px] text-muted-foreground">{helper}</p> : null}
+          <p data-slot="metric-value" className={cn('whitespace-nowrap font-heading font-semibold tabular-nums text-brand-navy', d.value)}>{value}</p>
+          {helper ? (
+            <p data-slot="metric-helper" className="text-[13px] text-muted-foreground">
+              {helper}
+            </p>
+          ) : null}
         </div>
         {badge ? (
           <Badge variant={badge.tone} className="shrink-0">

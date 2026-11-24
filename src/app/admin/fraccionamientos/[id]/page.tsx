@@ -1,3 +1,4 @@
+import { CatalogoSection } from '@/features/catalogos/components/catalogo-section'
 import { notFound } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
@@ -5,15 +6,22 @@ import { SectionCard } from '@/components/section-card'
 import { Button } from '@/components/ui/button'
 import { TabsContent } from '@/components/ui/tabs'
 import { AddDomicilioDialog } from '@/features/domicilios/components/add-domicilio-dialog'
+import { msgTopeDomicilios } from '@/features/fraccionamientos/limites'
 import { DomiciliosView } from '@/features/domicilios/components/domicilios-view'
 import { listDomiciliosConsola, listTiposCuotaConsola } from '@/features/domicilios/queries'
 import { guardarReglasCobroConsola } from '@/features/reglas-cobro/actions'
+import { guardarRecargoConsola, guardarTipoCuotaConsola } from '@/features/catalogos/actions'
+import { listarPerfilesDe } from '@/features/catalogos/access-core'
+import { TiposCuotaSection } from '@/features/catalogos/components/tipos-cuota-section'
+import { listMediosHabilitados, listTiposCuota } from '@/features/catalogos/queries'
 import { ReglasCobroForm } from '@/features/reglas-cobro/components/reglas-cobro-form'
 import { obtenerReglasCobro } from '@/features/reglas-cobro/queries'
 import { listConceptosRecargo } from '@/features/cuotas/queries'
 import { AccesosVistas } from '@/features/registros-acceso/components/accesos-vistas'
 import { RegistrosTab } from '@/features/registros-acceso/components/registros-tab'
-import { vistaAccesos } from '@/features/registros-acceso/vistas'
+import { vistaAccesos, type VistaAccesos } from '@/features/registros-acceso/vistas'
+
+const VISTAS_CONSOLA: readonly VistaAccesos[] = ['registros', 'configuracion', 'sincronizacion']
 import { PanelSincronizacion } from '@/features/sincronizacion/components/panel-sincronizacion'
 import { procesarAhoraEnFraccionamiento, reintentarTareaEnFraccionamiento } from '@/features/sincronizacion/actions'
 import { listTareasAbiertas, resumenSincronizacion } from '@/features/sincronizacion/queries'
@@ -24,9 +32,15 @@ import { MediosFraccionamiento } from '@/features/fraccionamientos/components/me
 import { guardarMediosDeFraccionamiento } from '@/features/fraccionamientos/medios-actions'
 import { FraccionamientoDialog } from '@/features/fraccionamientos/components/fraccionamiento-dialog'
 import { FraccionamientoTabs } from '@/features/fraccionamientos/components/fraccionamiento-tabs'
-import { getFraccionamiento, listBotones, listMedios } from '@/features/fraccionamientos/queries'
+import { LimitesDomicilioForm } from '@/features/fraccionamientos/components/limites-domicilio-form'
+import { guardarLimitesDomicilio } from '@/features/fraccionamientos/limites-actions'
+import { getFraccionamiento, getLimitesDomicilio, listBotones, listMedios } from '@/features/fraccionamientos/queries'
 import { TABS_FRACCIONAMIENTO } from '@/features/fraccionamientos/tabs'
-import { crearDomicilioEnFraccionamiento } from '@/features/fraccionamientos/operacion-actions'
+import {
+  crearDomicilioEnFraccionamiento,
+  eliminarDomicilioEnFraccionamiento,
+  resumenEliminarDomicilioEnFraccionamiento,
+} from '@/features/fraccionamientos/operacion-actions'
 import {
   cambiarEstadoUsuarioEnFraccionamiento,
   crearUsuarioEnFraccionamiento,
@@ -37,6 +51,8 @@ import { listUsuarios } from '@/features/usuarios/queries'
 import { eliminarBoton, guardarBoton, reordenarBotones } from '@/features/app-botones/actions'
 import { ConstructorBotones } from '@/features/app-botones/components/constructor-botones'
 import { listarSalidasApp, listBotonesApp } from '@/features/app-botones/queries'
+import { datosExportacion, ejecutarBloque, previsualizarCarga } from '@/features/carga-masiva/actions'
+import { CargaMasivaTab } from '@/features/carga-masiva/components/carga-masiva-tab'
 import { parseRouteId } from '@/lib/route-id'
 import { requireSuperAdminPage } from '@/lib/auth/require-super-admin-page'
 import { createClient } from '@/lib/supabase/server'
@@ -73,6 +89,11 @@ export default async function FraccionamientoPage({
     conceptos = tiposCuota
     contenido = (
       <div className="space-y-4">
+        {fraccionamiento.domicilios >= fraccionamiento.maxDomicilios && (
+          <p className="text-sm text-muted-foreground">
+            {msgTopeDomicilios(fraccionamiento.maxDomicilios)} Súbelo en Editar fraccionamiento para agregar más.
+          </p>
+        )}
         {conceptos.length === 0 && (
           <p className="text-sm text-muted-foreground">
             El administrador del fraccionamiento debe capturar los tipos de cuota primero.
@@ -82,8 +103,14 @@ export default async function FraccionamientoPage({
           rows={domicilios}
           mostrarEstatus={false}
           mostrarTipoCuota
+          maxDomicilios={fraccionamiento.maxDomicilios}
+          mostrarAcceso={Boolean(fraccionamiento.instalacionId)}
           emptyDescription="Aún no hay domicilios registrados en este fraccionamiento."
           hrefBase={`/admin/fraccionamientos/${id}/domicilios`}
+          acciones={{
+            eliminar: eliminarDomicilioEnFraccionamiento.bind(null, id),
+            cargarResumen: resumenEliminarDomicilioEnFraccionamiento.bind(null, id),
+          }}
         />
       </div>
     )
@@ -123,9 +150,28 @@ export default async function FraccionamientoPage({
       </SectionCard>
     )
   } else if (tab === 'cobro') {
-    // Solo las reglas: la consola no muestra pagos ni morosidad.
-    const [reglas, recargos] = await Promise.all([obtenerReglasCobro(id), listConceptosRecargo(supabase, id)])
+    // Tipos de cuota (con perfiles de acceso) y reglas; la consola no muestra pagos ni morosidad.
+    const [reglas, recargos, tiposCuota, mediosHabilitados, perfiles] = await Promise.all([
+      obtenerReglasCobro(id),
+      listConceptosRecargo(supabase, id),
+      listTiposCuota(supabase, id),
+      listMediosHabilitados(supabase, id),
+      fraccionamiento.instalacionId ? listarPerfilesDe(fraccionamiento.instalacionId) : Promise.resolve(null),
+    ])
     contenido = (
+      <div className="space-y-6">
+      <TiposCuotaSection
+        rows={tiposCuota}
+        guardar={guardarTipoCuotaConsola.bind(null, id)}
+        mediosHabilitados={mediosHabilitados}
+        perfiles={perfiles}
+        tieneInstalacion={Boolean(fraccionamiento.instalacionId)}
+      />
+      <CatalogoSection
+        catalogo="recargos"
+        rows={recargos.map((r) => ({ id: r.id, nombre: r.nombre, importe: Number(r.monto_recargo) }))}
+        guardar={guardarRecargoConsola.bind(null, id)}
+      />
       <SectionCard
         title="Reglas de cobro"
         description="Generación, vencimiento, gracia, recargo y umbral de morosidad de este fraccionamiento."
@@ -136,10 +182,22 @@ export default async function FraccionamientoPage({
           guardar={guardarReglasCobroConsola.bind(null, id)}
         />
       </SectionCard>
+      </div>
     )
-  } else if (vistaAccesos(sp.vista) === 'registros') {
+  } else if (tab === 'carga') {
     contenido = (
-      <AccesosVistas vista="registros" fijos={{ tab: 'accesos' }}>
+      <CargaMasivaTab
+        fraccionamiento={fraccionamiento.nombre}
+        acciones={{
+          previsualizar: previsualizarCarga.bind(null, id),
+          ejecutar: ejecutarBloque.bind(null, id),
+          exportar: datosExportacion.bind(null, id),
+        }}
+      />
+    )
+  } else if (vistaAccesos(sp.vista, VISTAS_CONSOLA) === 'registros') {
+    contenido = (
+      <AccesosVistas vista="registros" fijos={{ tab: 'accesos' }} vistas={VISTAS_CONSOLA}>
         {await RegistrosTab({
           fraccionamientoId: id,
           searchParams: sp,
@@ -148,22 +206,28 @@ export default async function FraccionamientoPage({
         })}
       </AccesosVistas>
     )
-  } else {
-    const [medios, botones, salidas, resumenSync, tareasSync] = await Promise.all([
+  } else if (vistaAccesos(sp.vista, VISTAS_CONSOLA) === 'configuracion') {
+    // Configuración: lo que se ajusta al dar de alta el fraccionamiento (medios y botones de los controles).
+    const [medios, botones, salidas, limites] = await Promise.all([
       listMedios(supabase, id),
       listBotones(supabase, id),
       fraccionamiento.instalacionId ? listarSalidasDe(fraccionamiento.instalacionId) : Promise.resolve(null),
-      resumenSincronizacion(supabase, id),
-      listTareasAbiertas(supabase, id, { consola: true }),
+      getLimitesDomicilio(supabase, id),
     ])
     contenido = (
-      <AccesosVistas vista="sincronizacion" fijos={{ tab: 'accesos' }}>
+      <AccesosVistas vista="configuracion" fijos={{ tab: 'accesos' }} vistas={VISTAS_CONSOLA}>
         <div className="space-y-6">
           <SectionCard
             title="Medios habilitados"
             description="Medios con los que los domicilios de este fraccionamiento pueden entrar."
           >
             <MediosFraccionamiento habilitados={medios} guardar={guardarMediosDeFraccionamiento.bind(null, id)} />
+          </SectionCard>
+          <SectionCard
+            title="Límites por domicilio"
+            description="Cuántos residentes, tarjetas y controles puede tener cada domicilio."
+          >
+            <LimitesDomicilioForm limites={limites} guardar={guardarLimitesDomicilio.bind(null, id)} />
           </SectionCard>
           <SectionCard
             title="Botones de los controles"
@@ -181,7 +245,17 @@ export default async function FraccionamientoPage({
               </p>
             )}
           </SectionCard>
-          <SectionCard title="Sincronización" description="Tareas pendientes o con error hacia access-core.">
+        </div>
+      </AccesosVistas>
+    )
+  } else {
+    const [resumenSync, tareasSync] = await Promise.all([
+      resumenSincronizacion(supabase, id),
+      listTareasAbiertas(supabase, id, { consola: true }),
+    ])
+    contenido = (
+      <AccesosVistas vista="sincronizacion" fijos={{ tab: 'accesos' }} vistas={VISTAS_CONSOLA}>
+      <SectionCard title="Sincronización" description="Tareas pendientes o con error hacia access-core.">
             <PanelSincronizacion
               resumen={resumenSync}
               tareas={tareasSync}
@@ -194,7 +268,6 @@ export default async function FraccionamientoPage({
               }}
             />
           </SectionCard>
-        </div>
       </AccesosVistas>
     )
   }
@@ -215,7 +288,11 @@ export default async function FraccionamientoPage({
               trigger={<Button variant="secondary">Editar fraccionamiento</Button>}
             />
             {tab === 'domicilios' &&
-              (conceptos.length === 0 ? (
+              (fraccionamiento.domicilios >= fraccionamiento.maxDomicilios ? (
+                <Button disabled title={msgTopeDomicilios(fraccionamiento.maxDomicilios)}>
+                  <Plus /> Nuevo domicilio
+                </Button>
+              ) : conceptos.length === 0 ? (
                 <Button disabled>
                   <Plus /> Nuevo domicilio
                 </Button>

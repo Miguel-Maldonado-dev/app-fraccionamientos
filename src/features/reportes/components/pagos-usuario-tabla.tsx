@@ -12,7 +12,7 @@ type Row = Views<'reporte_pagos_detalle'>
 const columns: Column<Row>[] = [
   {
     key: 'referencia',
-    header: 'Referencia',
+    header: 'Referencia', tarjeta: false,
     cell: (r) =>
       r.referencia ? (
         <span className="flex items-center gap-2 font-mono text-[13px]">
@@ -26,7 +26,7 @@ const columns: Column<Row>[] = [
   },
   {
     key: 'usuario',
-    header: 'Usuario',
+    header: 'Usuario', tarjeta: 'titulo',
     cell: (r) => r.nombre_usuario ?? '—',
     sortValue: (r) => r.nombre_usuario ?? '',
   },

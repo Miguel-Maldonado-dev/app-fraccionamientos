@@ -15,7 +15,7 @@ export default function AgregarResidente() {
   const styles = useEstilos(crearEstilos)
   const colores = useTema()
   const router = useRouter()
-  const { domicilio } = useLocalSearchParams<{ domicilio: string }>()
+  const { domicilio, total, max } = useLocalSearchParams<{ domicilio: string; total?: string; max?: string }>()
   const [nombre, setNombre] = useState('')
   const [telefono, setTelefono] = useState('')
   const [password, setPassword] = useState('')
@@ -33,7 +33,9 @@ export default function AgregarResidente() {
         telefono,
         ...(password ? { password } : {}),
       })
-      setExito(r.cuentaCreada ? MENSAJE_CUENTA_CREADA : MENSAJE_CUENTA_VINCULADA)
+      const base = r.cuentaCreada ? MENSAJE_CUENTA_CREADA : MENSAJE_CUENTA_VINCULADA
+      // `aviso`: p. ej. el teléfono de acceso no se registró por el tope del domicilio.
+      setExito(r.aviso ? `${base}. ${r.aviso}` : base)
     } catch (e) {
       // Errores del servidor tal cual (validación, máximo de residentes, etc.).
       setError(mensajeDeCarga(e))
@@ -58,6 +60,7 @@ export default function AgregarResidente() {
         </Seccion>
       ) : (
         <Seccion titulo="Datos del residente" icono={UserPlus}>
+          {total && max ? <Text style={styles.conteo}>{`${total} de ${max} residentes`}</Text> : null}
           <Campo testID="nombre" icono={User} etiqueta="Nombre" value={nombre} onChangeText={setNombre} autoCapitalize="words" />
           <Campo
             testID="telefono"
@@ -98,4 +101,5 @@ const crearEstilos = (colores: Paleta) =>
   StyleSheet.create({
     volver: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
     volverTexto: { fontFamily: fuentes.textoFuerte, fontSize: 17, color: colores.primario },
+    conteo: { fontFamily: fuentes.texto, fontSize: 14, color: colores.secundario },
   })

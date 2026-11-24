@@ -19,6 +19,7 @@ App multi-tenant (Next.js 16, App Router, y Supabase) para administrar fracciona
    | `SUPABASE_SERVICE_ROLE_KEY` | Llave service role. Solo servidor (`src/lib/supabase/admin.ts`, alta de usuarios); nunca con prefijo `NEXT_PUBLIC_`. En local: `SERVICE_ROLE_KEY` de `supabase status -o json`. |
    | `ACCESS_CORE_API_URL` | Base de la API de access-core (por defecto `https://access-core-cloud.vercel.app/api/v1`). |
    | `ACCESS_CORE_API_KEY` | Llave `acc_…` de access-core. Solo servidor; nunca con prefijo `NEXT_PUBLIC_`. Se obtiene en el panel de access-core y actúa como admin de todas las instalaciones de su tenant. |
+   | `ACCESS_CORE_API_KEY_APERTURAS` | Opcional. Otra llave `acc_…` del mismo tenant solo para las aperturas remotas de la app, con su propio límite de peticiones, para que la sincronización (p. ej. una carga masiva) no las bloquee. Si falta se usa `ACCESS_CORE_API_KEY`. Solo servidor. |
    | `CRON_SECRET` | Secreto que autoriza al cron a llamar a la ruta de sincronización. Solo servidor. |
 2. `npm install`
 
