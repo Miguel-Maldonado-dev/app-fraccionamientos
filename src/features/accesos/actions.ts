@@ -4,28 +4,17 @@ import type { ActionResult } from '@/lib/action-result'
 import { runAction } from '@/lib/auth/run-action'
 import { ROLES } from '@/lib/constants'
 import {
-  actualizarAccesoEn,
   actualizarTarjetaEn,
-  crearAccesoEn,
   crearTarjetaEn,
-  eliminarAccesoEn,
+  eliminarTelefonoEn,
   eliminarTarjetaEn,
-  TELEFONO,
 } from './mutaciones'
 import type { TarjetaInput } from './schemas'
 
 const ADMIN = [ROLES.ADMINISTRADOR]
 
-export async function crearTelefono(domicilioId: number, valor: string): Promise<ActionResult> {
-  return runAction(ADMIN, () => crearAccesoEn(TELEFONO, null, domicilioId, valor))
-}
-
-export async function actualizarTelefono(id: number, domicilioId: number, valor: string): Promise<ActionResult> {
-  return runAction(ADMIN, () => actualizarAccesoEn(TELEFONO, null, id, domicilioId, valor))
-}
-
 export async function eliminarTelefono(id: number, domicilioId: number): Promise<ActionResult> {
-  return runAction(ADMIN, () => eliminarAccesoEn(TELEFONO, null, id, domicilioId))
+  return runAction(ADMIN, () => eliminarTelefonoEn(null, id, domicilioId))
 }
 
 export async function crearTarjeta(domicilioId: number, input: TarjetaInput): Promise<ActionResult> {

@@ -118,7 +118,7 @@ export async function actualizarFraccionamiento(id: number, input: Fraccionamien
     const supabase = await createClient()
     const { data: actual, error: errActual } = await supabase
       .from('fraccionamientos')
-      .select('instalacion_id')
+      .select('instalacion_id, titular_vigilancia_id')
       .eq('id', id)
       .maybeSingle()
     if (errActual) throw new Error(errActual.message)
@@ -133,6 +133,8 @@ export async function actualizarFraccionamiento(id: number, input: Fraccionamien
     // Cambiar directo de una instalación a otra con titulares ya creados dejaría datos huérfanos:
     // primero se desvincula (Sin instalación) y después se elige la nueva.
     if (cambia && anterior && nueva) {
+      // El titular de vigilancia también es de la instalación anterior.
+      if (actual.titular_vigilancia_id) return fail(MSG_INSTALACION_EN_USO)
       const { count, error: errTitulares } = await supabase
         .from('domicilios')
         .select('id', { count: 'exact', head: true })

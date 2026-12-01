@@ -8,12 +8,12 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('ReportesTabs', () => {
-  it('solo ofrece el reporte de pagos por usuario (sin accesos vehicular ni peatonal)', () => {
+  it('ofrece pagos por usuario y pagos en línea (sin accesos vehicular ni peatonal)', () => {
     render(
       <ReportesTabs tab="usuario">
         <div />
       </ReportesTabs>,
     )
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pagos por usuario'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Pagos por usuario', 'Pagos en línea'])
   })
 })

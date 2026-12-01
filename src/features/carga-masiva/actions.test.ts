@@ -147,7 +147,9 @@ describe('ejecutarBloque domicilios', () => {
       estado: 'creado',
       credencial: { direccion: 'LAGO 2', residente: 'Ana Pérez', usuario: '6141234567', password: 'Temporal23' },
     })
-    expect(darAccesoAppEn).toHaveBeenCalledWith(expect.any(Number), { telefono: '6141234567', password: 'Temporal23' })
+    // La carga dispara una vez por bloque: ni el residente ni su acceso disparan por fila.
+    expect(darAccesoAppEn).toHaveBeenCalledWith(expect.any(Number), { telefono: '6141234567', password: 'Temporal23' }, { disparar: false })
+    expect(vi.mocked(crearResidenteConIdEn).mock.calls[0][3]).toEqual({ disparar: false })
     expect(callsOf(cuentas, 'update')[0].args).toEqual([{ debe_cambiar_password: true }])
     expect(callsOf(cuentas, 'eq')[0].args).toEqual(['telefono', '6141234567'])
     expect(crearDomicilioEn).toHaveBeenCalledWith(7, 'u0', expect.objectContaining({ conceptoId: 3 }), {
@@ -171,7 +173,7 @@ describe('ejecutarBloque domicilios', () => {
     const r = await ejecutarBloque(7, 'domicilios', [filaDom(2, 'LAGO 2', '6141234567')])
     if (!r.ok) throw new Error(r.error)
     expect(r.data.resultados[0].credencial).toMatchObject({ password: null, nota: MSG_NOTA_CUENTA_EXISTENTE })
-    expect(darAccesoAppEn).toHaveBeenCalledWith(expect.any(Number), { telefono: '6141234567', password: undefined })
+    expect(darAccesoAppEn).toHaveBeenCalledWith(expect.any(Number), { telefono: '6141234567', password: undefined }, { disparar: false })
     expect(callsOf(cuentas, 'update')).toHaveLength(0)
   })
 

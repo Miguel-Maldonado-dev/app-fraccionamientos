@@ -1,3 +1,4 @@
+import { useFocusEffect } from 'expo-router'
 import { AlertTriangle } from 'lucide-react-native'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -47,6 +48,17 @@ export default function Inicio() {
     setEstado(null)
     cargar().finally(() => setCargando(false))
   }, [cargar])
+
+  // Al volver a la pestaña (p. ej. tras pagar en línea) se recarga sin indicador; la primera vez ya cargó el efecto.
+  const cargarRef = useRef(cargar)
+  cargarRef.current = cargar
+  const primeraVez = useRef(true)
+  useFocusEffect(
+    useCallback(() => {
+      if (primeraVez.current) primeraVez.current = false
+      else void cargarRef.current()
+    }, []),
+  )
 
   const refrescar = async () => {
     setRefrescando(true)

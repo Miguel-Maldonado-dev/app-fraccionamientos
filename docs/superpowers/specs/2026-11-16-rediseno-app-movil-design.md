@@ -65,7 +65,7 @@ Deshabilitado (moroso o `habilitado=false`): fondo `#EEF2F6`, texto/ícono `#B8C
 ### 4.3 Lenguaje visual de la app (de las referencias)
 - Fondo `#F5F8FC` con **ondas decorativas** suaves (azul/turquesa muy claros) arriba a la derecha y abajo
   a la izquierda, detrás del contenido (SVG con `react-native-svg`, ya instalado).
-- Encabezado: logotipo WEADMI (asset existente `logotipo-weadmi.png`) arriba a la izquierda; título de
+- Encabezado: logotipo WEADMI (asset existente `weadmi-logotipo.png`) arriba a la izquierda; título de
   pantalla grande (Sora Bold ~32) debajo.
 - Tarjetas blancas, radio 20–24, sombra azulada muy suave, sin bordes duros. Íconos de sección en
   cuadro redondeado `#EAF3FD` con ícono azul de línea (lucide).

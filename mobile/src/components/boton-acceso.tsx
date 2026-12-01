@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics'
 import { LinearGradient } from 'expo-linear-gradient'
 import { ArrowRight } from 'lucide-react-native'
 import { useEffect, useRef, useState } from 'react'
@@ -7,6 +6,7 @@ import { ApiError } from '../lib/api'
 import { estiloBoton } from '../lib/estilos-boton'
 import { iconoBoton } from '../lib/iconos'
 import { abrir, type BotonEstado } from '../lib/inicio'
+import { vibrarApertura } from '../lib/vibrar'
 import { useApariencia, useEstilos, useTema } from '../lib/apariencia'
 import { espacio, fuentes, radio, sombraPara, type Esquema, type Paleta } from '../lib/tema'
 
@@ -47,7 +47,7 @@ export function BotonAcceso({
     try {
       const { status } = await abrir(domicilioId, boton.id)
       if (status === 'opened') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+        vibrarApertura()
         mostrar({ tipo: 'abierto' })
       } else mostrar({ tipo: 'error', mensaje: MENSAJE_NO_ABRIO })
     } catch (e) {
@@ -60,12 +60,19 @@ export function BotonAcceso({
   const Icono = iconoBoton(boton.icono)
   const deshabilitado = !boton.habilitado
   const base = estiloBoton(boton.estilo, boton.habilitado, esquema)
-  // Resultado: fondo suave verde/rojo sin degradado; el resto conserva la paleta del botón.
+  // Resultado: en claro, verde/rojo intensos con texto blanco (los tonos suaves se perdían sobre el
+  // fondo claro); en oscuro, fondo suave con texto de color.
+  const claro = esquema === 'claro'
+  const blanco = { titulo: '#FFFFFF', icono: '#FFFFFF', chip: 'rgba(255,255,255,0.22)', flecha: '#FFFFFF' }
   const e =
     fase.tipo === 'abierto'
-      ? { colores: [colores.exitoSuave], titulo: colores.exito, icono: colores.exito, chip: esquema === 'claro' ? '#CDEED5' : '#1F5133', flecha: colores.exito }
+      ? claro
+        ? { colores: ['#15A34A', '#22C55E'], ...blanco }
+        : { colores: [colores.exitoSuave], titulo: colores.exito, icono: colores.exito, chip: '#1F5133', flecha: colores.exito }
       : fase.tipo === 'error'
-        ? { colores: [colores.errorSuave], titulo: colores.error, icono: colores.error, chip: esquema === 'claro' ? '#F8D3D3' : '#5A2A32', flecha: colores.error }
+        ? claro
+          ? { colores: ['#DC2626', '#EF4444'], ...blanco }
+          : { colores: [colores.errorSuave], titulo: colores.error, icono: colores.error, chip: '#5A2A32', flecha: colores.error }
         : base
   const etiqueta =
     fase.tipo === 'abriendo' ? 'Abriendo…' : fase.tipo === 'abierto' ? 'Abierto ✓' : fase.tipo === 'error' ? fase.mensaje : boton.nombre

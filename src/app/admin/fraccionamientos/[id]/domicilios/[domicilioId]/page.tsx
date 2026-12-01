@@ -15,11 +15,9 @@ import {
   actualizarDomicilioEnFraccionamiento,
   actualizarResidenteEnFraccionamiento,
   actualizarTarjetaEnFraccionamiento,
-  actualizarTelefonoEnFraccionamiento,
   crearControlEnFraccionamiento,
   crearResidenteEnFraccionamiento,
   crearTarjetaEnFraccionamiento,
-  crearTelefonoEnFraccionamiento,
   eliminarControlEnFraccionamiento,
   eliminarResidenteEnFraccionamiento,
   eliminarTarjetaEnFraccionamiento,
@@ -82,7 +80,7 @@ export default async function DomicilioConsolaPage({
     estadoDomicilio(supabase, fid, domicilioId, { consola: true }),
     getLimitesDomicilio(supabase, fid),
   ])
-  const [estados, estadosControles] = await Promise.all([
+  const [estados, estadosControles, estadosTelefonos] = await Promise.all([
     estadoDeEntidades(
       supabase,
       fid,
@@ -94,6 +92,12 @@ export default async function DomicilioConsolaPage({
       fid,
       'control',
       controles.map((c) => c.id),
+    ),
+    estadoDeEntidades(
+      supabase,
+      fid,
+      'telefono',
+      telefonos.map((t) => t.id),
     ),
   ])
   const reintentar = reintentarTareaEnFraccionamiento.bind(null, fid)
@@ -145,11 +149,10 @@ export default async function DomicilioConsolaPage({
         botonesConfigurados={botonesConfigurados}
         estados={estados}
         estadosControles={estadosControles}
+        estadosTelefonos={estadosTelefonos}
         pin={{ valor: pin, sincronizado }}
         limites={limites}
         acciones={{
-          crearTelefono: crearTelefonoEnFraccionamiento.bind(null, fid),
-          actualizarTelefono: actualizarTelefonoEnFraccionamiento.bind(null, fid),
           eliminarTelefono: eliminarTelefonoEnFraccionamiento.bind(null, fid),
           crearTarjeta: crearTarjetaEnFraccionamiento.bind(null, fid),
           actualizarTarjeta: actualizarTarjetaEnFraccionamiento.bind(null, fid),

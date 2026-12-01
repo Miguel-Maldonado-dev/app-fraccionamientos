@@ -7,12 +7,18 @@ import { createClient } from '@/lib/supabase/server'
 import { callsOf, fakeQuery, fakeSupabase } from '@/test/fake-query'
 import { getDomicilioInfo } from '@/features/domicilios/queries'
 import { registrarPagoCuota, registrarPagoExtra } from './actions'
+import { esMetodoEnLinea, MSG_METODO_EN_LINEA } from '@/features/pagos/metodos'
 import { MSG_CUOTA_CANCELADA, MSG_CUOTA_YA_PAGADA, MSG_PAGO_SIN_MARCAR } from './messages'
 import { getConceptoPago, getPagoIdPorCuota } from './queries'
 import { parseRecibo } from './recibo/datos'
 import { instalacionDe, recalcularPermisos } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 
+vi.mock('server-only', () => ({}))
+vi.mock('@/features/pagos/metodos', async (orig) => ({
+  ...(await orig<typeof import('@/features/pagos/metodos')>()),
+  esMetodoEnLinea: vi.fn(async () => false),
+}))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth/tenant-context', () => ({ getCurrentUser: vi.fn(), getTenantContext: vi.fn() }))
@@ -130,6 +136,18 @@ test('si falla recalcular los permisos el pago no falla (lo registra en el log)'
   expect(consoleError).toHaveBeenCalled()
   expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path)).toEqual(REVALIDADAS)
   consoleError.mockRestore()
+})
+
+test('rechaza el método Tarjeta (en línea) en pago de cuota y extra', async () => {
+  const { pagos } = setup()
+  vi.mocked(esMetodoEnLinea).mockResolvedValue(true)
+  expect(await registrarPagoCuota(input)).toEqual({ ok: false, error: MSG_METODO_EN_LINEA })
+  expect(await registrarPagoExtra({ domicilioId: 3, conceptoId: 4, fechaPago: '2026-10-05', metodoPagoId: 9 })).toEqual({
+    ok: false,
+    error: MSG_METODO_EN_LINEA,
+  })
+  expect(callsOf(pagos, 'insert')).toHaveLength(0)
+  vi.mocked(esMetodoEnLinea).mockResolvedValue(false)
 })
 
 test('rechaza cuota pagada', async () => {

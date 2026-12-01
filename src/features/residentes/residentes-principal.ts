@@ -11,6 +11,7 @@ import {
 } from './messages'
 import { mensajeTope, msgTelefonoOmitido } from '@/features/fraccionamientos/limites'
 import { normalizarTelefono } from './telefono'
+import { sincronizarTelefonoAcceso } from './telefono-acceso'
 
 /*
  * Gestión de residentes desde la app móvil por el residente principal del domicilio. Cada función
@@ -167,7 +168,7 @@ export async function quitarResidentePorPrincipal(
   // Visible con el cliente del residente y del mismo domicilio.
   const { data: objetivo, error } = await supabase
     .from('residentes')
-    .select('id, user_id')
+    .select('id, user_id, telefono, fraccionamiento_id')
     .eq('id', residenteId)
     .eq('domicilio_id', domicilioId)
     .maybeSingle()
@@ -176,8 +177,15 @@ export async function quitarResidentePorPrincipal(
   if (objetivo.user_id === userId) return falla(422, MSG_NO_QUITARSE)
 
   const admin = createAdminClient()
-  // Misma limpieza que `eliminarResidenteEn`: teléfonos automáticos y cuenta sin domicilios.
-  const despues = objetivo.user_id ? await prepararEliminacionConAcceso(residenteId, objetivo.user_id, admin) : null
+  // Misma limpieza que `eliminarResidenteEn`: su número de acceso (encolando el borrado) y la cuenta sin domicilios.
+  await sincronizarTelefonoAcceso(admin, {
+    residenteId,
+    domicilioId,
+    fraccionamientoId: objetivo.fraccionamiento_id,
+    telefonoAnterior: objetivo.telefono,
+    telefonoNuevo: null,
+  })
+  const despues = objetivo.user_id ? await prepararEliminacionConAcceso(objetivo.user_id, admin) : null
   const { error: delError } = await admin
     .from('residentes')
     .delete()

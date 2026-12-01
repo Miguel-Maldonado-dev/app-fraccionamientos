@@ -5,7 +5,12 @@ import { MSG_NO_PERMISO } from '@/lib/auth/run-action'
 import { createClient } from '@/lib/supabase/server'
 import { callsOf, fakeQuery, fakeSupabase } from '@/test/fake-query'
 import { registrarMovimiento } from './actions'
+import { esMetodoEnLinea, MSG_METODO_EN_LINEA } from '@/features/pagos/metodos'
 
+vi.mock('@/features/pagos/metodos', async (orig) => ({
+  ...(await orig<typeof import('@/features/pagos/metodos')>()),
+  esMetodoEnLinea: vi.fn(async () => false),
+}))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth/tenant-context', () => ({ getCurrentUser: vi.fn() }))
@@ -62,5 +67,12 @@ test('entrada inválida no inserta', async () => {
   const r = await registrarMovimiento({ ...input, importe: '0' })
 
   expect(r).toEqual({ ok: false, error: 'El importe debe ser mayor a 0' })
+  expect(callsOf(movimientos, 'insert')).toHaveLength(0)
+})
+
+test('rechaza el método Tarjeta (en línea)', async () => {
+  const { movimientos } = setup()
+  vi.mocked(esMetodoEnLinea).mockResolvedValueOnce(true)
+  expect(await registrarMovimiento(input)).toEqual({ ok: false, error: MSG_METODO_EN_LINEA })
   expect(callsOf(movimientos, 'insert')).toHaveLength(0)
 })

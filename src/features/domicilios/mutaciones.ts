@@ -1,5 +1,6 @@
 import { eliminarCuentaSiSinDomicilios } from '@/features/residentes/cuentas'
 import { mensajeTopeDomicilios } from '@/features/fraccionamientos/limites'
+import { registrarTelefonosDomicilio } from '@/features/residentes/telefono-acceso'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { fail, ok, type ActionResult } from '@/lib/action-result'
@@ -128,7 +129,7 @@ export async function actualizarDomicilioEn(
   const { direccion, fechaAlta, conceptoId, observaciones } = parsed.data
 
   const supabase = await createClient()
-  let lectura = supabase.from('domicilios').select('direccion, observaciones').eq('id', id)
+  let lectura = supabase.from('domicilios').select('direccion, observaciones, fraccionamiento_id').eq('id', id)
   if (fraccionamientoId !== null) lectura = lectura.eq('fraccionamiento_id', fraccionamientoId)
   const { data: actual, error: errActual } = await lectura.maybeSingle()
   if (errActual) throw new Error(errActual.message)
@@ -180,6 +181,13 @@ export async function actualizarDomicilioEn(
       ? await supabase.from('domicilio_concepto').update({ concepto_id: conceptoId }).eq('id', existente.id)
       : await supabase.from('domicilio_concepto').insert({ domicilio_id: id, concepto_id: conceptoId })
     if (conceptoError) throw new Error(conceptoError.message)
+    // Con el tipo nuevo puede habilitarse `telefono`: se registran los números de los residentes que faltan
+    // (la sincronización se dispara abajo, una sola vez).
+    await registrarTelefonosDomicilio(
+      createAdminClient(),
+      { domicilioId: id, fraccionamientoId: actual.fraccionamiento_id },
+      { disparar: false },
+    )
   }
 
   if (fidSync !== null) dispararSincronizacion(fidSync)

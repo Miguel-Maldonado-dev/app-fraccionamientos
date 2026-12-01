@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { esMetodoEnLinea, MSG_METODO_EN_LINEA } from '@/features/pagos/metodos'
 import { fail, ok, type ActionResult } from '@/lib/action-result'
 import { MSG_NO_PERMISO, runCobranzaAction, runSuperAdminEstrictoAction } from '@/lib/auth/run-action'
 import { createClient } from '@/lib/supabase/server'
@@ -99,6 +100,7 @@ export async function registrarPagoPlataforma(
     if (!parsed.success) return fail(parsed.error.issues[0].message)
     const { cuotaId, fechaPago, metodoPagoId, referencia } = parsed.data
     const supabase = await createClient()
+    if (await esMetodoEnLinea(supabase, metodoPagoId)) return fail(MSG_METODO_EN_LINEA)
     const { data, error } = await supabase.rpc('cobranza_registrar_pago', {
       p_cuota_id: cuotaId,
       p_fecha_pago: fechaPago,
@@ -193,6 +195,7 @@ export async function registrarPagoExtraPlataforma(input: PagoExtraInput): Promi
     if (!parsed.success) return fail(parsed.error.issues[0].message)
     const { fraccionamientoId, concepto, importe, fechaPago, metodoPagoId, referencia } = parsed.data
     const supabase = await createClient()
+    if (await esMetodoEnLinea(supabase, metodoPagoId)) return fail(MSG_METODO_EN_LINEA)
     const { data, error } = await supabase.rpc('cobranza_registrar_pago_extra', {
       p_fraccionamiento_id: fraccionamientoId,
       p_concepto: concepto,

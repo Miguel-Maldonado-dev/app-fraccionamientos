@@ -9,6 +9,8 @@ vi.mock('../actions', () => ({
   cambiarEstadoUsuario: vi.fn(),
   crearUsuario: vi.fn(),
   editarUsuario: vi.fn(),
+  actualizarUsuario: vi.fn(),
+  restablecerPasswordUsuario: vi.fn(),
 }))
 
 const replace = vi.fn()
@@ -64,10 +66,16 @@ describe('UsuariosView', () => {
     expect(screen.getAllByRole('button', { name: 'Editar usuario' })).toHaveLength(2)
   })
 
-  test('con permitirEditar=false no hay botón de editar', () => {
-    render(<UsuariosView rows={rows} currentUserId="" estado="activos" permitirEditar={false} />)
-    expect(screen.queryAllByRole('button', { name: /^Editar/ })).toHaveLength(0)
-    expect(screen.getAllByRole('button', { name: 'Desactivar usuario' })).toHaveLength(2)
+  test('cada fila tiene restablecer contraseña y abre el diálogo con la acción recibida', async () => {
+    vi.useRealTimers()
+    const restablecerPassword = vi.fn().mockResolvedValue({ ok: true, data: undefined })
+    render(<UsuariosView rows={[rows[0]]} currentUserId="" estado="activos" restablecerPassword={restablecerPassword} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Restablecer contraseña de/ }))
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), { target: { value: 'secreta1' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    })
+    expect(restablecerPassword).toHaveBeenCalledWith('u1', 'secreta1')
   })
 
   test('con la prop cambiarEstado activa con esa función y no con cambiarEstadoUsuario', async () => {

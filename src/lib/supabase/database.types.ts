@@ -34,6 +34,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      ajustes_plataforma: {
+        Row: {
+          id: boolean
+          stripe_fijo: number
+          stripe_pct: number
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          stripe_fijo?: number
+          stripe_pct?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          stripe_fijo?: number
+          stripe_pct?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       anios: {
         Row: {
           anio: number
@@ -57,30 +78,45 @@ export type Database = {
           boton_id: number | null
           created_at: string
           detalle: string | null
-          domicilio_id: number
+          domicilio_id: number | null
           fraccionamiento_id: number
           id: number
+          motivo: string | null
+          nota: string | null
+          origen: string
           resultado: string
+          salida_id: string | null
+          salida_nombre: string | null
           user_id: string
         }
         Insert: {
           boton_id?: number | null
           created_at?: string
           detalle?: string | null
-          domicilio_id: number
+          domicilio_id?: number | null
           fraccionamiento_id: number
           id?: number
+          motivo?: string | null
+          nota?: string | null
+          origen?: string
           resultado: string
+          salida_id?: string | null
+          salida_nombre?: string | null
           user_id: string
         }
         Update: {
           boton_id?: number | null
           created_at?: string
           detalle?: string | null
-          domicilio_id?: number
+          domicilio_id?: number | null
           fraccionamiento_id?: number
           id?: number
+          motivo?: string | null
+          nota?: string | null
+          origen?: string
           resultado?: string
+          salida_id?: string | null
+          salida_nombre?: string | null
           user_id?: string
         }
         Relationships: [
@@ -293,6 +329,69 @@ export type Database = {
             columns: ["fraccionamiento_id"]
             isOneToOne: false
             referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      consultas_telefono_vigilancia: {
+        Row: {
+          created_at: string
+          domicilio_id: number
+          fraccionamiento_id: number
+          id: number
+          residente_id: number | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          domicilio_id: number
+          fraccionamiento_id: number
+          id?: never
+          residente_id?: number | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          domicilio_id?: number
+          fraccionamiento_id?: number
+          id?: never
+          residente_id?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consultas_telefono_vigilancia_domicilio_id_fkey"
+            columns: ["domicilio_id"]
+            isOneToOne: false
+            referencedRelation: "domicilios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultas_telefono_vigilancia_domicilio_id_fkey"
+            columns: ["domicilio_id"]
+            isOneToOne: false
+            referencedRelation: "domicilios_info"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultas_telefono_vigilancia_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
+            isOneToOne: false
+            referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultas_telefono_vigilancia_residente_id_fkey"
+            columns: ["residente_id"]
+            isOneToOne: false
+            referencedRelation: "residentes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultas_telefono_vigilancia_residente_id_fkey"
+            columns: ["residente_id"]
+            isOneToOne: false
+            referencedRelation: "residentes_info"
             referencedColumns: ["id"]
           },
         ]
@@ -818,7 +917,9 @@ export type Database = {
           max_residentes_app: number
           max_tarjetas: number
           nombre: string
+          perfil_vigilancia_id: string | null
           slug: string
+          titular_vigilancia_id: string | null
         }
         Insert: {
           activo?: boolean
@@ -832,7 +933,9 @@ export type Database = {
           max_residentes_app?: number
           max_tarjetas?: number
           nombre: string
+          perfil_vigilancia_id?: string | null
           slug: string
+          titular_vigilancia_id?: string | null
         }
         Update: {
           activo?: boolean
@@ -846,7 +949,9 @@ export type Database = {
           max_residentes_app?: number
           max_tarjetas?: number
           nombre?: string
+          perfil_vigilancia_id?: string | null
           slug?: string
+          titular_vigilancia_id?: string | null
         }
         Relationships: []
       }
@@ -945,9 +1050,10 @@ export type Database = {
           id: number
           importe: number
           metodo_pago_id: number
+          pago_en_linea_id: number | null
           referencia: string
           tipo_id: number
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           created_at?: string
@@ -957,9 +1063,10 @@ export type Database = {
           id?: number
           importe: number
           metodo_pago_id: number
+          pago_en_linea_id?: number | null
           referencia?: string
           tipo_id: number
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           created_at?: string
@@ -969,9 +1076,10 @@ export type Database = {
           id?: number
           importe?: number
           metodo_pago_id?: number
+          pago_en_linea_id?: number | null
           referencia?: string
           tipo_id?: number
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -989,24 +1097,17 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "movimientos_financieros_pago_en_linea_id_fkey"
+            columns: ["pago_en_linea_id"]
+            isOneToOne: false
+            referencedRelation: "pagos_en_linea"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "movimientos_financieros_tipo_id_fkey"
             columns: ["tipo_id"]
             isOneToOne: false
             referencedRelation: "tipos_movimientos"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimientos_financieros_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "perfiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimientos_financieros_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users_info"
             referencedColumns: ["id"]
           },
         ]
@@ -1022,9 +1123,10 @@ export type Database = {
           id: number
           importe: number
           metodo_pago_id: number
+          pago_en_linea_id: number | null
           recibo: Json | null
           referencia: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           concepto_id?: number | null
@@ -1036,9 +1138,10 @@ export type Database = {
           id?: number
           importe: number
           metodo_pago_id: number
+          pago_en_linea_id?: number | null
           recibo?: Json | null
           referencia?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           concepto_id?: number | null
@@ -1050,9 +1153,10 @@ export type Database = {
           id?: number
           importe?: number
           metodo_pago_id?: number
+          pago_en_linea_id?: number | null
           recibo?: Json | null
           referencia?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -1091,17 +1195,88 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "pagos_user_id_fkey"
-            columns: ["user_id"]
+            foreignKeyName: "pagos_pago_en_linea_id_fkey"
+            columns: ["pago_en_linea_id", "fraccionamiento_id"]
             isOneToOne: false
-            referencedRelation: "perfiles"
-            referencedColumns: ["id"]
+            referencedRelation: "pagos_en_linea"
+            referencedColumns: ["id", "fraccionamiento_id"]
+          },
+        ]
+      }
+      pagos_en_linea: {
+        Row: {
+          comision: number
+          comision_stripe: number | null
+          created_at: string
+          cuenta_id: string
+          cuotas: Json
+          detalle: string | null
+          domicilio_id: number | null
+          estado: string
+          fraccionamiento_id: number
+          id: number
+          importe: number
+          pagado_at: string | null
+          payment_intent_id: string | null
+          sesion_id: string | null
+          tarifa_fijo: number
+          tarifa_pct: number
+          total: number
+          user_id: string | null
+        }
+        Insert: {
+          comision?: number
+          comision_stripe?: number | null
+          created_at?: string
+          cuenta_id: string
+          cuotas: Json
+          detalle?: string | null
+          domicilio_id?: number | null
+          estado?: string
+          fraccionamiento_id: number
+          id?: number
+          importe: number
+          pagado_at?: string | null
+          payment_intent_id?: string | null
+          sesion_id?: string | null
+          tarifa_fijo: number
+          tarifa_pct: number
+          total: number
+          user_id?: string | null
+        }
+        Update: {
+          comision?: number
+          comision_stripe?: number | null
+          created_at?: string
+          cuenta_id?: string
+          cuotas?: Json
+          detalle?: string | null
+          domicilio_id?: number | null
+          estado?: string
+          fraccionamiento_id?: number
+          id?: number
+          importe?: number
+          pagado_at?: string | null
+          payment_intent_id?: string | null
+          sesion_id?: string | null
+          tarifa_fijo?: number
+          tarifa_pct?: number
+          total?: number
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagos_en_linea_domicilio_id_fkey"
+            columns: ["domicilio_id", "fraccionamiento_id"]
+            isOneToOne: false
+            referencedRelation: "domicilios"
+            referencedColumns: ["id", "fraccionamiento_id"]
           },
           {
-            foreignKeyName: "pagos_user_id_fkey"
-            columns: ["user_id"]
+            foreignKeyName: "pagos_en_linea_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
             isOneToOne: false
-            referencedRelation: "users_info"
+            referencedRelation: "fraccionamientos"
             referencedColumns: ["id"]
           },
         ]
@@ -1308,6 +1483,45 @@ export type Database = {
           },
           {
             foreignKeyName: "pines_acceso_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
+            isOneToOne: false
+            referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      qr_enlaces: {
+        Row: {
+          created_at: string
+          domicilio_id: number
+          fraccionamiento_id: number
+          qr_id: string
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          domicilio_id: number
+          fraccionamiento_id: number
+          qr_id: string
+          token: string
+        }
+        Update: {
+          created_at?: string
+          domicilio_id?: number
+          fraccionamiento_id?: number
+          qr_id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "qr_enlaces_domicilio_id_fkey"
+            columns: ["domicilio_id", "fraccionamiento_id"]
+            isOneToOne: false
+            referencedRelation: "domicilios"
+            referencedColumns: ["id", "fraccionamiento_id"]
+          },
+          {
+            foreignKeyName: "qr_enlaces_fraccionamiento_id_fkey"
             columns: ["fraccionamiento_id"]
             isOneToOne: false
             referencedRelation: "fraccionamientos"
@@ -1549,6 +1763,38 @@ export type Database = {
           },
         ]
       }
+      stripe_cuentas: {
+        Row: {
+          cobros_habilitados: boolean
+          comision_a_cargo: string
+          cuenta_id: string
+          fraccionamiento_id: number
+          updated_at: string
+        }
+        Insert: {
+          cobros_habilitados?: boolean
+          comision_a_cargo?: string
+          cuenta_id: string
+          fraccionamiento_id: number
+          updated_at?: string
+        }
+        Update: {
+          cobros_habilitados?: boolean
+          comision_a_cargo?: string
+          cuenta_id?: string
+          fraccionamiento_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stripe_cuentas_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
+            isOneToOne: true
+            referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tarjetas_acceso: {
         Row: {
           created_at: string
@@ -1602,6 +1848,7 @@ export type Database = {
           id: number
           residente_id: number | null
           telefono: string
+          telefono_id: string | null
         }
         Insert: {
           created_at?: string
@@ -1610,6 +1857,7 @@ export type Database = {
           id?: number
           residente_id?: number | null
           telefono: string
+          telefono_id?: string | null
         }
         Update: {
           created_at?: string
@@ -1618,6 +1866,7 @@ export type Database = {
           id?: number
           residente_id?: number | null
           telefono?: string
+          telefono_id?: string | null
         }
         Relationships: [
           {
@@ -1678,6 +1927,41 @@ export type Database = {
           name?: string
         }
         Relationships: []
+      }
+      vigilancia_salidas: {
+        Row: {
+          created_at: string
+          fraccionamiento_id: number
+          id: number
+          nombre: string
+          orden: number
+          salida_id: string
+        }
+        Insert: {
+          created_at?: string
+          fraccionamiento_id: number
+          id?: never
+          nombre: string
+          orden?: number
+          salida_id: string
+        }
+        Update: {
+          created_at?: string
+          fraccionamiento_id?: number
+          id?: never
+          nombre?: string
+          orden?: number
+          salida_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vigilancia_salidas_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
+            isOneToOne: false
+            referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -1763,20 +2047,6 @@ export type Database = {
             referencedRelation: "tipos_movimientos"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "movimientos_financieros_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "perfiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimientos_financieros_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users_info"
-            referencedColumns: ["id"]
-          },
         ]
       }
       pagos_info: {
@@ -1814,20 +2084,6 @@ export type Database = {
             referencedRelation: "metodos_pago"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "pagos_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "perfiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "pagos_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users_info"
-            referencedColumns: ["id"]
-          },
         ]
       }
       reporte_pagos_detalle: {
@@ -1852,21 +2108,29 @@ export type Database = {
             referencedRelation: "metodos_pago"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "pagos_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "perfiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "pagos_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users_info"
-            referencedColumns: ["id"]
-          },
         ]
+      }
+      reporte_pagos_en_linea: {
+        Row: {
+          clave: string | null
+          comision: number | null
+          comision_a_cargo: string | null
+          comision_absorbida: number | null
+          concepto: string | null
+          detalle: string | null
+          direccion: string | null
+          domicilio_id: number | null
+          estado: string | null
+          fecha_pago: string | null
+          fraccionamiento_id: number | null
+          importe: number | null
+          intento_id: number | null
+          pago_id: number | null
+          payment_intent_id: string | null
+          periodo: string | null
+          residente: string | null
+        }
+        Relationships: []
       }
       residentes_info: {
         Row: {
@@ -1939,6 +2203,10 @@ export type Database = {
           p_token: string
         }
         Returns: boolean
+      }
+      ajustar_comision_stripe: {
+        Args: { p_comision_stripe: number; p_intento_id: number }
+        Returns: Json
       }
       cancelar_cuotas: {
         Args: { p_cuota_ids: number[]; p_motivo: string }
@@ -2023,6 +2291,17 @@ export type Database = {
         Args: { p_fraccionamiento_id: number }
         Returns: undefined
       }
+      domicilios_vigilancia: {
+        Args: { p_busqueda?: string }
+        Returns: {
+          acceso_activo: boolean
+          direccion: string
+          domicilio_id: number
+          residente_principal: string
+          telefono_mascara: string
+          tiene_telefono: boolean
+        }[]
+      }
       eliminar_domicilio: {
         Args: { p_domicilio_id: number; p_fraccionamiento_id?: number }
         Returns: boolean
@@ -2063,6 +2342,14 @@ export type Database = {
       recalcular_permisos_acceso: {
         Args: { p_fraccionamiento_id?: number }
         Returns: number
+      }
+      registrar_pago_en_linea: {
+        Args: {
+          p_comision_stripe?: number
+          p_intento_id: number
+          p_payment_intent: string
+        }
+        Returns: Json
       }
       reordenar_app_botones: {
         Args: { p_fraccionamiento_id: number; p_ids: number[] }

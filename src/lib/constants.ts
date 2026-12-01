@@ -39,6 +39,12 @@ export const PRODUCTO = 'WEADMI'
 
 export const ROLES_GESTION: RoleName[] = [ROLES.ADMINISTRADOR, ROLES.TESORERO]
 
+/**
+ * Roles que consultan la información del fraccionamiento (finanzas, residentes, medios de acceso).
+ * Vigilancia queda fuera: solo ve Inicio, su vista de Domicilios y Aperturas.
+ */
+export const ROLES_CONSULTA: RoleName[] = [ROLES.ADMINISTRADOR, ROLES.TESORERO, ROLES.COMITE]
+
 export const ESTATUS = { PENDIENTE: 1, PAGADO: 2, VENCIDO: 3, CANCELADO: 4 } as const
 export const TIPO_PAGO = { RECURRENTE: 1, EXTRA: 2 } as const
 export const TIPO_MOVIMIENTO = { INGRESO: 1, EGRESO: 2 } as const
@@ -55,8 +61,8 @@ export const MEDIO_LABEL: Record<MedioAcceso, string> = {
 /** Medios que se mandan a access-core; teléfono y QR aún no los soporta. */
 export const MEDIOS_SINCRONIZABLES: readonly MedioAcceso[] = ['tarjeta', 'control', 'pin']
 
-/** Medios que el super admin puede habilitar; QR queda como "Próximamente". */
-export const MEDIOS_HABILITABLES: readonly MedioAcceso[] = ['tarjeta', 'control', 'pin', 'telefono']
+/** Medios que el super admin puede habilitar. */
+export const MEDIOS_HABILITABLES: readonly MedioAcceso[] = ['tarjeta', 'control', 'pin', 'telefono', 'qr']
 
 export const PRINT_AGENT_URL = 'http://localhost:8000/print'
 export const TIME_ZONE = 'America/Mexico_City'

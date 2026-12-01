@@ -10,21 +10,24 @@ import {
   Users,
   Building2,
   ShieldCheck,
+  DoorOpen,
   type LucideIcon,
 } from 'lucide-react'
-import { COBRANZA, ROLES, SUPER_ADMIN, type RoleName, type RolPlataforma } from '@/lib/constants'
+import { COBRANZA, ROLES, ROLES_CONSULTA, SUPER_ADMIN, type RoleName, type RolPlataforma } from '@/lib/constants'
 
 export type NavItem = { label: string; href: string; icon: LucideIcon; roles?: RoleName[] }
 
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Inicio', href: '/', icon: Home },
   { label: 'Domicilios', href: '/domicilios', icon: Building2 },
-  { label: 'Residentes', href: '/residentes', icon: Users },
+  // Pantalla de caseta: solo vigilancia (Task 4 crea la ruta).
+  { label: 'Aperturas', href: '/aperturas', icon: DoorOpen, roles: [ROLES.VIGILANCIA] },
+  { label: 'Residentes', href: '/residentes', icon: Users, roles: ROLES_CONSULTA },
   { label: 'Accesos', href: '/accesos', icon: KeyRound, roles: [ROLES.ADMINISTRADOR, ROLES.TESORERO] },
-  { label: 'Cuotas', href: '/cuotas', icon: Receipt },
-  { label: 'Pagos', href: '/pagos', icon: Banknote },
-  { label: 'Movimientos Financieros', href: '/movimientos', icon: Landmark },
-  { label: 'Reportes', href: '/reportes', icon: BarChart3 },
+  { label: 'Cuotas', href: '/cuotas', icon: Receipt, roles: ROLES_CONSULTA },
+  { label: 'Pagos', href: '/pagos', icon: Banknote, roles: ROLES_CONSULTA },
+  { label: 'Movimientos Financieros', href: '/movimientos', icon: Landmark, roles: ROLES_CONSULTA },
+  { label: 'Reportes', href: '/reportes', icon: BarChart3, roles: ROLES_CONSULTA },
   { label: 'Usuarios', href: '/usuarios', icon: UserCog, roles: [ROLES.ADMINISTRADOR] },
   { label: 'Configuración', href: '/configuracion', icon: Settings, roles: [ROLES.ADMINISTRADOR] },
 ]

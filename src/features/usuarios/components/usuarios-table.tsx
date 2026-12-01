@@ -6,6 +6,7 @@ import { StatusBadge } from '@/components/status-badge'
 import { ROL_LABEL } from '@/lib/constants'
 import type { ActionResult } from '@/lib/action-result'
 import type { Views } from '@/lib/supabase/types'
+import type { EditarUsuarioInput } from '../schemas'
 import { UsuarioActions } from './usuario-actions'
 
 type Row = Views<'users_info'>
@@ -13,14 +14,16 @@ type Row = Views<'users_info'>
 /** Props opcionales para reutilizar la tabla fuera de /usuarios (p. ej. la consola del super admin). */
 export type OpcionesUsuarios = {
   cambiarEstado?: (id: string, activo: boolean) => Promise<ActionResult>
-  permitirEditar?: boolean
+  actualizar?: (id: string, input: EditarUsuarioInput) => Promise<ActionResult>
+  restablecerPassword?: (id: string, password: string) => Promise<ActionResult>
 }
 
 export function UsuariosTable({
   rows,
   currentUserId,
   cambiarEstado,
-  permitirEditar = true,
+  actualizar,
+  restablecerPassword,
 }: {
   rows: Row[]
   currentUserId: string
@@ -64,7 +67,8 @@ export function UsuariosTable({
           usuario={r}
           currentUserId={currentUserId}
           cambiarEstado={cambiarEstado}
-          permitirEditar={permitirEditar}
+          actualizar={actualizar}
+          restablecerPassword={restablecerPassword}
         />
       ),
     },

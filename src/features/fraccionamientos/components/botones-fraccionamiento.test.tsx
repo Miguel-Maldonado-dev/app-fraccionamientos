@@ -10,8 +10,8 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const guardar = vi.fn()
 const P1 = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
 const salidas = [
-  { panelId: P1, panelCodigo: 'PNL-1', salida: 0 as const, alias: 'Portón' },
-  { panelId: P1, panelCodigo: 'PNL-1', salida: 1 as const, alias: 'Puerta' },
+  { id: 'o0', panelId: P1, panelCodigo: 'PNL-1', salida: 0 as const, alias: 'Portón' },
+  { id: 'o1', panelId: P1, panelCodigo: 'PNL-1', salida: 1 as const, alias: 'Puerta' },
 ]
 
 beforeEach(() => {

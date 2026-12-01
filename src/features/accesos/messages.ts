@@ -1,4 +1,4 @@
-export const MSG_TELEFONO_GUARDADO = 'Número guardado correctamente.'
+export const MSG_TELEFONO_DE_RESIDENTE = 'Este número es de un residente: edita o quita su teléfono en el residente.'
 export const MSG_TELEFONO_ELIMINADO = 'Número eliminado correctamente.'
 export const MSG_TARJETA_GUARDADA = 'Tarjeta guardada correctamente.'
 export const MSG_TARJETA_ELIMINADA = 'Tarjeta eliminada correctamente.'

@@ -9,3 +9,10 @@ export const pagosUsuarioFiltroSchema = z
     message: 'La fecha fin debe ser posterior a la fecha inicio',
     path: ['fin'],
   })
+
+export const pagosEnLineaFiltroSchema = z
+  .object({ inicio: isoDateSchema, fin: isoDateSchema })
+  .refine((f) => f.inicio <= f.fin, {
+    message: 'La fecha fin debe ser posterior a la fecha inicio',
+    path: ['fin'],
+  })

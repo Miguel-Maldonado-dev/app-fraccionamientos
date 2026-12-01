@@ -208,7 +208,7 @@ async function ejecutarDomicilio(ctx: Contexto, fila: FilaPrevia, advertencias: 
     ctx.snap.direcciones.set(direccion, dom.data.id)
     if (!datos.residente) return { fila: fila.fila, estado: 'creado', advertencias }
 
-    const res = await crearResidenteConIdEn(ctx.fid, dom.data.id, { nombre: datos.residente, telefono: telefono ?? '' })
+    const res = await crearResidenteConIdEn(ctx.fid, dom.data.id, { nombre: datos.residente, telefono: telefono ?? '' }, { disparar: false })
     if (!res.ok) return error(fila, advertencias, `Domicilio creado; no se pudo crear el residente: ${res.error}`)
     if (!telefono) return { fila: fila.fila, estado: 'creado', advertencias }
 
@@ -217,7 +217,7 @@ async function ejecutarDomicilio(ctx: Contexto, fila: FilaPrevia, advertencias: 
     const existia = ctx.snap.telefonosConCuenta.has(telefono) || primeraDelBloque !== undefined
     const password = existia ? undefined : generarPassword()
 
-    const acceso = await darAccesoAppEn(res.data, { telefono, password })
+    const acceso = await darAccesoAppEn(res.data, { telefono, password }, { disparar: false })
     if (!acceso.ok) {
       // ¿La cuenta se creó antes de fallar la vinculación? Su contraseña ya no se puede entregar.
       cuentaNueva = !existia && (await telefonosConCuenta(createAdminClient(), [telefono])).has(telefono)

@@ -42,7 +42,21 @@ describe('visibleNavItems', () => {
   })
 
   it('sin rol ve solo los ítems públicos', () => {
-    expect(visibleNavItems(null)).toHaveLength(7)
+    expect(visibleNavItems(null).map((i) => i.href)).toEqual(['/', '/domicilios'])
+  })
+
+  it('Vigilancia ve solo Inicio, Domicilios y Aperturas', () => {
+    expect(visibleNavItems('vigilancia').map((i) => [i.label, i.href])).toEqual([
+      ['Inicio', '/'],
+      ['Domicilios', '/domicilios'],
+      ['Aperturas', '/aperturas'],
+    ])
+  })
+
+  it('Aperturas es solo de vigilancia', () => {
+    for (const rol of ['administrador', 'tesorero', 'comite'] as const) {
+      expect(visibleNavItems(rol).map((i) => i.href)).not.toContain('/aperturas')
+    }
   })
 })
 

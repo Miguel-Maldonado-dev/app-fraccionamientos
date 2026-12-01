@@ -7,15 +7,16 @@ import type { EstadoEntidad } from '@/features/sincronizacion/queries'
 import { LIMITES_DEFAULT, textoConteo, type LimitesDomicilio } from '@/features/fraccionamientos/limites'
 import type { MedioAcceso } from '@/lib/constants'
 import type { Tables } from '@/lib/supabase/types'
+import type { TelefonoConResidente } from '../queries'
 import { ControlesCard } from '@/features/controles/components/controles-card'
 import { PinCard } from '@/features/pin/components/pin-card'
 import type { AccionesAccesos } from './acciones'
 import { AccesoItem } from './acceso-item'
-import { NumeroDialog } from './numero-dialog'
 import { TarjetaDialog } from './tarjeta-dialog'
 
 export const MSG_SIN_TIPO_CUOTA = 'Asigna un tipo de cuota para habilitar los medios de acceso'
-export const MSG_TELEFONO_SIN_SYNC = 'Se sincronizará cuando access-core lo soporte'
+export const MSG_SIN_TELEFONOS = 'Los teléfonos de 10 dígitos de los residentes aparecen aquí'
+export const MSG_TELEFONO_MANUAL = 'Agregado manualmente'
 
 /** Medios que tienen tarjeta en esta sección (QR aún no). */
 const MEDIOS_CON_TARJETA: readonly MedioAcceso[] = ['telefono', 'tarjeta', 'control', 'pin']
@@ -33,6 +34,7 @@ export function AccesosSection({
   botonesConfigurados = [],
   estados = new Map(),
   estadosControles = new Map(),
+  estadosTelefonos = new Map(),
   pin = { valor: undefined, sincronizado: false },
   puedeReintentar = true,
   acciones,
@@ -41,7 +43,7 @@ export function AccesosSection({
   domicilio: DomicilioInfo
   /** Medios del tipo de cuota del domicilio (`domicilios_info.medios`). */
   medios: MedioAcceso[]
-  telefonos: Tables<'telefonos_acceso'>[]
+  telefonos: TelefonoConResidente[]
   tarjetas: Tables<'tarjetas_acceso'>[]
   controles?: Tables<'controles_acceso'>[]
   /** Botones (0..3) con salida configurada en el fraccionamiento. */
@@ -50,6 +52,8 @@ export function AccesosSection({
   estados?: Map<number, EstadoEntidad>
   /** Estado de sincronización de cada control, por id. */
   estadosControles?: Map<number, EstadoEntidad>
+  /** Estado de sincronización de cada número de acceso, por id. */
+  estadosTelefonos?: Map<number, EstadoEntidad>
   /**
    * PIN guardado (`null` = sin PIN; `undefined` = el rol no puede verlo) y si el domicilio ya existe
    * en access-core.
@@ -80,30 +84,10 @@ export function AccesosSection({
           title="Números de acceso"
           description={textoConteo(telefonos.length, limites.maxResidentes)}
           icon={Phone}
-          action={
-            telefonos.length >= limites.maxResidentes ? (
-              <Button size="sm" disabled title={`Máximo ${limites.maxResidentes} números`}>
-                <Plus />
-                Agregar Número
-              </Button>
-            ) : (
-              <NumeroDialog
-                domicilioId={domicilioId}
-                acciones={acciones}
-                trigger={
-                  <Button size="sm">
-                    <Plus />
-                    Agregar Número
-                  </Button>
-                }
-              />
-            )
-          }
         >
-          <p className="text-xs text-muted-foreground">Los teléfonos comparten el tope de residentes.</p>
-          <p className="mb-3 text-xs text-muted-foreground">{MSG_TELEFONO_SIN_SYNC}</p>
+          <p className="mb-3 text-xs text-muted-foreground">Los teléfonos comparten el tope de residentes.</p>
           {telefonos.length === 0 ? (
-            <EmptyState icon={Phone} title="Sin números" description="No hay números registrados para el acceso." />
+            <EmptyState icon={Phone} title="Sin números" description={MSG_SIN_TELEFONOS} />
           ) : (
             <ul className="flex flex-col gap-2">
               {telefonos.map((t) => (
@@ -113,6 +97,10 @@ export function AccesosSection({
                   domicilioId={domicilioId}
                   id={t.id}
                   valor={t.telefono}
+                  descripcion={t.residentes?.nombre ?? MSG_TELEFONO_MANUAL}
+                  estado={estadosTelefonos.get(t.id)}
+                  puedeReintentar={puedeReintentar}
+                  eliminable={t.residente_id === null}
                   acciones={acciones}
                 />
               ))}

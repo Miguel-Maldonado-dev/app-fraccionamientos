@@ -2,13 +2,16 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database.types'
 import type { Tables } from '@/lib/supabase/types'
 
+/** Número de acceso con el nombre del residente de quien sale (`null` = alta manual). */
+export type TelefonoConResidente = Tables<'telefonos_acceso'> & { residentes: { nombre: string } | null }
+
 export async function listTelefonos(
   supabase: SupabaseClient<Database>,
   domicilioId: number,
-): Promise<Tables<'telefonos_acceso'>[]> {
+): Promise<TelefonoConResidente[]> {
   const { data, error } = await supabase
     .from('telefonos_acceso')
-    .select('*')
+    .select('*, residentes(nombre)')
     .eq('domicilio_id', domicilioId)
     .order('id', { ascending: true })
   if (error) throw new Error(`No se pudieron leer los teléfonos de acceso: ${error.message}`)

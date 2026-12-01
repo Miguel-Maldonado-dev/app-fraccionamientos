@@ -4,9 +4,9 @@ import { GenerarCuotasDialog } from '@/features/cuotas/components/generar-cuotas
 import { listAnios, listCuotasPeriodo, listEstatus, listMeses } from '@/features/cuotas/queries'
 import { conGracia } from '@/features/cuotas/estatus'
 import { periodoSchema } from '@/features/cuotas/schemas'
-import { getCurrentUser } from '@/lib/auth/tenant-context'
+import { requireRolePage } from '@/lib/auth/require-role-page'
 import { hasRole } from '@/lib/auth/require-role'
-import { ROLES_GESTION } from '@/lib/constants'
+import { ROLES_CONSULTA, ROLES_GESTION } from '@/lib/constants'
 import { currentPeriod } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/server'
 
@@ -22,9 +22,9 @@ export default async function CuotasPage({
   })
   const { anio, mes } = parsed.success ? parsed.data : currentPeriod()
 
+  const user = await requireRolePage(ROLES_CONSULTA)
   const supabase = await createClient()
-  const [user, rows, anios, meses, estatusOptions] = await Promise.all([
-    getCurrentUser(),
+  const [rows, anios, meses, estatusOptions] = await Promise.all([
     listCuotasPeriodo(supabase, anio, mes),
     listAnios(supabase),
     listMeses(supabase),

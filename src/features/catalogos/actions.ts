@@ -7,6 +7,8 @@ import { runAction, runSuperAdminAction } from '@/lib/auth/run-action'
 import { ROLES, TIPO_PAGO } from '@/lib/constants'
 import { getTenantContext } from '@/lib/auth/tenant-context'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { registrarTelefonosDomicilio } from '@/features/residentes/telefono-acceso'
 import { encolar, instalacionDe, recalcularPermisos } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import type { CatalogoSimple } from './catalogos'
@@ -153,29 +155,28 @@ async function guardarTipoCuotaEn(
    * (idempotentes) ya están en la cola. Un tipo nuevo no tiene domicilios, no hay nada que encolar.
    */
   let inst: Awaited<ReturnType<typeof instalacionDe>> = null
+  let mediosAntes: string[] = []
   if (id !== null) {
+    let lectura = supabase.from('concepto_pago_acceso').select('medios').eq('concepto_pago_id', id)
+    if (fraccionamientoId !== null) lectura = lectura.eq('fraccionamiento_id', fraccionamientoId)
+    const { data: actual, error: lecturaError } = await lectura.maybeSingle()
+    if (lecturaError) throw new Error(lecturaError.message)
+    mediosAntes = ((actual as { medios: string[] } | null)?.medios ?? []) as string[]
     inst = await instalacionDe(supabase as never, fraccionamientoId)
-    if (inst) {
-      let lectura = supabase.from('concepto_pago_acceso').select('medios').eq('concepto_pago_id', id)
-      if (fraccionamientoId !== null) lectura = lectura.eq('fraccionamiento_id', fraccionamientoId)
-      const { data: actual, error: lecturaError } = await lectura.maybeSingle()
-      if (lecturaError) throw new Error(lecturaError.message)
-      const antes = ((actual as { medios: string[] } | null)?.medios ?? []) as string[]
-      if (!mismosMedios(antes, medios)) {
-        const { data, error } = await supabase.from('domicilio_concepto').select('domicilio_id').eq('concepto_id', id)
-        if (error) throw new Error(error.message)
-        const fid = inst.fid
-        await encolar(
-          supabase as never,
-          ((data ?? []) as { domicilio_id: number }[]).map((r) => ({
-            fraccionamientoId: fid,
-            domicilioId: r.domicilio_id,
-            entidad: 'domicilio' as const,
-            entidadId: null,
-            operacion: 'reconciliar' as const,
-          })),
-        )
-      }
+    if (inst && !mismosMedios(mediosAntes, medios)) {
+      const { data, error } = await supabase.from('domicilio_concepto').select('domicilio_id').eq('concepto_id', id)
+      if (error) throw new Error(error.message)
+      const fid = inst.fid
+      await encolar(
+        supabase as never,
+        ((data ?? []) as { domicilio_id: number }[]).map((r) => ({
+          fraccionamientoId: fid,
+          domicilioId: r.domicilio_id,
+          entidad: 'domicilio' as const,
+          entidadId: null,
+          operacion: 'reconciliar' as const,
+        })),
+      )
     }
   }
 
@@ -216,6 +217,19 @@ async function guardarTipoCuotaEn(
    * asignado y no hay un `asignar` pendiente): se llama en cada guardado de un tipo existente, así
    * un reintento tras un fallo posterior a la escritura no pierde el cambio de permiso.
    */
+  // El tipo pasa a habilitar `telefono`: sus domicilios reciben los números de sus residentes que faltan.
+  if (id !== null && medios.includes('telefono') && !mediosAntes.includes('telefono')) {
+    const { data, error } = await supabase
+      .from('domicilio_concepto')
+      .select('domicilio_id, fraccionamiento_id')
+      .eq('concepto_id', id)
+    if (error) throw new Error(error.message)
+    const admin = createAdminClient()
+    for (const r of (data ?? []) as { domicilio_id: number; fraccionamiento_id: number }[]) {
+      await registrarTelefonosDomicilio(admin, { domicilioId: r.domicilio_id, fraccionamientoId: r.fraccionamiento_id }, { disparar: false })
+    }
+  }
+
   if (inst) {
     await recalcularPermisos(supabase as never, inst.fid)
     dispararSincronizacion(inst.fid)

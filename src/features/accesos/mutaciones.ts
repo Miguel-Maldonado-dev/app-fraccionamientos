@@ -5,13 +5,13 @@ import type { TablesInsert } from '@/lib/supabase/types'
 import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import type { OpcionesCrear } from '@/features/domicilios/mutaciones'
-import type { Operacion } from '@/features/sincronizacion/tipos'
+import type { Entidad, Operacion } from '@/features/sincronizacion/tipos'
 import { revalidar } from './revalidar'
-import { MSG_ACCESO_NO_ENCONTRADO } from './messages'
-import { descripcionTarjetaSchema, numeroSchema, tarjetaSchema, type TarjetaInput } from './schemas'
+import { MSG_ACCESO_NO_ENCONTRADO, MSG_TELEFONO_DE_RESIDENTE } from './messages'
+import { descripcionTarjetaSchema, tarjetaSchema, type TarjetaInput } from './schemas'
 
 /*
- * Lógica de escritura de teléfonos y tarjetas compartida por las acciones del fraccionamiento
+ * Lógica de escritura de teléfonos (solo borrar) y tarjetas compartida por las acciones del fraccionamiento
  * (`./actions`) y las de la consola del super admin. No es `'use server'`: no verifica rol y no
  * debe exponerse como acción. `fraccionamientoId` es `null` para el fraccionamiento (RLS limita al
  * suyo) y el id explícito para la consola: entonces filtra por él (también al contar contra el
@@ -19,83 +19,45 @@ import { descripcionTarjetaSchema, numeroSchema, tarjetaSchema, type TarjetaInpu
  */
 type Fraccionamiento = number | null
 
-/** Teléfonos: sin sincronización (access-core aún no los soporta). Las tarjetas tienen sus funciones abajo. */
-export type AccesoConfig = {
-  table: 'telefonos_acceso'
-  column: 'telefono'
-}
+type Supabase = Awaited<ReturnType<typeof createClient>>
 
-export const TELEFONO: AccesoConfig = {
-  table: 'telefonos_acceso',
-  column: 'telefono',
-}
-
-export async function crearAccesoEn(
-  config: AccesoConfig,
-  fraccionamientoId: Fraccionamiento,
-  domicilioId: number,
-  valor: string,
-): Promise<ActionResult> {
-  const parsed = numeroSchema.safeParse({ valor })
-  if (!parsed.success) return fail(parsed.error.issues[0].message)
-
-  const supabase = await createClient()
-  // El tope por domicilio lo valida la base (trigger) al insertar.
-  const fila = { domicilio_id: domicilioId, [config.column]: parsed.data.valor }
-  const { error } = await supabase
-    .from(config.table)
-    .insert((fraccionamientoId === null ? fila : { ...fila, fraccionamiento_id: fraccionamientoId }) as never)
-  if (error) return falloDeAlta(error)
-
-  revalidar(fraccionamientoId, domicilioId)
-  return ok(undefined)
-}
-
-export async function actualizarAccesoEn(
-  config: AccesoConfig,
-  fraccionamientoId: Fraccionamiento,
-  id: number,
-  domicilioId: number,
-  valor: string,
-): Promise<ActionResult> {
-  const parsed = numeroSchema.safeParse({ valor })
-  if (!parsed.success) return fail(parsed.error.issues[0].message)
-
-  const supabase = await createClient()
-  const query = supabase
-    .from(config.table)
-    .update({ [config.column]: parsed.data.valor } as never)
-    .eq('id', id)
-  if (fraccionamientoId === null) {
-    const { error } = await query
-    if (error) throw new Error(error.message)
-  } else {
-    const { data, error } = await query.eq('fraccionamiento_id', fraccionamientoId).select('id')
-    if (error) throw new Error(error.message)
-    if ((data ?? []).length === 0) return fail(MSG_ACCESO_NO_ENCONTRADO)
-  }
-
-  revalidar(fraccionamientoId, domicilioId)
-  return ok(undefined)
-}
-
-export async function eliminarAccesoEn(
-  config: AccesoConfig,
+/*
+ * Teléfonos: salen solos del teléfono de cada residente (ver `residentes/telefono-acceso`). Aquí solo
+ * se elimina el alta manual antiguo (`residente_id` null); los de residentes se gestionan editando
+ * al residente. Como en las tarjetas, el `borrar` se encola ANTES del delete.
+ */
+export async function eliminarTelefonoEn(
   fraccionamientoId: Fraccionamiento,
   id: number,
   domicilioId: number,
 ): Promise<ActionResult> {
   const supabase = await createClient()
-  const query = supabase.from(config.table).delete().eq('id', id)
-  if (fraccionamientoId === null) {
-    const { error } = await query
-    if (error) throw new Error(error.message)
-  } else {
-    const { data, error } = await query.eq('fraccionamiento_id', fraccionamientoId).select('id')
-    if (error) throw new Error(error.message)
-    if ((data ?? []).length === 0) return fail(MSG_ACCESO_NO_ENCONTRADO)
+  let leer = supabase.from('telefonos_acceso').select('id, domicilio_id, telefono_id, residente_id').eq('id', id)
+  if (fraccionamientoId !== null) leer = leer.eq('fraccionamiento_id', fraccionamientoId)
+  const { data: actual, error: errLeer } = await leer.maybeSingle()
+  if (errLeer) throw new Error(errLeer.message)
+  if (!actual) return fail(MSG_ACCESO_NO_ENCONTRADO)
+  if (actual.residente_id !== null) return fail(MSG_TELEFONO_DE_RESIDENTE)
+
+  // Sin `telefono_id` el número nunca llegó a access-core (o su alta sigue en la cola): no hay qué borrar allá.
+  let fid = actual.telefono_id
+    ? await encolarAcceso(supabase, fraccionamientoId, 'telefono', actual, 'borrar', { telefono_id: actual.telefono_id })
+    : null
+
+  let q = supabase.from('telefonos_acceso').delete().eq('id', id)
+  if (fraccionamientoId !== null) q = q.eq('fraccionamiento_id', fraccionamientoId)
+  // El borrado devuelve el `telefono_id` de ese momento: si su alta terminó entre la lectura y el borrado, el
+  // número se encola aquí (la fila ya no existe: sin `entidad_id`, con el id externo en la carga).
+  const { data: borradas, error } = await q.select('id, domicilio_id, telefono_id')
+  if (error) throw new Error(error.message)
+  const tardia = !actual.telefono_id ? (borradas ?? []).find((t) => t.telefono_id) : undefined
+  if (tardia) {
+    fid = await encolarAcceso(supabase, fraccionamientoId, 'telefono', { id: null, domicilio_id: tardia.domicilio_id }, 'borrar', {
+      telefono_id: tardia.telefono_id,
+    })
   }
 
+  if (fid !== null) dispararSincronizacion(fid)
   revalidar(fraccionamientoId, domicilioId)
   return ok(undefined)
 }
@@ -105,12 +67,11 @@ export async function eliminarAccesoEn(
 // tiene instalación. `crear` encola después de insertar (la política exige la fila); `actualizar` y
 // `borrar` encolan ANTES de escribir, para que un fallo de la escritura no pierda la tarea.
 
-type Supabase = Awaited<ReturnType<typeof createClient>>
-
-async function encolarTarjeta(
+async function encolarAcceso(
   supabase: Supabase,
   fraccionamientoId: Fraccionamiento,
-  fila: { id: number; domicilio_id: number },
+  entidad: Extract<Entidad, 'tarjeta' | 'telefono'>,
+  fila: { id: number | null; domicilio_id: number },
   operacion: Extract<Operacion, 'crear' | 'actualizar' | 'borrar'>,
   carga?: Record<string, unknown>,
 ): Promise<number | null> {
@@ -120,7 +81,7 @@ async function encolarTarjeta(
     {
       fraccionamientoId: inst.fid,
       domicilioId: fila.domicilio_id,
-      entidad: 'tarjeta',
+      entidad,
       entidadId: fila.id,
       operacion,
       ...(carga && { carga }),
@@ -164,7 +125,7 @@ export async function crearTarjetaEn(
 
   let fid: number | null
   try {
-    fid = await encolarTarjeta(supabase, fraccionamientoId, { id: creada.id, domicilio_id: domicilioId }, 'crear')
+    fid = await encolarAcceso(supabase, fraccionamientoId, 'tarjeta', { id: creada.id, domicilio_id: domicilioId }, 'crear')
   } catch (e) {
     // Sin tarea, la tarjeta no llegaría a access-core: se deshace para que el usuario pueda reintentar.
     const { error: errBorrar } = await supabase.from('tarjetas_acceso').delete().eq('id', creada.id)
@@ -190,7 +151,7 @@ export async function actualizarTarjetaEn(
   const supabase = await createClient()
   const actual = await leerTarjeta(supabase, fraccionamientoId, id)
   if (!actual) return fail(MSG_ACCESO_NO_ENCONTRADO)
-  const fid = await encolarTarjeta(supabase, fraccionamientoId, actual, 'actualizar')
+  const fid = await encolarAcceso(supabase, fraccionamientoId, 'tarjeta', actual, 'actualizar')
 
   let q = supabase.from('tarjetas_acceso').update({ descripcion: parsed.data || null }).eq('id', id)
   if (fraccionamientoId !== null) q = q.eq('fraccionamiento_id', fraccionamientoId)
@@ -211,7 +172,7 @@ export async function eliminarTarjetaEn(
   const actual = await leerTarjeta(supabase, fraccionamientoId, id)
   if (!actual) return fail(MSG_ACCESO_NO_ENCONTRADO)
   // La política de la cola exige que la fila exista: el `borrar` va antes del delete, con el id externo.
-  const fid = await encolarTarjeta(supabase, fraccionamientoId, actual, 'borrar', { tarjeta_id: actual.tarjeta_id })
+  const fid = await encolarAcceso(supabase, fraccionamientoId, 'tarjeta', actual, 'borrar', { tarjeta_id: actual.tarjeta_id })
 
   let q = supabase.from('tarjetas_acceso').delete().eq('id', id)
   if (fraccionamientoId !== null) q = q.eq('fraccionamiento_id', fraccionamientoId)

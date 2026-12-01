@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
+vi.mock('@/features/sincronizacion/disparar', () => ({ dispararSincronizacion: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 
@@ -19,7 +20,7 @@ function fake(handler: Handler) {
       const o: Op = { table, op: 'select', filters: {} }
       const chain: Record<string, unknown> = {}
       const self = () => chain
-      for (const m of ['order', 'limit', 'neq', 'gte']) chain[m] = self
+      for (const m of ['order', 'limit', 'neq', 'gte', 'in']) chain[m] = self
       chain.select = () => {
         if (o.op === 'select') o.op = 'select'
         return chain
@@ -183,14 +184,19 @@ describe('residentes por el principal', () => {
   })
 
   it('quitar: con acceso ⇒ limpia teléfonos, borra y elimina el usuario sin domicilios', async () => {
-    admin = fake((o) => ((o.table === 'residentes' || o.table === 'perfiles') && o.op === 'select' ? { count: 0 } : {}))
+    admin = fake((o) => {
+      if (o.table === 'telefonos_acceso' && o.op === 'select') return { data: [{ id: 7, domicilio_id: 9, telefono: '3312345678', telefono_id: null }] }
+      return (o.table === 'residentes' || o.table === 'perfiles') && o.op === 'select' ? { count: 0 } : {}
+    })
     const sb = residenteCliente(true, (o) =>
-      o.table === 'residentes' && o.filters.id === 2 ? { data: { id: 2, user_id: 'x' } } : {},
+      o.table === 'residentes' && o.filters.id === 2
+        ? { data: { id: 2, user_id: 'x', telefono: '3312345678', fraccionamiento_id: 1 } }
+        : {},
     )
     const r = await quitarResidentePorPrincipal(sb, 'u', 9, 2)
     expect(r).toEqual({ ok: true, data: null })
     const t = admin.ops.map((o) => `${o.table}:${o.op}`)
-    expect(t).toEqual(['telefonos_acceso:delete', 'residentes:delete', 'residentes:select', 'perfiles:select'])
+    expect(t).toEqual(['telefonos_acceso:select', 'telefonos_acceso:delete', 'residentes:delete', 'residentes:select', 'perfiles:select'])
     expect(admin.auth.admin.deleteUser).toHaveBeenCalledWith('x')
   })
 })

@@ -9,7 +9,6 @@ import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import {
   actualizarTarjeta,
   crearTarjeta,
-  crearTelefono,
   eliminarTarjeta,
   eliminarTelefono,
 } from './actions'
@@ -37,49 +36,66 @@ const usar = (tables: Parameters<typeof fakeSupabase>[0]) => {
   return sb
 }
 
-describe('crearTelefono', () => {
-  test('el tope del domicilio (trigger) llega como error de usuario', async () => {
-    const q = fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de teléfonos (5).' } })
-    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ telefonos_acceso: q }) as never)
-    const r = await crearTelefono(9, '5512345678')
-    expect(r).toEqual({ ok: false, error: 'Este domicilio ya tiene el máximo de teléfonos (5).' })
-  })
-
-  test('otro error de la base no se filtra al usuario', async () => {
-    const q = fakeQuery({ error: { code: '23503', message: 'violates foreign key' } })
-    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ telefonos_acceso: q }) as never)
-    const r = await crearTelefono(9, '5512345678')
-    expect(r.ok).toBe(false)
-    expect(r.ok ? '' : r.error).not.toContain('foreign')
-  })
-
-  test('inserta si hay menos del límite', async () => {
-    const q = fakeQuery({ count: 1 })
-    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ telefonos_acceso: q }) as never)
-    const r = await crearTelefono(9, '5512345678')
-    expect(r).toEqual({ ok: true, data: undefined })
-    expect(callsOf(q, 'insert')[0].args).toEqual([{ domicilio_id: 9, telefono: '5512345678' }])
-    expect(revalidatePath).toHaveBeenCalledWith('/domicilios/9')
-  })
-
-  test('rechaza valor inválido', async () => {
-    const q = fakeQuery({ count: 0 })
-    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ telefonos_acceso: q }) as never)
-    const r = await crearTelefono(9, '55-12')
-    expect(r).toEqual({ ok: false, error: 'Solo dígitos, máximo 10' })
-    expect(callsOf(q, 'insert')).toHaveLength(0)
-  })
-})
-
 describe('eliminarTelefono', () => {
-  test('elimina por id y revalida', async () => {
-    const q = fakeQuery()
-    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ telefonos_acceso: q }) as never)
+  test('una fila manual con telefono_id encola borrar ANTES de borrarla', async () => {
+    const lectura = fakeQuery({ data: { id: 4, domicilio_id: 9, telefono_id: 'tel-1', residente_id: null } })
+    const borrar = fakeQuery()
+    usar({ telefonos_acceso: [lectura, borrar] })
+    let filaBorradaAlEncolar = true
+    vi.mocked(encolar).mockImplementation(async () => {
+      filaBorradaAlEncolar = callsOf(borrar, 'delete').length > 0
+    })
+
     const r = await eliminarTelefono(4, 9)
+
     expect(r.ok).toBe(true)
-    expect(callsOf(q, 'delete')).toHaveLength(1)
-    expect(callsOf(q, 'eq')[0].args).toEqual(['id', 4])
+    expect(tareas()).toEqual([
+      { fraccionamientoId: 7, domicilioId: 9, entidad: 'telefono', entidadId: 4, operacion: 'borrar', carga: { telefono_id: 'tel-1' } },
+    ])
+    expect(filaBorradaAlEncolar).toBe(false)
+    expect(callsOf(borrar, 'delete')).toHaveLength(1)
+    expect(dispararSincronizacion).toHaveBeenCalledWith(7)
     expect(revalidatePath).toHaveBeenCalledWith('/domicilios/9')
+  })
+
+  test('sin telefono_id solo borra la fila, sin encolar', async () => {
+    const borrar = fakeQuery()
+    usar({ telefonos_acceso: [fakeQuery({ data: { id: 4, domicilio_id: 9, telefono_id: null, residente_id: null } }), borrar] })
+    expect((await eliminarTelefono(4, 9)).ok).toBe(true)
+    expect(encolar).not.toHaveBeenCalled()
+    expect(callsOf(borrar, 'delete')).toHaveLength(1)
+  })
+
+  test('carrera: si el alta terminó entre la lectura y el borrado, encola borrar con el telefono_id devuelto', async () => {
+    const borrar = fakeQuery({ data: [{ id: 4, domicilio_id: 9, telefono_id: 'tel-tarde' }] })
+    usar({ telefonos_acceso: [fakeQuery({ data: { id: 4, domicilio_id: 9, telefono_id: null, residente_id: null } }), borrar] })
+    expect((await eliminarTelefono(4, 9)).ok).toBe(true)
+    expect(callsOf(borrar, 'select')[0].args).toEqual(['id, domicilio_id, telefono_id'])
+    expect(tareas()).toEqual([
+      { fraccionamientoId: 7, domicilioId: 9, entidad: 'telefono', entidadId: null, operacion: 'borrar', carga: { telefono_id: 'tel-tarde' } },
+    ])
+    expect(dispararSincronizacion).toHaveBeenCalledWith(7)
+  })
+
+  test('una fila de residente no se elimina aquí', async () => {
+    const borrar = fakeQuery()
+    usar({ telefonos_acceso: [fakeQuery({ data: { id: 4, domicilio_id: 9, telefono_id: 'tel-1', residente_id: 3 } }), borrar] })
+    expect((await eliminarTelefono(4, 9)).ok).toBe(false)
+    expect(encolar).not.toHaveBeenCalled()
+    expect(callsOf(borrar, 'delete')).toHaveLength(0)
+  })
+
+  test('si no se puede encolar no borra la fila', async () => {
+    vi.mocked(encolar).mockRejectedValue(new Error('cola caída'))
+    const borrar = fakeQuery()
+    usar({ telefonos_acceso: [fakeQuery({ data: { id: 4, domicilio_id: 9, telefono_id: 'tel-1', residente_id: null } }), borrar] })
+    expect((await eliminarTelefono(4, 9)).ok).toBe(false)
+    expect(callsOf(borrar, 'delete')).toHaveLength(0)
+  })
+
+  test('una fila inexistente devuelve el aviso', async () => {
+    usar({ telefonos_acceso: fakeQuery({ data: null }) })
+    expect(await eliminarTelefono(4, 9)).toEqual({ ok: false, error: MSG_ACCESO_NO_ENCONTRADO })
   })
 })
 
@@ -209,7 +225,6 @@ describe('eliminarTarjeta', () => {
 describe('permisos', () => {
   test('un tesorero no puede escribir teléfonos ni tarjetas', async () => {
     vi.mocked(getCurrentUser).mockResolvedValue({ ...user, roleName: 'tesorero' } as never)
-    expect(await crearTelefono(9, '5512345678')).toEqual({ ok: false, error: MSG_NO_PERMISO })
     expect(await eliminarTelefono(1, 9)).toEqual({ ok: false, error: MSG_NO_PERMISO })
     expect(await crearTarjeta(9, { numero: '123' })).toEqual({ ok: false, error: MSG_NO_PERMISO })
     expect(await actualizarTarjeta(1, 9, 'Auto')).toEqual({ ok: false, error: MSG_NO_PERMISO })

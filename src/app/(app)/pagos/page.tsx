@@ -5,19 +5,23 @@ import { listDomiciliosOptions } from '@/features/domicilios/queries'
 import { PagosView } from '@/features/pagos/components/pagos-view'
 import { RegistrarPagoExtraDialog } from '@/features/pagos/components/registrar-pago-extra-dialog'
 import { listConceptosExtra, listMetodosPago, listPagos } from '@/features/pagos/queries'
-import { getCurrentUser } from '@/lib/auth/tenant-context'
+import { requireRolePage } from '@/lib/auth/require-role-page'
 import { hasRole } from '@/lib/auth/require-role'
-import { ROLES_GESTION } from '@/lib/constants'
+import { ROLES_CONSULTA, ROLES_GESTION } from '@/lib/constants'
 import { createClient } from '@/lib/supabase/server'
+import { PagosPorRevisar } from '@/features/pagos-en-linea/components/pagos-por-revisar'
+import { listPagosPorRevisar } from '@/features/pagos-en-linea/cuentas'
 
 export default async function PagosPage() {
+  const user = await requireRolePage(ROLES_CONSULTA)
   const supabase = await createClient()
-  const [user, rows, domicilios, conceptos, metodos] = await Promise.all([
-    getCurrentUser(),
+  const [rows, domicilios, conceptos, metodos, porRevisar] = await Promise.all([
     listPagos(supabase),
     listDomiciliosOptions(supabase),
     listConceptosExtra(supabase),
     listMetodosPago(supabase),
+    // RLS: solo administrador, tesorero y comité ven los intentos de su fraccionamiento.
+    listPagosPorRevisar(supabase),
   ])
 
   return (
@@ -42,6 +46,7 @@ export default async function PagosPage() {
           ) : undefined
         }
       />
+      <PagosPorRevisar rows={porRevisar} />
       <PagosView rows={rows} />
     </div>
   )

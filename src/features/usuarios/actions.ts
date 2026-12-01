@@ -2,16 +2,17 @@
 
 import { revalidatePath } from 'next/cache'
 import { fail, ok, type ActionResult } from '@/lib/action-result'
-import { runAction } from '@/lib/auth/run-action'
-import { ROLES } from '@/lib/constants'
+import { MSG_ERROR, runAction } from '@/lib/auth/run-action'
+import { ROLES, ROLES_FRACCIONAMIENTO } from '@/lib/constants'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { altaUsuario } from './alta'
 import { mensajeAltaFallida } from './mensaje-alta'
-import { MSG_NO_AUTO_CAMBIAR_ROL, MSG_NO_AUTO_DESACTIVAR } from './messages'
+import { MSG_NO_AUTO_CAMBIAR_ROL, MSG_NO_AUTO_DESACTIVAR, MSG_USUARIO_NO_ENCONTRADO } from './messages'
 import {
   editarUsuarioSchema,
   nuevoUsuarioSchema,
+  passwordUsuarioSchema,
   type EditarUsuarioInput,
   type NuevoUsuarioInput,
 } from './schemas'
@@ -62,6 +63,36 @@ export async function cambiarEstadoUsuario(id: string, activo: boolean): Promise
     if (error) throw new Error(error.message)
 
     revalidatePath('/usuarios')
+    return ok(undefined)
+  })
+}
+
+/**
+ * El administrador define una nueva contraseña para un usuario de su fraccionamiento. Con su cliente
+ * (RLS) se confirma que el usuario es de su fraccionamiento y de un rol del fraccionamiento; el cambio
+ * en auth requiere el service role.
+ */
+export async function restablecerPasswordUsuario(id: string, password: string): Promise<ActionResult> {
+  return runAction([ROLES.ADMINISTRADOR], async (user) => {
+    const parsed = passwordUsuarioSchema.safeParse(password)
+    if (!parsed.success) return fail(parsed.error.issues[0].message)
+
+    const supabase = await createClient()
+    const { data: perfil, error: errPerfil } = await supabase
+      .from('perfiles')
+      .select('id')
+      .eq('id', id)
+      .eq('fraccionamiento_id', user.fraccionamientoId!)
+      .in('rol', [...ROLES_FRACCIONAMIENTO])
+      .maybeSingle()
+    if (errPerfil) throw new Error(errPerfil.message)
+    if (!perfil) return fail(MSG_USUARIO_NO_ENCONTRADO)
+
+    const { error } = await createAdminClient().auth.admin.updateUserById(id, { password: parsed.data })
+    if (error) {
+      console.error(`restablecerPasswordUsuario: no se pudo cambiar la contraseña de ${id}`, error.message)
+      return fail(MSG_ERROR)
+    }
     return ok(undefined)
   })
 }

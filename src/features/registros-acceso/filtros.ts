@@ -1,4 +1,4 @@
-export type Origen = '0' | '1' | '2' | '3' | '4' | '5'
+export type Origen = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7'
 
 export type Filtros = {
   desde: string
@@ -16,7 +16,7 @@ export const MSG_RANGO_INVERTIDO = 'La fecha inicial debe ser anterior a la fina
 
 type SearchParams = Record<string, string | string[] | undefined>
 
-const ORIGENES_VALIDOS: readonly string[] = ['0', '1', '2', '3', '4', '5']
+const ORIGENES_VALIDOS: readonly string[] = ['0', '1', '2', '3', '4', '5', '6', '7']
 const ID_PANEL = /^[\w-]{1,64}$/
 
 function uno(v: string | string[] | undefined): string | undefined {

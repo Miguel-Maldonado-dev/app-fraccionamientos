@@ -37,8 +37,16 @@ export function apiFalsa() {
     crearTarjeta: vi.fn(async () => ({ id: 'tj-nueva' })),
     editarTarjeta: vi.fn(async () => ({ id: 'tj' })),
     borrarTarjeta: vi.fn(async () => ({ id: 'tj' })),
+    crearTelefono: vi.fn(async () => ({ id: 'tel-nuevo' })),
+    editarTelefono: vi.fn(async () => ({ id: 'tel' })),
+    borrarTelefono: vi.fn(async () => ({ id: 'tel' })),
     crearControl: vi.fn(),
     reemplazarControl: vi.fn(),
     borrarControl: vi.fn(async () => ({ id: 'c' })),
+    obtenerControl: vi.fn(),
+    loteTitulares: vi.fn(async () => ({ revision: 1, results: [] as unknown[] })),
+    loteTarjetas: vi.fn(async () => ({ revision: 1, results: [] as unknown[] })),
+    loteTelefonos: vi.fn(async () => ({ revision: 1, results: [] as unknown[] })),
+    loteControles: vi.fn(async () => ({ revision: 1, results: [] as unknown[] })),
   }
 }

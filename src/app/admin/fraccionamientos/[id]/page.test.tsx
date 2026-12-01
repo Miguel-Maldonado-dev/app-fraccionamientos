@@ -24,6 +24,18 @@ vi.mock('@/features/fraccionamientos/queries', () => ({
   getLimitesDomicilio: vi.fn().mockResolvedValue({ maxResidentes: 6, maxTarjetas: 4, maxControles: 2 }),
 }))
 vi.mock('@/features/fraccionamientos/limites-actions', () => ({ guardarLimitesDomicilio: vi.fn() }))
+const getConfigVigilancia = vi.fn()
+vi.mock('@/features/fraccionamientos/vigilancia', () => ({ getConfigVigilancia: (...a: unknown[]) => getConfigVigilancia(...a) }))
+vi.mock('@/features/fraccionamientos/vigilancia-actions', () => ({
+  crearTitularVigilancia: vi.fn(),
+  guardarPerfilVigilancia: vi.fn(),
+  guardarSalidasVigilancia: vi.fn(),
+}))
+const listSalidasVigilancia = vi.fn()
+vi.mock('@/features/fraccionamientos/vigilancia-salidas', async (orig) => ({
+  ...(await orig<typeof import('@/features/fraccionamientos/vigilancia-salidas')>()),
+  listSalidasVigilancia: (...a: unknown[]) => listSalidasVigilancia(...a),
+}))
 vi.mock('@/features/fraccionamientos/access-core', () => ({
   listarInstalacionesDisponibles: (...a: unknown[]) => listarInstalacionesDisponibles(...a),
   listarSalidasDe: (...a: unknown[]) => listarSalidasDe(...a),
@@ -64,8 +76,10 @@ vi.mock('@/features/fraccionamientos/actions', () => ({ crearFraccionamiento: vi
 vi.mock('@/features/fraccionamientos/usuarios-actions', () => ({
   crearUsuarioEnFraccionamiento: vi.fn(),
   cambiarEstadoUsuarioEnFraccionamiento: vi.fn(),
+  actualizarUsuarioEnFraccionamiento: vi.fn(),
+  restablecerPasswordEnFraccionamiento: vi.fn(),
 }))
-vi.mock('@/features/usuarios/actions', () => ({ crearUsuario: vi.fn(), cambiarEstadoUsuario: vi.fn(), actualizarUsuario: vi.fn() }))
+vi.mock('@/features/usuarios/actions', () => ({ crearUsuario: vi.fn(), cambiarEstadoUsuario: vi.fn(), actualizarUsuario: vi.fn(), restablecerPasswordUsuario: vi.fn() }))
 vi.mock('next/navigation', () => ({
   notFound: () => notFound(),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -82,6 +96,23 @@ vi.mock('@/features/carga-masiva/actions', () => ({
   datosExportacion: vi.fn(),
 }))
 vi.mock('@/features/reglas-cobro/actions', () => ({ guardarReglasCobroConsola: vi.fn() }))
+const obtenerCuentaStripe = vi.fn()
+const listPagosPorRevisar = vi.fn()
+const sincronizarCuentaStripe = vi.fn()
+vi.mock('@/features/pagos-en-linea/cuentas', async (orig) => ({
+  ...(await orig<typeof import('@/features/pagos-en-linea/cuentas')>()),
+  obtenerCuentaStripe: (...a: unknown[]) => obtenerCuentaStripe(...a),
+  listPagosPorRevisar: (...a: unknown[]) => listPagosPorRevisar(...a),
+}))
+vi.mock('@/features/pagos-en-linea/cuentas-stripe', () => ({
+  sincronizarCuentaStripe: (...a: unknown[]) => sincronizarCuentaStripe(...a),
+}))
+vi.mock('@/features/pagos-en-linea/cuentas-actions', () => ({
+  generarEnlaceAltaStripe: vi.fn(),
+  actualizarEstadoStripe: vi.fn(),
+  desconectarStripe: vi.fn(),
+  guardarComisionConsola: vi.fn(),
+}))
 const { listTiposCuota, listMediosHabilitados, listarPerfilesDe } = vi.hoisted(() => ({
   listTiposCuota: vi.fn().mockResolvedValue([]),
   listMediosHabilitados: vi.fn().mockResolvedValue([]),
@@ -137,13 +168,18 @@ const props = (id: string, sp: Record<string, string> = {}) => ({
 
 describe('detalle de fraccionamiento', () => {
   beforeEach(() => {
-    requireSuperAdminPage.mockReset().mockResolvedValue(undefined)
+    getConfigVigilancia.mockResolvedValue({ titularId: null, perfilId: null, estado: 'sin-configurar' })
+    requireSuperAdminPage.mockReset().mockResolvedValue({ id: 'u1', rol: 'super_admin' })
     getFraccionamiento.mockReset().mockResolvedValue(fracc)
+    obtenerCuentaStripe.mockReset().mockResolvedValue(null)
+    listPagosPorRevisar.mockReset().mockResolvedValue([])
+    sincronizarCuentaStripe.mockReset().mockResolvedValue(true)
     listUsuarios.mockReset().mockResolvedValue([usuario])
     listDomiciliosConsola.mockReset().mockResolvedValue([domicilio])
     listTiposCuotaConsola.mockReset().mockResolvedValue([concepto])
     listarInstalacionesDisponibles.mockReset().mockResolvedValue([])
     listarSalidasDe.mockReset().mockResolvedValue([])
+    listSalidasVigilancia.mockReset().mockResolvedValue([])
     listMedios.mockReset().mockResolvedValue(['tarjeta'])
     listTareasAbiertas.mockReset().mockResolvedValue([])
     listBotones.mockReset().mockResolvedValue([])
@@ -180,7 +216,8 @@ describe('detalle de fraccionamiento', () => {
     expect(screen.getByRole('tab', { name: 'Usuarios' })).toHaveAttribute('aria-selected', 'true')
     expect(listUsuarios).toHaveBeenCalledWith({}, true, 5)
     expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Editar usuario' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Editar usuario' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Restablecer contraseña de/ })).toBeInTheDocument()
   })
 
   it('estado=inactivos lee los inactivos', async () => {
@@ -230,6 +267,36 @@ describe('detalle de fraccionamiento', () => {
     expect(
       screen.getByText('El administrador del fraccionamiento debe capturar los tipos de cuota primero.'),
     ).toBeInTheDocument()
+  })
+
+  it('pestaña Cobro: sección Pagos en línea, aviso de revisar y consulta a Stripe al volver', async () => {
+    obtenerReglasCobro.mockResolvedValue({ diaGeneracion: null, diaVencimiento: 31, diasGracia: 5, cuotasParaMoroso: 1, conceptoRecargoId: null })
+    listConceptosRecargo.mockResolvedValue([])
+    obtenerCuentaStripe.mockResolvedValue({ cuentaId: 'acct_1', cobrosHabilitados: false, comisionACargo: 'residente' })
+    listPagosPorRevisar.mockResolvedValue([
+      { id: 1, createdAt: '2026-11-20T10:00:00Z', total: 520, detalle: 'Cuota 4: ya pagada', paymentIntentId: 'pi_123' },
+    ])
+    render(await FraccionamientoPage(props('5', { tab: 'cobro', stripe: 'retorno' })))
+    expect(sincronizarCuentaStripe).toHaveBeenCalledWith({}, 5)
+    expect(listPagosPorRevisar).toHaveBeenCalledWith({}, 5)
+    expect(screen.getByRole('heading', { name: 'Pagos en línea' })).toBeInTheDocument()
+    expect(screen.getByTestId('estado-stripe')).toHaveTextContent('Pendiente de completar')
+    expect(screen.getByRole('button', { name: 'Generar enlace de alta' })).toBeInTheDocument()
+    expect(screen.getByText('Pagos en línea por revisar')).toBeInTheDocument()
+    expect(screen.getByText('pi_123')).toBeInTheDocument()
+  })
+
+  it('pestaña Cobro: soporte ve Stripe en solo lectura', async () => {
+    requireSuperAdminPage.mockResolvedValue({ id: 'u9', rol: 'soporte' })
+    obtenerReglasCobro.mockResolvedValue({ diaGeneracion: null, diaVencimiento: 31, diasGracia: 5, cuotasParaMoroso: 1, conceptoRecargoId: null })
+    listConceptosRecargo.mockResolvedValue([])
+    obtenerCuentaStripe.mockResolvedValue({ cuentaId: 'acct_1', cobrosHabilitados: true, comisionACargo: 'residente' })
+    listPagosPorRevisar.mockResolvedValue([])
+    render(await FraccionamientoPage(props('5', { tab: 'cobro' })))
+    expect(screen.getByTestId('estado-stripe')).toHaveTextContent('Activa')
+    expect(screen.getByTestId('stripe-solo-lectura')).toBeInTheDocument()
+    expect(screen.getByTestId('comision-texto')).toHaveTextContent('El residente')
+    expect(screen.queryByRole('button', { name: /Conectar|enlace|Desconectar|Actualizar/ })).not.toBeInTheDocument()
   })
 
   it('pestaña Cobro: tipos de cuota del fraccionamiento y reglas, sin datos de pagos', async () => {
@@ -292,6 +359,8 @@ describe('detalle de fraccionamiento', () => {
     expect(screen.getByLabelText('Tarjetas por domicilio')).toHaveValue(4)
     expect(screen.getByText('Botones de los controles')).toBeInTheDocument()
     expect(screen.getByText('Vincula una instalación de access-core para configurar los botones.')).toBeInTheDocument()
+    expect(screen.getByText('Aperturas de vigilancia')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Crear titular de vigilancia' })).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Botón 1' })).not.toBeInTheDocument()
     expect(listarSalidasDe).not.toHaveBeenCalled()
     expect(listTareasAbiertas).not.toHaveBeenCalled()
@@ -299,11 +368,30 @@ describe('detalle de fraccionamiento', () => {
     expect(screen.queryByText('Tarjetas de acceso')).not.toBeInTheDocument()
   })
 
+  it('accesos · Configuración: salidas de vigilancia con casilla y nombre', async () => {
+    getFraccionamiento.mockResolvedValue({ ...fracc, instalacionId: 'i-1', instalacionNombre: 'Norte' })
+    listarSalidasDe.mockResolvedValue([
+      { id: 's-1', panelId: 'p', panelCodigo: 'P1', salida: 0, alias: 'Pluma' },
+      { id: 's-2', panelId: 'p', panelCodigo: 'P1', salida: 1, alias: '' },
+    ])
+    listSalidasVigilancia.mockResolvedValue([{ salidaId: 's-2', nombre: 'Peatonal' }])
+    render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'configuracion' })))
+    expect(listSalidasVigilancia).toHaveBeenCalledWith({}, 5)
+    expect(screen.getByRole('checkbox', { name: 'Habilitar P1 · Salida 2' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Habilitar P1 · Pluma' })).not.toBeChecked()
+    expect(screen.getByLabelText('Nombre de P1 · Salida 2')).toHaveValue('Peatonal')
+    expect(screen.getByLabelText('Nombre de P1 · Pluma')).toHaveValue('Pluma')
+    expect(screen.getByRole('button', { name: 'Seleccionar todas' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar salidas' })).toBeInTheDocument()
+  })
+
   it('accesos · Configuración con instalación: consulta salidas y muestra los botones', async () => {
     getFraccionamiento.mockResolvedValue({ ...fracc, instalacionId: 'i-1', instalacionNombre: 'Norte' })
     render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'configuracion' })))
     expect(listarSalidasDe).toHaveBeenCalledWith('i-1')
     expect(screen.getByRole('combobox', { name: 'Botón 1' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Crear titular de vigilancia' })).toBeInTheDocument()
+    expect(screen.getByText('Sin configurar')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Procesar ahora' })).not.toBeInTheDocument()
   })
 

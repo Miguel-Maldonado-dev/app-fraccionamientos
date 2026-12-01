@@ -22,7 +22,8 @@ export function UsuariosView({
   currentUserId,
   estado,
   cambiarEstado,
-  permitirEditar = true,
+  actualizar,
+  restablecerPassword,
 }: {
   rows: Views<'users_info'>[]
   currentUserId: string
@@ -69,7 +70,8 @@ export function UsuariosView({
           rows={filtradas}
           currentUserId={currentUserId}
           cambiarEstado={cambiarEstado}
-          permitirEditar={permitirEditar}
+          actualizar={actualizar}
+          restablecerPassword={restablecerPassword}
         />
       </Card>
     </div>

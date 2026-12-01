@@ -53,7 +53,7 @@ describe('requireSuperAdminPage', () => {
 
   it('super admin activo continúa', async () => {
     getTenantContext.mockResolvedValue(SUPER)
-    await expect(requireSuperAdminPage()).resolves.toBeUndefined()
+    await expect(requireSuperAdminPage()).resolves.toMatchObject({ rol: 'super_admin' })
     expect(notFound).not.toHaveBeenCalled()
   })
 })
@@ -63,7 +63,7 @@ describe('soporte', () => {
 
   it('entra a la consola', async () => {
     getTenantContext.mockResolvedValue(SOPORTE)
-    await expect(requireSuperAdminPage()).resolves.toBeUndefined()
+    await expect(requireSuperAdminPage()).resolves.toMatchObject({ rol: 'soporte' })
   })
 
   it('no entra a Usuarios de consola (404); el super admin sí', async () => {

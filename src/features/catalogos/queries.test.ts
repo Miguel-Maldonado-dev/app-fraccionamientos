@@ -113,10 +113,10 @@ describe('filtro por fraccionamiento (consola)', () => {
 })
 
 describe('listMediosHabilitados', () => {
-  test('devuelve los medios habilitados en el orden del catálogo, sin los no habilitables', async () => {
-    const q = fakeQuery({ data: [{ medio: 'telefono' }, { medio: 'qr' }, { medio: 'tarjeta' }] })
+  test('devuelve los medios habilitados en el orden del catálogo, sin los desconocidos', async () => {
+    const q = fakeQuery({ data: [{ medio: 'telefono' }, { medio: 'qr' }, { medio: 'xyz' }, { medio: 'tarjeta' }] })
     const supabase = fakeSupabase({ fraccionamiento_medios: q }) as never
-    expect(await listMediosHabilitados(supabase, 4)).toEqual(['tarjeta', 'telefono'])
+    expect(await listMediosHabilitados(supabase, 4)).toEqual(['tarjeta', 'telefono', 'qr'])
     expect(callsOf(q, 'eq')[0].args).toEqual(['fraccionamiento_id', 4])
   })
 

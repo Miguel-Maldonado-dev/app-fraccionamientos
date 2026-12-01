@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import type { ReactNode } from 'react'
 import { PageHeader } from '@/components/page-header'
 import { AccesosVistas } from '@/features/registros-acceso/components/accesos-vistas'
 import { RegistrosTab } from '@/features/registros-acceso/components/registros-tab'
@@ -10,8 +11,41 @@ import { listTareasAbiertas, resumenSincronizacion } from '@/features/sincroniza
 import { AuthorizationError, hasRole, requireRole } from '@/lib/auth/require-role'
 import { ROLES } from '@/lib/constants'
 import { createClient } from '@/lib/supabase/server'
+import { leerFiltros } from '@/features/registros-acceso/filtros'
+import { todayISO } from '@/lib/dates'
+import { FiltroFechas, TablaAperturasVigilancia, TablaConsultasTelefono } from '@/features/vigilancia/components/bitacoras'
+import { listAperturasVigilancia, listConsultasTelefono } from '@/features/vigilancia/queries'
+import { LIMITE_BITACORA, MSG_BITACORA_TRUNCADA } from '@/features/vigilancia/limites'
 
 type SearchParams = Record<string, string | string[] | undefined>
+
+/** Bitácoras de vigilancia (spec 2026-11-30 §4.6), solo administrador; `fid` es su fraccionamiento. */
+async function bitacoraVigilancia(fid: number | null, vista: 'aperturas' | 'consultas', sp: SearchParams) {
+  const { filtros, error } = leerFiltros(sp, todayISO())
+  const rango = { desde: filtros.desde, hasta: filtros.hasta }
+  let tabla: ReactNode = null
+  let truncado = false
+  if (fid != null && vista === 'aperturas') {
+    const { filas, total } = await listAperturasVigilancia(fid, rango)
+    truncado = filas.length >= LIMITE_BITACORA || total > filas.length
+    tabla = <TablaAperturasVigilancia filas={filas} />
+  } else if (fid != null) {
+    const filas = await listConsultasTelefono(fid, rango)
+    truncado = filas.length >= LIMITE_BITACORA
+    tabla = <TablaConsultasTelefono filas={filas} />
+  }
+  return (
+    <div className="space-y-4">
+      <FiltroFechas desde={rango.desde} hasta={rango.hasta} basePath="/accesos" fijos={{ vista }} error={error} />
+      {truncado ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {MSG_BITACORA_TRUNCADA}
+        </p>
+      ) : null}
+      {tabla}
+    </div>
+  )
+}
 
 async function panelSincronizacion() {
   const supabase = await createClient()
@@ -62,6 +96,8 @@ export default async function AccesosPage({ searchParams }: { searchParams: Prom
               basePath: '/accesos',
               fijos: { vista: 'registros' },
             })
+          ) : vista === 'aperturas' || vista === 'consultas' ? (
+            await bitacoraVigilancia(user.fraccionamientoId, vista, sp)
           ) : (
             await panelSincronizacion()
           )}

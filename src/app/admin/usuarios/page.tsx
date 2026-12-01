@@ -1,5 +1,6 @@
 import { PageHeader } from '@/components/page-header'
 import {
+  actualizarUsuarioConsola,
   cambiarEstadoUsuarioConsola,
   crearUsuarioConsola,
   restablecerPasswordConsola,
@@ -26,6 +27,7 @@ export default async function UsuariosConsolaPage() {
         usuarioActualId={yo.id}
         acciones={{
           crear: crearUsuarioConsola,
+          actualizar: actualizarUsuarioConsola,
           cambiarEstado: cambiarEstadoUsuarioConsola,
           restablecerPassword: restablecerPasswordConsola,
         }}

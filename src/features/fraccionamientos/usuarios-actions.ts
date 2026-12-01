@@ -2,12 +2,19 @@
 
 import { revalidatePath } from 'next/cache'
 import { fail, ok, type ActionResult } from '@/lib/action-result'
-import { runSuperAdminAction } from '@/lib/auth/run-action'
+import { MSG_ERROR, runSuperAdminAction } from '@/lib/auth/run-action'
+import { ROLES_FRACCIONAMIENTO } from '@/lib/constants'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { altaUsuario } from '@/features/usuarios/alta'
 import { mensajeAltaFallida } from '@/features/usuarios/mensaje-alta'
-import { nuevoUsuarioSchema, type NuevoUsuarioInput } from '@/features/usuarios/schemas'
+import {
+  editarUsuarioSchema,
+  nuevoUsuarioSchema,
+  passwordUsuarioSchema,
+  type EditarUsuarioInput,
+  type NuevoUsuarioInput,
+} from '@/features/usuarios/schemas'
 import { MSG_FRACCIONAMIENTO_NO_EXISTE, MSG_USUARIO_NO_EXISTE } from './messages'
 import { getFraccionamiento } from './queries'
 
@@ -59,6 +66,60 @@ export async function cambiarEstadoUsuarioEnFraccionamiento(
     if ((data ?? []).length === 0) return fail(MSG_USUARIO_NO_EXISTE)
 
     revalidatePath(rutaDetalle(fraccionamientoId))
+    return ok(undefined)
+  })
+}
+
+/** Edita nombre y rol de un usuario del fraccionamiento indicado (consola del super admin). */
+export async function actualizarUsuarioEnFraccionamiento(
+  fraccionamientoId: number,
+  usuarioId: string,
+  input: EditarUsuarioInput,
+): Promise<ActionResult> {
+  return runSuperAdminAction(async () => {
+    const parsed = editarUsuarioSchema.safeParse(input)
+    if (!parsed.success) return fail(parsed.error.issues[0].message)
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from('perfiles')
+      .update({ nombre: parsed.data.userName, rol: parsed.data.rol })
+      .eq('id', usuarioId)
+      .eq('fraccionamiento_id', fraccionamientoId)
+      .select('id')
+    if (error) throw new Error(error.message)
+    if ((data ?? []).length === 0) return fail(MSG_USUARIO_NO_EXISTE)
+
+    revalidatePath(rutaDetalle(fraccionamientoId))
+    return ok(undefined)
+  })
+}
+
+/** Define una nueva contraseña para un usuario del fraccionamiento indicado (consola del super admin). */
+export async function restablecerPasswordEnFraccionamiento(
+  fraccionamientoId: number,
+  usuarioId: string,
+  password: string,
+): Promise<ActionResult> {
+  return runSuperAdminAction(async () => {
+    const parsed = passwordUsuarioSchema.safeParse(password)
+    if (!parsed.success) return fail(parsed.error.issues[0].message)
+    // Con el cliente del super admin (RLS) se confirma que es un usuario de ese fraccionamiento.
+    const supabase = await createClient()
+    const { data: perfil, error: errPerfil } = await supabase
+      .from('perfiles')
+      .select('id')
+      .eq('id', usuarioId)
+      .eq('fraccionamiento_id', fraccionamientoId)
+      .in('rol', [...ROLES_FRACCIONAMIENTO])
+      .maybeSingle()
+    if (errPerfil) throw new Error(errPerfil.message)
+    if (!perfil) return fail(MSG_USUARIO_NO_EXISTE)
+
+    const { error } = await createAdminClient().auth.admin.updateUserById(usuarioId, { password: parsed.data })
+    if (error) {
+      console.error(`restablecerPasswordEnFraccionamiento: no se pudo cambiar la contraseña de ${usuarioId}`, error.message)
+      return fail(MSG_ERROR)
+    }
     return ok(undefined)
   })
 }

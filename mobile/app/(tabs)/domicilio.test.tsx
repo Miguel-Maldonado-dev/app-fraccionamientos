@@ -30,9 +30,17 @@ const residentes = [
   { id: 2, nombre: 'Beto', telefono: '3300000002', es_principal: false, con_acceso: true },
 ]
 
-function servir(principal = true, max?: number) {
+const opcionesPago = {
+  disponible: true,
+  comision_a_cargo: 'fraccionamiento',
+  tarifa: { pct: 0.036, fijo: 3 },
+  cuotas: [{ id: 1, concepto: 'Mantenimiento', periodo: 'Nov 2026', importe: 1500, vencida: true, en_proceso: false }],
+}
+
+function servir(principal = true, max?: number, opciones: unknown = null) {
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url.endsWith('/api/app/yo')) return respuesta(200, yo(principal, max))
+    if (url.endsWith('/pagos/opciones')) return opciones ? respuesta(200, opciones) : respuesta(404, { error: 'x' })
     if (url.endsWith('/residentes/2') && init?.method === 'DELETE') return new Response(null, { status: 204 })
     if (url.endsWith('/residentes')) return respuesta(200, residentes)
     return respuesta(404, { error: 'x' })
@@ -203,4 +211,24 @@ test('el aviso "Se quitó a" se limpia al cambiar de domicilio', async () => {
   await fireEvent.press(screen.getByText('Calle Demo 2'))
   await screen.findByText('Beto')
   expect(screen.queryByText('Se quitó a Beto')).toBeNull()
+})
+
+test('"Pagar en línea" aparece en Cuotas si hay pago disponible y abre la pantalla de pago', async () => {
+  servir(true, undefined, opcionesPago)
+  await montar()
+  fireEvent.press(await screen.findByText('Pagar en línea'))
+  expect(router.push).toHaveBeenCalledWith('/pagar')
+})
+
+test('sin pago en línea disponible no aparece el botón', async () => {
+  servir(true, undefined, { ...opcionesPago, disponible: false })
+  await montar()
+  expect(screen.queryByText('Pagar en línea')).toBeNull()
+})
+
+test('si las opciones de pago fallan, la pantalla carga igual sin el botón', async () => {
+  servir()
+  await montar()
+  expect(screen.getByText('Nov 2026')).toBeTruthy()
+  expect(screen.queryByText('Pagar en línea')).toBeNull()
 })

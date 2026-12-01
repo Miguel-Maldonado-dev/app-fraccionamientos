@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(24);
 
 select tests.crear_escenario();
 select tests.crear_datos_negocio();
@@ -89,14 +89,39 @@ select is((select count(*)::int from public.sincronizaciones_acceso where operac
   'con pagos: no queda tarea encolada');
 select is((select count(*)::int from public.domicilios where direccion = 'Calle A 1'), 1, 'con pagos: el domicilio sigue');
 
+-- Teléfonos del domicilio: uno sincronizado (con telefono_id) y uno aún sin sincronizar.
+insert into public.telefonos_acceso (fraccionamiento_id, domicilio_id, telefono, telefono_id)
+  select tests.fid('fracc-a'), id, '5552222222', 'bbbbbbbb-0000-0000-0000-000000000001'::uuid
+  from public.domicilios where direccion = 'Calle A 2';
+insert into public.telefonos_acceso (fraccionamiento_id, domicilio_id, telefono)
+  select tests.fid('fracc-a'), id, '5553333333' from public.domicilios where direccion = 'Calle A 2';
+
+-- Un `telefono borrar` sin fila local (entidad_id null) se puede encolar si el domicilio es del fraccionamiento.
+select is(
+  tests.probar('admin.a@test.local',
+    format('insert into public.sincronizaciones_acceso (fraccionamiento_id, domicilio_id, entidad, entidad_id, operacion, carga) values (%s, $1, ''telefono'', null, ''borrar'', ''{"telefono_id":"x"}'') returning 1', tests.fid('fracc-a')),
+    'select id from public.domicilios where direccion = ''Calle A 2'''),
+  '1', 'telefono borrar sin entidad_id se encola');
+select is(
+  tests.probar('admin.b@test.local',
+    format('insert into public.sincronizaciones_acceso (fraccionamiento_id, domicilio_id, entidad, entidad_id, operacion, carga) values (%s, $1, ''telefono'', null, ''borrar'', ''{}'') returning id', tests.fid('fracc-b')),
+    'select id from public.domicilios where direccion = ''Calle A 2'''),
+  '42501', 'telefono sin entidad_id de un domicilio ajeno: rechazado');
+
 select tests.autenticar_como('admin.a@test.local');
 select lives_ok(
   format('select public.eliminar_domicilio(%s)', (select id from public.domicilios where direccion = 'Calle A 2')),
   'administrador elimina sin pagos');
 reset role;
 select is(
-  (select carga ->> 'titular_id' from public.sincronizaciones_acceso where entidad = 'domicilio' and operacion = 'borrar' and created_at = now()),
-  'aaaaaaaa-0000-0000-0000-000000000001', 'encola borrar con el id del titular');
+  (select carga ->> 'titular_id' from public.sincronizaciones_acceso where entidad = 'domicilio' and operacion = 'borrar' and created_at > now()),
+  'aaaaaaaa-0000-0000-0000-000000000001', 'encola borrar con el id del titular, después de los teléfonos');
+select is(
+  (select array_agg(carga ->> 'telefono_id')::text from public.sincronizaciones_acceso
+   where entidad = 'telefono' and operacion = 'borrar' and created_at = now() and entidad_id is not null),
+  '{bbbbbbbb-0000-0000-0000-000000000001}', 'encola telefono borrar solo de los números sincronizados');
+select is((select count(*)::int from public.telefonos_acceso where telefono in ('5552222222', '5553333333')), 0,
+  'los teléfonos se borran en cascada');
 select is((select count(*)::int from public.residentes where nombre = 'Res A2'), 0, 'borra en cascada');
 
 select * from finish();

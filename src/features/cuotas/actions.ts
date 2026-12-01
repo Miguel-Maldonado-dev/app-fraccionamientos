@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { fail, ok, type ActionResult } from '@/lib/action-result'
 import { runAction } from '@/lib/auth/run-action'
-import { ROLES_GESTION } from '@/lib/constants'
+import { ROLES_CONSULTA, ROLES_GESTION } from '@/lib/constants'
 import type { Tables } from '@/lib/supabase/types'
 import { createClient } from '@/lib/supabase/server'
 import {
@@ -80,7 +80,7 @@ export async function generarCuotaDomicilio(
 export async function obtenerAjustesCuota(
   cuotaId: number,
 ): Promise<ActionResult<{ descuento: Tables<'descuento_cuota'> | null; recargo: Tables<'recargo_cuota'> | null }>> {
-  return runAction(null, async () => {
+  return runAction(ROLES_CONSULTA, async () => {
     const supabase = await createClient()
     const [descuento, recargo] = await Promise.all([
       getDescuentoCuota(supabase, cuotaId),

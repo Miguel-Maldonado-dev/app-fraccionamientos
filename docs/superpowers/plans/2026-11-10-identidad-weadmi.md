@@ -69,7 +69,7 @@
 ### Task 2: Logos, favicon y nombre del producto
 
 **Files:**
-- Create: `public/brand/weadmi-logotipo.png` y `public/brand/weadmi-isotipo.png` (copias de `docs/marca/logos/logotipo-weadmi.png` e `isotipo-weadmi.png`); `src/app/icon.png` (copia del isotipo); `src/app/apple-icon.png` (180×180 sobre fondo blanco, generado con `sips` desde el isotipo).
+- Create: `public/brand/weadmi-logotipo.png` y `public/brand/weadmi-isotipo.png` (copias de `docs/marca/logos/weadmi-logotipo.png` e `weadmi-isotipo.png`); `src/app/icon.png` (copia del isotipo); `src/app/apple-icon.png` (180×180 sobre fondo blanco, generado con `sips` desde el isotipo).
 - Delete: `src/app/favicon.ico`
 - Modify: `src/components/brand-logo.tsx` (+ crear `brand-logo.test.tsx`), `src/lib/constants.ts` (`PRODUCTO = 'WEADMI'`), `src/app/layout.tsx` (metadatos), y los usos de `BrandLogo`: `src/components/layout/sidebar-content.tsx`, `src/components/layout/app-bar.tsx`, `src/app/admin/layout.tsx`, `src/app/sin-acceso/page.tsx`, `src/features/auth/components/login-form.tsx` (+ sus pruebas).
 

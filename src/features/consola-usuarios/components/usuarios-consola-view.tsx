@@ -1,7 +1,7 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { KeyRound, Plus, Power, PowerOff } from 'lucide-react'
+import { KeyRound, Pencil, Plus, Power, PowerOff } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, type Column } from '@/components/data-table'
 import { FormDialog } from '@/components/form-dialog'
 import { PasswordInput } from '@/components/password-input'
+import { RestablecerPasswordDialog } from '@/components/restablecer-password-dialog'
 import { PersonCell } from '@/components/person-cell'
 import { StatusBadge } from '@/components/status-badge'
 import { Badge } from '@/components/ui/badge'
@@ -20,12 +21,19 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { ActionResult } from '@/lib/action-result'
 import { ROL_LABEL, ROLES_PLATAFORMA } from '@/lib/constants'
-import { MSG_PASSWORD_CONSOLA_RESTABLECIDA, MSG_USUARIO_CONSOLA_CREADO } from '../messages'
+import { MSG_PASSWORD_CONSOLA_RESTABLECIDA, MSG_USUARIO_CONSOLA_ACTUALIZADO, MSG_USUARIO_CONSOLA_CREADO } from '../messages'
 import type { UsuarioConsola } from '../queries'
-import { nuevoUsuarioConsolaSchema, PASSWORD_MIN_CONSOLA, type NuevoUsuarioConsolaInput } from '../schemas'
+import {
+  editarUsuarioConsolaSchema,
+  nuevoUsuarioConsolaSchema,
+  PASSWORD_MIN_CONSOLA,
+  type EditarUsuarioConsolaInput,
+  type NuevoUsuarioConsolaInput,
+} from '../schemas'
 
 export type AccionesUsuariosConsola = {
   crear: (input: NuevoUsuarioConsolaInput) => Promise<ActionResult>
+  actualizar: (id: string, input: EditarUsuarioConsolaInput) => Promise<ActionResult>
   cambiarEstado: (id: string, activo: boolean) => Promise<ActionResult>
   restablecerPassword: (id: string, password: string) => Promise<ActionResult>
 }
@@ -152,61 +160,101 @@ function NuevoUsuarioDialog({ crear }: { crear: AccionesUsuariosConsola['crear']
   )
 }
 
-function RestablecerDialog({
+function EditarUsuarioDialog({
   usuario,
+  esUsuarioActual,
   onOpenChange,
-  restablecer,
+  actualizar,
 }: {
   usuario: UsuarioConsola
+  esUsuarioActual: boolean
   onOpenChange: (v: boolean) => void
-  restablecer: AccionesUsuariosConsola['restablecerPassword']
+  actualizar: AccionesUsuariosConsola['actualizar']
 }) {
-  const [password, setPassword] = useState('')
-  const [enviando, setEnviando] = useState(false)
-  const corta = password.length < PASSWORD_MIN_CONSOLA
+  const router = useRouter()
+  const {
+    register,
+    control,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<EditarUsuarioConsolaInput>({
+    resolver: zodResolver(editarUsuarioConsolaSchema),
+    defaultValues: { nombre: usuario.nombre, rol: usuario.rol },
+  })
   return (
     <FormDialog
-      title="Restablecer contraseña"
-      description={`Define una nueva contraseña para ${usuario.nombre}.`}
+      title="Editar usuario"
+      description="Actualiza el nombre y el rol del usuario."
       open
-      onOpenChange={onOpenChange}
+      onOpenChange={(v) => !isSubmitting && onOpenChange(v)}
       footer={
         <>
-          <Button variant="secondary" type="button" disabled={enviando} onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" type="button" disabled={isSubmitting} onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button
-            type="button"
-            loading={enviando}
-            disabled={corta}
-            onClick={async () => {
-              setEnviando(true)
-              await ejecutar(restablecer(usuario.id, password), MSG_PASSWORD_CONSOLA_RESTABLECIDA, () => onOpenChange(false))
-              setEnviando(false)
-            }}
-          >
+          <Button type="submit" form="editar-usuario-consola-form" loading={isSubmitting}>
             Guardar
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="uc-nueva" className="text-xs font-medium">
-          Nueva contraseña
-        </Label>
-        <PasswordInput
-          id="uc-nueva"
-          autoComplete="new-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <p className="text-xs text-secondary-foreground">Mínimo {PASSWORD_MIN_CONSOLA} caracteres.</p>
-      </div>
+      <form
+        id="editar-usuario-consola-form"
+        noValidate
+        className="grid gap-4"
+        onSubmit={handleSubmit((v) =>
+          ejecutar(actualizar(usuario.id, v), MSG_USUARIO_CONSOLA_ACTUALIZADO, () => (onOpenChange(false), router.refresh())),
+        )}
+      >
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="uce-email" className="text-xs font-medium">
+            Email
+          </Label>
+          <Input id="uce-email" value={usuario.email} readOnly disabled />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="uce-nombre" className="text-xs font-medium">
+            Nombre
+          </Label>
+          <Input id="uce-nombre" {...register('nombre')} />
+          {errors.nombre && <p className="text-xs text-danger-foreground">{errors.nombre.message}</p>}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="uce-rol" className="text-xs font-medium">
+            Rol
+          </Label>
+          <Controller
+            control={control}
+            name="rol"
+            render={({ field }) => (
+              <>
+                <Select value={field.value} onValueChange={field.onChange} disabled={esUsuarioActual}>
+                  <SelectTrigger id="uce-rol" className="w-full">
+                    <SelectValue placeholder="Selecciona un rol" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROLES_PLATAFORMA.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {ROL_LABEL[r]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {esUsuarioActual ? (
+                  <p className="text-xs text-secondary-foreground">No puedes cambiar tu propio rol.</p>
+                ) : (
+                  field.value && <p className="text-xs text-secondary-foreground">{DESCRIPCION_ROL[field.value]}</p>
+                )}
+              </>
+            )}
+          />
+        </div>
+      </form>
     </FormDialog>
   )
 }
 
-/** Usuarios de la consola: alta, activar/desactivar y restablecer contraseña (solo super admin). */
+/** Usuarios de la consola: alta, editar, activar/desactivar y restablecer contraseña (solo super admin). */
 export function UsuariosConsolaView({
   rows,
   usuarioActualId,
@@ -218,6 +266,7 @@ export function UsuariosConsolaView({
 }) {
   const router = useRouter()
   const [restablecerA, setRestablecerA] = useState<UsuarioConsola | null>(null)
+  const [editarA, setEditarA] = useState<UsuarioConsola | null>(null)
 
   const columnas: Column<UsuarioConsola>[] = [
     {
@@ -250,6 +299,15 @@ export function UsuariosConsolaView({
       align: 'right',
       cell: (r) => (
         <div className="flex items-center justify-end gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Editar a ${r.nombre}`}
+            title="Editar"
+            onClick={() => setEditarA(r)}
+          >
+            <Pencil aria-hidden="true" />
+          </Button>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -304,11 +362,21 @@ export function UsuariosConsolaView({
           emptyDescription="Crea el primer usuario de la consola."
         />
       </Card>
+      {editarA && (
+        <EditarUsuarioDialog
+          usuario={editarA}
+          esUsuarioActual={editarA.id === usuarioActualId}
+          onOpenChange={(v) => !v && setEditarA(null)}
+          actualizar={acciones.actualizar}
+        />
+      )}
       {restablecerA && (
-        <RestablecerDialog
-          usuario={restablecerA}
+        <RestablecerPasswordDialog
+          nombre={restablecerA.nombre}
+          minimo={PASSWORD_MIN_CONSOLA}
+          mensajeExito={MSG_PASSWORD_CONSOLA_RESTABLECIDA}
+          restablecer={(password) => acciones.restablecerPassword(restablecerA.id, password)}
           onOpenChange={(v) => !v && setRestablecerA(null)}
-          restablecer={acciones.restablecerPassword}
         />
       )}
     </div>

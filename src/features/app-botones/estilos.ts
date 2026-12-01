@@ -39,11 +39,12 @@ export const ESTILO_INFO: Record<Estilo, EstiloInfo> = {
     flecha: '#FFFFFF',
   },
   turquesa: {
-    etiqueta: 'Turquesa claro',
-    fondo: '#DDF6F8',
-    titulo: '#071F49',
-    icono: '#0B9DB8',
-    chip: '#C3EDF1',
-    flecha: '#0B9DB8',
+    etiqueta: 'Turquesa',
+    fondo: '#0B9DB8',
+    degradado: ['#0B9DB8', '#1FC2C8'],
+    titulo: '#FFFFFF',
+    icono: '#FFFFFF',
+    chip: 'rgba(255,255,255,0.22)',
+    flecha: '#FFFFFF',
   },
 }

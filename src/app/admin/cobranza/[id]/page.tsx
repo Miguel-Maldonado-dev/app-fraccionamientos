@@ -14,6 +14,7 @@ import {
 import { CobranzaDetalleView } from '@/features/cobranza/components/cobranza-detalle-view'
 import { listCuotasPlataforma, listPagosExtraPlataforma, listResumenCobranza } from '@/features/cobranza/queries'
 import { listMetodosPago } from '@/features/pagos/queries'
+import { metodosManuales } from '@/features/pagos/metodos'
 import { requireCobranzaPage } from '@/lib/auth/require-super-admin-page'
 import { getTenantContext } from '@/lib/auth/tenant-context'
 import { SUPER_ADMIN } from '@/lib/constants'
@@ -32,7 +33,7 @@ export default async function CobranzaDetallePage({ params }: { params: Promise<
     listResumenCobranza(supabase, id),
     listCuotasPlataforma(supabase, id),
     listPagosExtraPlataforma(supabase, id),
-    listMetodosPago(supabase),
+    listMetodosPago(supabase).then(metodosManuales),
   ])
   if (!fraccionamiento) notFound()
 

@@ -35,9 +35,9 @@ import { listConceptosExtra, listMetodosPago, listPagosExtraDomicilio } from '@/
 import { domicilioSincronizado, getPinDomicilio } from '@/features/pin/queries'
 import { ResidentesSection } from '@/features/residentes/components/residentes-section'
 import { getMaxResidentesApp, listDispositivos, listResidentesDomicilio } from '@/features/residentes/queries'
-import { getCurrentUser } from '@/lib/auth/tenant-context'
+import { requireRolePage } from '@/lib/auth/require-role-page'
 import { hasRole } from '@/lib/auth/require-role'
-import { ROLES, ROLES_GESTION } from '@/lib/constants'
+import { ROLES, ROLES_CONSULTA, ROLES_GESTION } from '@/lib/constants'
 import { parseRouteId } from '@/lib/route-id'
 import { createClient } from '@/lib/supabase/server'
 import { estadoDeEntidades, estadoDomicilio } from '@/features/sincronizacion/queries'
@@ -47,11 +47,12 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
   const domicilioId = parseRouteId(id)
   if (domicilioId === null) notFound()
 
+  // Vigilancia no tiene detalle de domicilio (spec 2026-11-30 §4.2): 404.
+  const user = await requireRolePage(ROLES_CONSULTA)
   const supabase = await createClient()
   const domicilio = await getDomicilioInfo(supabase, domicilioId)
   if (!domicilio) notFound()
 
-  const user = await getCurrentUser()
   const [
     concepto,
     conceptos,
@@ -103,7 +104,7 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
   const puedeGestionar = hasRole(user, ROLES_GESTION)
   const medios = domicilio.medios ?? []
   // Comité y vigilancia no leen `pines_acceso` (RLS les da 0 filas, que parecería "sin PIN"): `undefined`.
-  const [estados, estadosControles, pin] = await Promise.all([
+  const [estados, estadosControles, estadosTelefonos, pin] = await Promise.all([
     estadoDeEntidades(
       supabase,
       null,
@@ -115,6 +116,12 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
       null,
       'control',
       controles.map((c) => c.id),
+    ),
+    estadoDeEntidades(
+      supabase,
+      null,
+      'telefono',
+      telefonos.map((t) => t.id),
     ),
     puedeGestionar && medios.includes('pin') ? getPinDomicilio(supabase, domicilioId) : undefined,
   ])
@@ -175,6 +182,7 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
         botonesConfigurados={botonesConfigurados}
         estados={estados}
         estadosControles={estadosControles}
+        estadosTelefonos={estadosTelefonos}
         pin={{ valor: pin, sincronizado }}
         puedeReintentar={puedeGestionar}
         limites={limites}

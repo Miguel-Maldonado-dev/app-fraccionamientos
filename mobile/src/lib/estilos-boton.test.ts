@@ -19,7 +19,7 @@ test('estilo desconocido ⇒ azul_claro', () => {
 })
 test('navy y turquesa', () => {
   expect(estiloBoton('navy', true).colores).toEqual(['#071F49', '#0B3270'])
-  expect(estiloBoton('turquesa', true)).toMatchObject({ colores: ['#DDF6F8'], titulo: '#071F49', icono: '#0B9DB8', chip: '#C3EDF1' })
+  expect(estiloBoton('turquesa', true)).toMatchObject({ colores: ['#0B9DB8', '#1FC2C8'], titulo: '#FFFFFF', icono: '#FFFFFF' })
 })
 test('oscuro: azul_claro y turquesa cambian; azul igual', () => {
   expect(estiloBoton('azul_claro', true, 'oscuro')).toMatchObject({ colores: ['#17304F'], titulo: '#E6EDF5', icono: '#6CB6FF' })

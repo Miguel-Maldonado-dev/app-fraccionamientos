@@ -6,7 +6,7 @@ export type Operacion = { tabla: string; tipo: 'update' | 'insert' | 'delete'; v
 
 /**
  * Base de datos en memoria con un subconjunto del query builder de supabase-js: `select`, `insert`,
- * `update`, `delete`, `eq`, `neq`, `in`, `is`, `lte`, `order`, `limit`, `maybeSingle` y `single`.
+ * `update`, `delete`, `eq`, `neq`, `in`, `is`, `gte`, `lte`, `order`, `limit`, `maybeSingle` y `single`.
  * `select` ignora las columnas y devuelve filas completas. Registra cada escritura en `ops`.
  */
 export function fakeDb(tablas: Record<string, Fila[]>, rpc: Mock = vi.fn(async () => ({ data: null, error: null }))) {
@@ -59,6 +59,7 @@ export function fakeDb(tablas: Record<string, Fila[]>, rpc: Mock = vi.fn(async (
       neq: (c: string, v: unknown) => (filtros.push((f) => f[c] !== v), builder),
       in: (c: string, vs: unknown[]) => (filtros.push((f) => vs.includes(f[c])), builder),
       is: (c: string, v: unknown) => (filtros.push((f) => (f[c] ?? null) === v), builder),
+      gte: (c: string, v: unknown) => (filtros.push((f) => String(f[c]) >= String(v)), builder),
       lte: (c: string, v: unknown) => (filtros.push((f) => String(f[c]) <= String(v)), builder),
       order: (col: string, o: { ascending?: boolean } = {}) => ((orden = { col, asc: o.ascending !== false }), builder),
       limit: (n: number) => ((limite = n), builder),

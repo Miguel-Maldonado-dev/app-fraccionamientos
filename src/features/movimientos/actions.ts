@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { fail, ok, type ActionResult } from '@/lib/action-result'
+import { esMetodoEnLinea, MSG_METODO_EN_LINEA } from '@/features/pagos/metodos'
 import { runAction } from '@/lib/auth/run-action'
 import { ROLES_GESTION } from '@/lib/constants'
 import { createClient } from '@/lib/supabase/server'
@@ -15,6 +16,7 @@ export async function registrarMovimiento(input: MovimientoInput): Promise<Actio
 
   return runAction(ROLES_GESTION, async (user) => {
     const supabase = await createClient()
+    if (await esMetodoEnLinea(supabase, metodoPagoId)) return fail(MSG_METODO_EN_LINEA)
     const { error } = await supabase.from('movimientos_financieros').insert({
       tipo_id: tipoId,
       descripcion,

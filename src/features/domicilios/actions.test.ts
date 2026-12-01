@@ -9,6 +9,7 @@ import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import { actualizarDomicilio, crearDomicilio, eliminarDomicilio, forzarAcceso, resumenEliminarDomicilio } from './actions'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('@/features/residentes/telefono-acceso', () => ({ registrarTelefonosDomicilio: vi.fn() }))
 const eliminarCuentaSiSinDomicilios = vi.hoisted(() => vi.fn())
 vi.mock('@/features/residentes/cuentas', () => ({ eliminarCuentaSiSinDomicilios }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ admin: true }) }))

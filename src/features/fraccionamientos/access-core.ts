@@ -4,7 +4,7 @@ import type { Database } from '@/lib/supabase/database.types'
 import { listInstalacionesEnUso } from './queries'
 
 export type InstalacionOpcion = { id: string; nombre: string }
-export type SalidaOpcion = { panelId: string; panelCodigo: string; salida: 0 | 1 | 2 | 3; alias: string }
+export type SalidaOpcion = { id: string; panelId: string; panelCodigo: string; salida: 0 | 1 | 2 | 3; alias: string }
 
 /**
  * Instalaciones de la API que ningún fraccionamiento tiene vinculadas. Devuelve `null` si la API
@@ -29,6 +29,7 @@ export async function listarSalidasDe(instalacionId: string): Promise<SalidaOpci
     const [salidas, paneles] = await Promise.all([api.listarSalidas(instalacionId), api.listarPaneles(instalacionId)])
     const codigos = new Map(paneles.map((p) => [p.id, p.panel_code]))
     return salidas.map((s) => ({
+      id: s.id,
       panelId: s.panel_id,
       panelCodigo: codigos.get(s.panel_id) ?? s.panel_id,
       salida: s.output_index as SalidaOpcion['salida'],

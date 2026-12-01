@@ -17,7 +17,7 @@ const PERFILES_NULOS = {
 }
 const item = { id: 1, nombre: 'Acceso Completo', importe: 250, medios: ['tarjeta' as const, 'telefono' as const], ...PERFILES_NULOS }
 
-const TODOS = ['tarjeta', 'control', 'pin', 'telefono'] as const
+const TODOS = ['tarjeta', 'control', 'pin', 'telefono', 'qr'] as const
 const P1 = 'aaaaaaaa-0000-4000-8000-000000000001'
 const P2 = 'aaaaaaaa-0000-4000-8000-000000000002'
 const PERFILES = [
@@ -46,10 +46,9 @@ describe('TipoCuotaDialog', () => {
   it('al crear muestra una casilla por medio habilitado, sin marcar', async () => {
     await abrir()
     expect(screen.getByRole('dialog', { name: 'Agregar tipo de cuota' })).toBeInTheDocument()
-    for (const name of ['Tarjeta', 'Control RF', 'PIN', 'Teléfono']) {
+    for (const name of ['Tarjeta', 'Control RF', 'PIN', 'Teléfono', 'Código QR']) {
       expect(screen.getByRole('checkbox', { name })).not.toBeChecked()
     }
-    expect(screen.queryByRole('checkbox', { name: 'Código QR' })).not.toBeInTheDocument()
   })
 
   it('al editar marca los medios del tipo de cuota', async () => {

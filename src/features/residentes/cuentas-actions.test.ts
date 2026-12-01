@@ -16,6 +16,7 @@ import { MSG_CUENTA_EN_OTRO_FRACCIONAMIENTO, MSG_RESIDENTE_NO_ENCONTRADO, MSG_TE
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('@/features/sincronizacion/disparar', () => ({ dispararSincronizacion: vi.fn() }))
 vi.mock('@/lib/auth/tenant-context', () => ({ getCurrentUser: vi.fn() }))
 
 const tesorero = { id: 't1', email: 't@b.c', userName: 'Tere', roleName: 'tesorero', isActive: true }
@@ -39,7 +40,10 @@ function usuario(res: unknown, conCuenta = 0, max = 2) {
 
 function admin(tables: Record<string, FakeQuery | FakeQuery[]>) {
   // Por defecto el domicilio no tiene tipo de cuota con medio teléfono.
-  const s = fakeSupabase({ domicilio_concepto: fakeQuery({}), ...tables }, { auth: { admin: auth } })
+  const s = fakeSupabase(
+    { domicilio_concepto: fakeQuery({}), telefonos_acceso: fakeQuery({ data: [] }), ...tables },
+    { auth: { admin: auth } },
+  )
   vi.mocked(createAdminClient).mockReturnValue(s as never)
   return s
 }
@@ -78,8 +82,9 @@ describe('darAccesoApp', () => {
 
   test('con medio teléfono habilitado registra el teléfono en telefonos_acceso', async () => {
     usuario(residente)
-    const ta = [fakeQuery({ data: [] }), fakeQuery({})]
+    const ta = [fakeQuery({ data: [] }), fakeQuery({ data: [] }), fakeQuery({ data: { id: 11 } })]
     admin({
+      fraccionamientos: fakeQuery({ data: { instalacion_id: null } }),
       cuentas_residente: fakeQuery({ data: { user_id: 'u1', activo: true } }),
       residentes: [fakeQuery({ data: [] }), fakeQuery({})],
       domicilio_concepto: fakeQuery({ data: { concepto_id: 3 } }),
@@ -88,7 +93,7 @@ describe('darAccesoApp', () => {
     })
     const r = await darAccesoApp(5, { telefono: '3312345678' })
     expect(r.ok).toBe(true)
-    expect(callsOf(ta[1], 'insert')[0].args).toEqual([
+    expect(callsOf(ta[2], 'insert')[0].args).toEqual([
       { domicilio_id: 9, telefono: '3312345678', fraccionamiento_id: 1, residente_id: 5 },
     ])
   })
@@ -145,9 +150,9 @@ describe('quitarAccesoApp', () => {
     expect(auth.deleteUser).toHaveBeenCalledWith('u1')
   })
 
-  test('con medio teléfono habilitado borra el teléfono del residente', async () => {
+  test('conserva el número de acceso: el teléfono lo es con o sin app', async () => {
     usuario({ ...residente, user_id: 'u1', telefono: '3312345678' })
-    const ta = fakeQuery({})
+    const ta = fakeQuery({ data: [] })
     admin({
       residentes: [fakeQuery({}), fakeQuery({ count: 1 })],
       perfiles: fakeQuery({ count: 0 }),
@@ -157,8 +162,7 @@ describe('quitarAccesoApp', () => {
     })
     const r = await quitarAccesoApp(5)
     expect(r.ok).toBe(true)
-    expect(callsOf(ta, 'delete')).toHaveLength(1)
-    expect(callsOf(ta, 'eq').map((c) => c.args)).toEqual([['domicilio_id', 9], ['telefono', '3312345678'], ['residente_id', 5]])
+    expect(ta.calls).toHaveLength(0)
   })
 
   test('con otro domicilio restante ⇒ no borra el usuario', async () => {

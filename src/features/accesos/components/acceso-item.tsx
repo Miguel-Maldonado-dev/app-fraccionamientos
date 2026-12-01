@@ -9,7 +9,6 @@ import type { EstadoEntidad } from '@/features/sincronizacion/queries'
 import { eliminarTarjeta, eliminarTelefono } from '../actions'
 import { MSG_TARJETA_ELIMINADA, MSG_TELEFONO_ELIMINADO } from '../messages'
 import type { AccionesAccesos } from './acciones'
-import { NumeroDialog } from './numero-dialog'
 import { SyncEstado } from './sync-estado'
 import { TarjetaDialog } from './tarjeta-dialog'
 
@@ -30,6 +29,7 @@ export function AccesoItem({
   descripcion = null,
   estado,
   puedeReintentar = true,
+  eliminable = true,
   acciones,
 }: {
   kind: AccesoKind
@@ -38,9 +38,11 @@ export function AccesoItem({
   valor: string
   /** Solo tarjetas. */
   descripcion?: string | null
-  /** Estado de sincronización (solo tarjetas); sin tarea no se muestra. */
+  /** Estado de sincronización; sin tarea no se muestra. */
   estado?: EstadoEntidad
   puedeReintentar?: boolean
+  /** Teléfonos de residentes no se eliminan aquí (se editan en el residente). */
+  eliminable?: boolean
   acciones?: AccionesAccesos
 }) {
   const router = useRouter()
@@ -71,32 +73,30 @@ export function AccesoItem({
           <span className="text-sm font-medium tabular-nums">{valor}</span>
           {descripcion ? <span className="truncate text-xs text-muted-foreground">{descripcion}</span> : null}
         </div>
-        {kind === 'tarjeta' ? (
-          <SyncEstado estado={estado} reintentar={acciones?.reintentarTarea} puedeReintentar={puedeReintentar} />
-        ) : null}
+        <SyncEstado estado={estado} reintentar={acciones?.reintentarTarea} puedeReintentar={puedeReintentar} />
       </div>
       <div className="flex shrink-0 gap-1">
-        {kind === 'telefono' ? (
-          <NumeroDialog domicilioId={domicilioId} item={{ id, valor }} acciones={acciones} trigger={editar} />
-        ) : (
+        {kind === 'tarjeta' ? (
           <TarjetaDialog
             domicilioId={domicilioId}
             item={{ id, numero: valor, descripcion }}
             acciones={acciones}
             trigger={editar}
           />
-        )}
-        <ConfirmDialog
-          title={config.title}
-          description="¿Deseas eliminar este registro? Esta acción no se puede deshacer."
-          confirmLabel="Eliminar"
-          onConfirm={onConfirm}
-          trigger={
-            <Button variant="ghost" size="icon-sm" className="text-danger" aria-label={`Eliminar ${valor}`}>
-              <Trash2 />
-            </Button>
-          }
-        />
+        ) : null}
+        {eliminable ? (
+          <ConfirmDialog
+            title={config.title}
+            description="¿Deseas eliminar este registro? Esta acción no se puede deshacer."
+            confirmLabel="Eliminar"
+            onConfirm={onConfirm}
+            trigger={
+              <Button variant="ghost" size="icon-sm" className="text-danger" aria-label={`Eliminar ${valor}`}>
+                <Trash2 />
+              </Button>
+            }
+          />
+        ) : null}
       </div>
     </li>
   )

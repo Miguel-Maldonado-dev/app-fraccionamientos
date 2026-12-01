@@ -5,6 +5,8 @@ import { callsOf, fakeQuery, fakeSupabase } from '@/test/fake-query'
 import { guardarMaxResidentesApp } from './actions'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('@/features/residentes/telefono-acceso', () => ({ registrarTelefonosDomicilio: vi.fn() }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ admin: true }) }))
 vi.mock('@/features/sincronizacion/cola', () => ({ encolar: vi.fn(), instalacionDe: vi.fn(), recalcularPermisos: vi.fn() }))
 vi.mock('@/features/sincronizacion/disparar', () => ({ dispararSincronizacion: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))

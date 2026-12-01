@@ -139,7 +139,11 @@ export function ResidenteDialog({
             Teléfono
           </Label>
           <Input id="telefono" inputMode="numeric" maxLength={10} {...register('telefono')} />
-          {errors.telefono && <p className="text-xs text-danger-foreground">{errors.telefono.message}</p>}
+          {errors.telefono ? (
+            <p className="text-xs text-danger-foreground">{errors.telefono.message}</p>
+          ) : (
+            <p className="text-xs text-muted-foreground">Para abrir por llamada se necesitan 10 dígitos</p>
+          )}
           {cuentaExiste && (
             <p role="status" className="text-xs text-primary">
               {MSG_TELEFONO_CON_CUENTA}

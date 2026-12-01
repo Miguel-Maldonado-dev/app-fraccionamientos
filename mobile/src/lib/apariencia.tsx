@@ -1,7 +1,7 @@
-import * as SecureStore from 'expo-secure-store'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useColorScheme } from 'react-native'
 import { paletaPara, type Esquema, type Paleta } from './tema'
+import { almacen } from './almacen'
 
 export type Preferencia = 'auto' | 'claro' | 'oscuro'
 export const CLAVE_APARIENCIA = 'apariencia'
@@ -21,7 +21,7 @@ export function AparienciaProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let vivo = true
-    SecureStore.getItemAsync(CLAVE_APARIENCIA)
+    almacen.getItem(CLAVE_APARIENCIA)
       .then((v) => {
         if (vivo && !elegida.current && esValida(v)) setEstado(v)
       })
@@ -34,7 +34,7 @@ export function AparienciaProvider({ children }: { children: ReactNode }) {
   const setPreferencia = useCallback((p: Preferencia) => {
     elegida.current = true
     setEstado(p)
-    SecureStore.setItemAsync(CLAVE_APARIENCIA, p).catch(() => {})
+    almacen.setItem(CLAVE_APARIENCIA, p).catch(() => {})
   }, [])
 
   const esquema: Esquema = preferencia === 'auto' ? (sistema === 'dark' ? 'oscuro' : 'claro') : preferencia

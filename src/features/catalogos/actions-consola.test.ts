@@ -7,6 +7,8 @@ import { instalacionDe, recalcularPermisos } from '@/features/sincronizacion/col
 import { guardarRecargoConsola, guardarTipoCuotaConsola } from './actions'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('@/features/residentes/telefono-acceso', () => ({ registrarTelefonosDomicilio: vi.fn() }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ admin: true }) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth/require-role', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth/require-role')>()),

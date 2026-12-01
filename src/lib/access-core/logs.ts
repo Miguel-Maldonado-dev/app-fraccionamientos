@@ -8,7 +8,7 @@ export type FiltrosApi = {
   panel?: string
   titular?: string
   resultado?: 'permitido' | 'denegado'
-  origen?: '0' | '1' | '2' | '3' | '4' | '5'
+  origen?: '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7'
   pagina: number
 }
 

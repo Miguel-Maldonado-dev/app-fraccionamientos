@@ -52,7 +52,11 @@ function Navegacion() {
   const tema = { ...base, colors: { ...base.colors, background: colores.fondo, card: colores.superficie } }
   return (
     <ThemeProvider value={tema}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colores.fondo } }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colores.fondo } }}>
+        {/* Se declara aquí y no con <Stack.Screen> dentro de la pantalla: cambiar la presentación
+            ya montada hace que el navegador la vuelva a montar y se pierde lo capturado. */}
+        <Stack.Screen name="qr/nuevo" options={{ presentation: 'modal' }} />
+      </Stack>
     </ThemeProvider>
   )
 }

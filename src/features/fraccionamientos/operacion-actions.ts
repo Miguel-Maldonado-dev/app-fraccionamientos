@@ -3,13 +3,10 @@
 import { fail, ok, type ActionResult } from '@/lib/action-result'
 import { runSuperAdminAction } from '@/lib/auth/run-action'
 import {
-  actualizarAccesoEn,
   actualizarTarjetaEn,
-  crearAccesoEn,
   crearTarjetaEn,
-  eliminarAccesoEn,
   eliminarTarjetaEn,
-  TELEFONO,
+  eliminarTelefonoEn,
 } from '@/features/accesos/mutaciones'
 import type { TarjetaInput } from '@/features/accesos/schemas'
 import { actualizarControlEn, crearControlEn, eliminarControlEn } from '@/features/controles/mutaciones'
@@ -17,7 +14,12 @@ import type { ControlInput } from '@/features/controles/schemas'
 import { fijarPinEn, generarPinEn, quitarPinEn } from '@/features/pin/mutaciones'
 import { actualizarDomicilioEn, crearDomicilioEn, eliminarDomicilioEn } from '@/features/domicilios/mutaciones'
 import { domicilioDatosSchema, type DomicilioDatosInput, type DomicilioInput } from '@/features/domicilios/schemas'
-import { actualizarResidenteEn, crearResidenteEn, eliminarResidenteEn } from '@/features/residentes/mutaciones'
+import {
+  actualizarResidenteEn,
+  crearResidenteEn,
+  eliminarResidenteEn,
+  type ResultadoTelefono,
+} from '@/features/residentes/mutaciones'
 import { getResumenEliminar, type ResumenEliminar } from '@/features/domicilios/queries'
 import { createClient } from '@/lib/supabase/server'
 import type { ResidenteInput } from '@/features/residentes/schemas'
@@ -67,7 +69,7 @@ export async function crearResidenteEnFraccionamiento(
   fraccionamientoId: number,
   domicilioId: number,
   input: ResidenteInput,
-): Promise<ActionResult> {
+): Promise<ActionResult<ResultadoTelefono | void>> {
   return runSuperAdminAction(() => crearResidenteEn(fraccionamientoId, domicilioId, input))
 }
 
@@ -76,7 +78,7 @@ export async function actualizarResidenteEnFraccionamiento(
   id: number,
   domicilioId: number,
   input: ResidenteInput,
-): Promise<ActionResult> {
+): Promise<ActionResult<ResultadoTelefono | void>> {
   return runSuperAdminAction(() => actualizarResidenteEn(fraccionamientoId, id, domicilioId, input))
 }
 
@@ -88,29 +90,12 @@ export async function eliminarResidenteEnFraccionamiento(
   return runSuperAdminAction(() => eliminarResidenteEn(fraccionamientoId, id, domicilioId))
 }
 
-export async function crearTelefonoEnFraccionamiento(
-  fraccionamientoId: number,
-  domicilioId: number,
-  valor: string,
-): Promise<ActionResult> {
-  return runSuperAdminAction(() => crearAccesoEn(TELEFONO, fraccionamientoId, domicilioId, valor))
-}
-
-export async function actualizarTelefonoEnFraccionamiento(
-  fraccionamientoId: number,
-  id: number,
-  domicilioId: number,
-  valor: string,
-): Promise<ActionResult> {
-  return runSuperAdminAction(() => actualizarAccesoEn(TELEFONO, fraccionamientoId, id, domicilioId, valor))
-}
-
 export async function eliminarTelefonoEnFraccionamiento(
   fraccionamientoId: number,
   id: number,
   domicilioId: number,
 ): Promise<ActionResult> {
-  return runSuperAdminAction(() => eliminarAccesoEn(TELEFONO, fraccionamientoId, id, domicilioId))
+  return runSuperAdminAction(() => eliminarTelefonoEn(fraccionamientoId, id, domicilioId))
 }
 
 export async function crearTarjetaEnFraccionamiento(

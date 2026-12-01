@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import type { ActionResult } from '@/lib/action-result'
 import { ROL_LABEL, ROLES_FRACCIONAMIENTO } from '@/lib/constants'
 import type { Views } from '@/lib/supabase/types'
 import { actualizarUsuario } from '../actions'
@@ -22,10 +23,13 @@ export function EditUserDialog({
   usuario,
   esUsuarioActual,
   trigger,
+  actualizar = actualizarUsuario,
 }: {
   usuario: Views<'users_info'>
   esUsuarioActual: boolean
   trigger: ReactNode
+  /** Por omisión, la del administrador; la consola pasa la suya. */
+  actualizar?: (id: string, input: EditarUsuarioInput) => Promise<ActionResult>
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -46,7 +50,7 @@ export function EditUserDialog({
 
   async function onSubmit(values: EditarUsuarioInput) {
     try {
-      const result = await actualizarUsuario(usuario.id!, values)
+      const result = await actualizar(usuario.id!, values)
       if (result.ok) {
         toast.success(MSG_USUARIO_ACTUALIZADO)
         setOpen(false)

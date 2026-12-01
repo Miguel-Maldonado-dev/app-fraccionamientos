@@ -4,9 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { revalidatePath } from 'next/cache'
 import { getCuotaInfo } from '@/features/cuotas/queries'
 import { getDomicilioInfo } from '@/features/domicilios/queries'
-import { instalacionDe, recalcularPermisos } from '@/features/sincronizacion/cola'
-import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import { fail, ok, type ActionResult } from '@/lib/action-result'
+import { esMetodoEnLinea, MSG_METODO_EN_LINEA } from '@/features/pagos/metodos'
 import { runAction } from '@/lib/auth/run-action'
 import { getTenantContext } from '@/lib/auth/tenant-context'
 import { ESTATUS, ROLES_GESTION, TIPO_PAGO } from '@/lib/constants'
@@ -21,6 +20,7 @@ import {
   MSG_DOMICILIO_NO_EXISTE,
   MSG_PAGO_SIN_MARCAR,
 } from './messages'
+import { recalcularPermisosTrasPago } from './permisos'
 import { getConceptoPago, getPagoIdPorCuota } from './queries'
 import type { ReciboDatos } from './recibo/datos'
 import { pagoCuotaSchema, pagoExtraSchema, type PagoCuotaInput, type PagoExtraInput } from './schemas'
@@ -48,6 +48,7 @@ export async function registrarPagoCuota(input: PagoCuotaInput): Promise<ActionR
 
   return runAction(ROLES_GESTION, async (user) => {
     const supabase = await createClient()
+    if (await esMetodoEnLinea(supabase, metodoPagoId)) return fail(MSG_METODO_EN_LINEA)
 
     const cuota = await getCuotaInfo(supabase, cuotaId)
     if (!cuota || cuota.domicilio_id === null || cuota.importe_cuota === null) {
@@ -109,21 +110,6 @@ export async function registrarPagoCuota(input: PagoCuotaInput): Promise<ActionR
   })
 }
 
-/**
- * Con la cuota pagada el domicilio puede dejar de ser moroso: se recalcula su permiso en access-core.
- * Un fallo aquí no tumba el pago (ya está registrado): se deja en el log y el cron diario lo recalcula.
- */
-async function recalcularPermisosTrasPago(supabase: SupabaseClient<Database>): Promise<void> {
-  try {
-    const inst = await instalacionDe(supabase, null)
-    if (!inst) return
-    await recalcularPermisos(supabase, inst.fid)
-    dispararSincronizacion(inst.fid)
-  } catch (e) {
-    console.error(`No se pudieron recalcular los permisos de acceso tras el pago: ${e instanceof Error ? e.message : e}`)
-  }
-}
-
 /** Pasos 6 y 7: con el pago ya registrado, marca la cuota como Pagado y revalida; nunca lanza. */
 async function marcarPagadaYRevalidar(
   supabase: SupabaseClient<Database>,
@@ -155,6 +141,7 @@ export async function registrarPagoExtra(input: PagoExtraInput): Promise<ActionR
 
   return runAction(ROLES_GESTION, async (user) => {
     const supabase = await createClient()
+    if (await esMetodoEnLinea(supabase, metodoPagoId)) return fail(MSG_METODO_EN_LINEA)
 
     const concepto = await getConceptoPago(supabase, conceptoId)
     if (!concepto || concepto.tipo_pago_id !== TIPO_PAGO.EXTRA) return fail(MSG_CONCEPTO_INVALIDO)

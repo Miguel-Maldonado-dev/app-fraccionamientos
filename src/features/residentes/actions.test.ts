@@ -11,6 +11,7 @@ import { MSG_TELEFONO_CON_ACCESO_APP } from './messages'
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('@/features/sincronizacion/disparar', () => ({ dispararSincronizacion: vi.fn() }))
 vi.mock('@/lib/auth/tenant-context', () => ({ getCurrentUser: vi.fn() }))
 
 const user = { id: 'u1', email: 'a@b.c', userName: 'Ana', roleName: 'administrador', isActive: true }
@@ -22,7 +23,7 @@ beforeEach(() => {
 
 describe('crearResidente', () => {
   test('inserta sin es_principal y con nombre en title case', async () => {
-    const q = fakeQuery({})
+    const q = fakeQuery({ data: { id: 1, fraccionamiento_id: 1 } })
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({ residentes: q }) as never)
     const r = await crearResidente(9, { nombre: 'juan pérez', telefono: '' })
     expect(r).toEqual({ ok: true, data: undefined })
@@ -85,11 +86,53 @@ describe('actualizarResidente', () => {
 
   test('con acceso a la app permite editar otros campos con el mismo teléfono', async () => {
     const q = fakeQuery({})
-    const actual = fakeQuery({ data: { id: 3, telefono: '5512345678', user_id: 'c1' } })
+    const actual = fakeQuery({ data: { id: 3, nombre: 'Ana', telefono: '5512345678', user_id: 'c1', domicilio_id: 9, fraccionamiento_id: 1 } })
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({ residentes: [actual, q] }) as never)
+    const ta = [fakeQuery({ data: [{ id: 7, domicilio_id: 9, telefono: '5512345678', telefono_id: 'x' }] }), fakeQuery({ data: [{ id: 7 }] })]
+    vi.mocked(createAdminClient).mockReturnValue(
+      fakeSupabase({
+        telefonos_acceso: ta,
+        domicilio_concepto: fakeQuery({ data: { concepto_id: 3 } }),
+        concepto_pago_acceso: fakeQuery({ data: { medios: ['telefono'] } }),
+      }) as never,
+    )
     const r = await actualizarResidente(3, 9, { nombre: 'ana', telefono: '5512345678', esPrincipal: true })
+    // Mismo número: la fila se conserva (ni borrado ni alta).
+    expect(callsOf(ta[0], 'delete')).toHaveLength(0)
+    expect(callsOf(ta[1], 'insert')).toHaveLength(0)
     expect(r.ok).toBe(true)
     expect(callsOf(q, 'update')[0].args).toEqual([{ nombre: 'Ana', telefono: '5512345678', es_principal: true }])
+  })
+})
+
+describe('tope de teléfonos (TelefonoOmitido)', () => {
+  const tope = () =>
+    fakeSupabase({
+      telefonos_acceso: [
+        fakeQuery({ data: [] }),
+        fakeQuery({ data: [] }),
+        fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de teléfonos (4).' } }),
+      ],
+      domicilio_concepto: fakeQuery({ data: { concepto_id: 3 } }),
+      concepto_pago_acceso: fakeQuery({ data: { medios: ['telefono'] } }),
+      fraccionamientos: fakeQuery({ data: { instalacion_id: null } }),
+    })
+
+  test('al crear sin app devuelve telefonoOmitido y el residente queda creado', async () => {
+    const q = fakeQuery({ data: { id: 1, fraccionamiento_id: 1 } })
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ residentes: q }) as never)
+    vi.mocked(createAdminClient).mockReturnValue(tope() as never)
+    const r = await crearResidente(9, { nombre: 'ana', telefono: '5512345678' })
+    expect(r).toEqual({ ok: true, data: { telefonoOmitido: 4 } })
+    expect(callsOf(q, 'insert')).toHaveLength(1)
+  })
+
+  test('al editar devuelve telefonoOmitido', async () => {
+    const actual = fakeQuery({ data: { id: 3, telefono: null, user_id: null, domicilio_id: 9, fraccionamiento_id: 1 } })
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ residentes: [actual, fakeQuery({})] }) as never)
+    vi.mocked(createAdminClient).mockReturnValue(tope() as never)
+    const r = await actualizarResidente(3, 9, { nombre: 'ana', telefono: '5512345678' })
+    expect(r).toEqual({ ok: true, data: { telefonoOmitido: 4 } })
   })
 })
 
@@ -108,9 +151,9 @@ describe('eliminarResidente', () => {
 
   test('con acceso a la app borra su teléfono autoregistrado y el usuario sin domicilios', async () => {
     const q = fakeQuery({})
-    const actual = fakeQuery({ data: { id: 3, telefono: '5512345678', user_id: 'c1' } })
+    const actual = fakeQuery({ data: { id: 3, telefono: '5512345678', user_id: 'c1', domicilio_id: 9, fraccionamiento_id: 1 } })
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({ residentes: [actual, q] }) as never)
-    const ta = fakeQuery({})
+    const ta = [fakeQuery({ data: [{ id: 7, domicilio_id: 9, telefono: '5512345678', telefono_id: null }] }), fakeQuery({})]
     const deleteUser = vi.fn().mockResolvedValue({ error: null })
     vi.mocked(createAdminClient).mockReturnValue(
       fakeSupabase(
@@ -120,8 +163,8 @@ describe('eliminarResidente', () => {
     )
     const r = await eliminarResidente(3, 9)
     expect(r).toEqual({ ok: true, data: undefined })
-    expect(callsOf(ta, 'delete')).toHaveLength(1)
-    expect(callsOf(ta, 'eq')[0].args).toEqual(['residente_id', 3])
+    expect(callsOf(ta[0], 'eq')[0].args).toEqual(['residente_id', 3])
+    expect(callsOf(ta[1], 'delete')).toHaveLength(1)
     expect(callsOf(q, 'delete')).toHaveLength(1)
     expect(deleteUser).toHaveBeenCalledWith('c1')
   })

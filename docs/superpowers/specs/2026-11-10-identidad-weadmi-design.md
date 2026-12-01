@@ -2,7 +2,7 @@
 
 Fecha: 2026-11-10 · Estado: aprobado
 
-Fuente de la marca: `docs/marca/identidad.md` (guía oficial) y `docs/marca/logos/` (`logotipo-weadmi.png` 1047×217, `isotipo-weadmi.png` 440×440, ambos con transparencia, versión positiva).
+Fuente de la marca: `docs/marca/identidad.md` (guía oficial) y `docs/marca/logos/` (`weadmi-logotipo.png`, `weadmi-logotipo-blanco.png`, `weadmi-isotipo.png`, ambos con transparencia, versión positiva).
 
 ## Objetivo
 

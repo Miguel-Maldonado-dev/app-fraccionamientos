@@ -76,7 +76,3 @@ export function sombraPara(esquema: Esquema): ViewStyle {
   return { shadowColor: '#000000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 }
 }
 
-/** Opacidad de las ondas decorativas del fondo. */
-export function opacidadOndas(esquema: Esquema): number {
-  return esquema === 'oscuro' ? 0.15 : 1
-}

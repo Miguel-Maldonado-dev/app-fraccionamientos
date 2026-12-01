@@ -131,7 +131,7 @@ describe('selector de estilo', () => {
   it('al editar inicia en el estilo del botón y lo conserva', async () => {
     montar([boton(1, { estilo: 'turquesa' })])
     await userEvent.click(screen.getByRole('button', { name: 'Editar Botón 1' }))
-    expect(screen.getByRole('radio', { name: 'Turquesa claro' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: 'Turquesa' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('radio', { name: 'Azul claro' })).toHaveAttribute('aria-checked', 'false')
     await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await waitFor(() =>

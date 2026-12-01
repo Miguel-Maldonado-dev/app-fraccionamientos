@@ -1,30 +1,35 @@
 'use client'
 
-import { Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import { KeyRound, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { RestablecerPasswordDialog } from '@/components/restablecer-password-dialog'
 import { Button } from '@/components/ui/button'
 import type { ActionResult } from '@/lib/action-result'
 import type { Views } from '@/lib/supabase/types'
-import { cambiarEstadoUsuario } from '../actions'
-import { MSG_USUARIO_ACTIVADO, MSG_USUARIO_DESACTIVADO } from '../messages'
+import { actualizarUsuario, cambiarEstadoUsuario, restablecerPasswordUsuario } from '../actions'
+import { MSG_PASSWORD_RESTABLECIDA, MSG_USUARIO_ACTIVADO, MSG_USUARIO_DESACTIVADO } from '../messages'
+import { PASSWORD_MIN_USUARIO, type EditarUsuarioInput } from '../schemas'
 import { EditUserDialog } from './edit-user-dialog'
 
 export function UsuarioActions({
   usuario,
   currentUserId,
   cambiarEstado: accion = cambiarEstadoUsuario,
-  permitirEditar = true,
+  actualizar = actualizarUsuario,
+  restablecerPassword = restablecerPasswordUsuario,
 }: {
   usuario: Views<'users_info'>
   currentUserId: string
   cambiarEstado?: (id: string, activo: boolean) => Promise<ActionResult>
-  permitirEditar?: boolean
+  actualizar?: (id: string, input: EditarUsuarioInput) => Promise<ActionResult>
+  restablecerPassword?: (id: string, password: string) => Promise<ActionResult>
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
+  const [restableciendo, setRestableciendo] = useState(false)
   const id = usuario.id!
   const esUsuarioActual = id === currentUserId
 
@@ -48,15 +53,32 @@ export function UsuarioActions({
 
   return (
     <div className="flex justify-end gap-1">
-      {permitirEditar && (
-        <EditUserDialog
-          usuario={usuario}
-          esUsuarioActual={esUsuarioActual}
-          trigger={
-            <Button variant="ghost" size="icon-sm" aria-label="Editar usuario">
-              <Pencil />
-            </Button>
-          }
+      <EditUserDialog
+        usuario={usuario}
+        esUsuarioActual={esUsuarioActual}
+        actualizar={actualizar}
+        trigger={
+          <Button variant="ghost" size="icon-sm" aria-label="Editar usuario" title="Editar">
+            <Pencil />
+          </Button>
+        }
+      />
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Restablecer contraseña de ${usuario.user_name ?? 'usuario'}`}
+        title="Restablecer contraseña"
+        onClick={() => setRestableciendo(true)}
+      >
+        <KeyRound />
+      </Button>
+      {restableciendo && (
+        <RestablecerPasswordDialog
+          nombre={usuario.user_name ?? 'el usuario'}
+          minimo={PASSWORD_MIN_USUARIO}
+          mensajeExito={MSG_PASSWORD_RESTABLECIDA}
+          restablecer={(password) => restablecerPassword(id, password)}
+          onOpenChange={(v) => !v && setRestableciendo(false)}
         />
       )}
       {usuario.is_active && !esUsuarioActual && (

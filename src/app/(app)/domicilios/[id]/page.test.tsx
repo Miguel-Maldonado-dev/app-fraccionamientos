@@ -15,7 +15,11 @@ const { vacio, nada } = vi.hoisted(() => ({
   nada: () => null,
 }))
 
-vi.mock('next/navigation', () => ({ notFound: vi.fn(), useRouter: () => ({ refresh: vi.fn() }) }))
+vi.mock('next/navigation', () => ({
+  notFound: vi.fn(() => {
+    throw new Error('NOT_FOUND')
+  }),
+  useRouter: () => ({ refresh: vi.fn() }) }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn().mockResolvedValue({}) }))
 vi.mock('@/lib/auth/tenant-context', () => ({ getCurrentUser: () => getCurrentUser() }))
 vi.mock('@/features/accesos/components/accesos-section', () => ({
@@ -106,7 +110,7 @@ describe('detalle de domicilio · controles y PIN', () => {
     expect(ultimasProps()).toMatchObject({ pin: { valor: '1234', sincronizado: true } })
   })
 
-  it.each(['comite', 'vigilancia'])('%s no lee pines_acceso: recibe pin undefined', async (rol) => {
+  it.each(['comite'])('%s no lee pines_acceso: recibe pin undefined', async (rol) => {
     getCurrentUser.mockResolvedValue(usuario(rol))
     render(await DomicilioDetallePage(props))
     expect(getPinDomicilio).not.toHaveBeenCalled()
@@ -143,10 +147,17 @@ describe('detalle de domicilio · controles y PIN', () => {
     expect(screen.queryByRole('button', { name: /Eliminar domicilio/i })).not.toBeInTheDocument()
   })
 
-  it.each(['comite', 'vigilancia'])('%s no ve el bloque de acceso ni llama la RPC', async (rol) => {
-    getCurrentUser.mockResolvedValue(usuario(rol))
+  it('comite no ve el bloque de acceso ni llama la RPC', async () => {
+    getCurrentUser.mockResolvedValue(usuario('comite'))
     render(await DomicilioDetallePage(props))
     expect(getEstadoAccesoDomicilio).not.toHaveBeenCalled()
     expect(AccesoForzado).not.toHaveBeenCalled()
+  })
+
+  it('vigilancia no tiene detalle de domicilio: 404 sin consultar', async () => {
+    getCurrentUser.mockResolvedValue(usuario('vigilancia'))
+    await expect(DomicilioDetallePage(props)).rejects.toThrow('NOT_FOUND')
+    expect(getDomicilioInfo).not.toHaveBeenCalled()
+    expect(getPinDomicilio).not.toHaveBeenCalled()
   })
 })

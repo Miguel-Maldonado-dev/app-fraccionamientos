@@ -9,6 +9,7 @@ import { SesionProvider } from '../../src/sesion'
 import Inicio from './index'
 
 jest.mock('../../src/lib/supabase')
+jest.mock('expo-router', () => require('../../src/lib/test-router').mockRouter)
 const auth = supabase.auth as unknown as Record<string, jest.Mock>
 const fetchMock = jest.fn()
 

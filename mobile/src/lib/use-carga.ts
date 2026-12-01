@@ -42,5 +42,6 @@ export function useCarga<T>(cargar: (() => Promise<T>) | null) {
     setRefrescando(false)
   }, [ejecutar])
 
-  return { datos, error, cargando: cargando && datos === null, refrescar, refrescando }
+  // `recargar`: vuelve a pedir los datos sin indicador (p. ej. al regresar a la pantalla).
+  return { datos, error, cargando: cargando && datos === null, refrescar, refrescando, recargar: ejecutar }
 }

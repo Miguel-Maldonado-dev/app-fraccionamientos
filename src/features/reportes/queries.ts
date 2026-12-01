@@ -29,3 +29,19 @@ export async function listPagosPorUsuario(
   if (error) throw new Error(`No se pudieron leer los pagos: ${error.message}`)
   return data ?? []
 }
+
+export async function listPagosEnLinea(
+  supabase: SupabaseClient<Database>,
+  f: { inicio: string; fin: string },
+): Promise<Views<'reporte_pagos_en_linea'>[]> {
+  const { data, error } = await supabase
+    .from('reporte_pagos_en_linea')
+    .select('*')
+    .gte('fecha_pago', f.inicio)
+    .lte('fecha_pago', f.fin)
+    .order('fecha_pago', { ascending: false })
+    .order('intento_id', { ascending: false })
+    .order('pago_id', { ascending: true })
+  if (error) throw new Error(`No se pudieron leer los pagos en línea: ${error.message}`)
+  return data ?? []
+}

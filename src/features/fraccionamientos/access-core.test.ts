@@ -49,7 +49,7 @@ describe('listarSalidasDe', () => {
     vi.mocked(api.listarPaneles).mockResolvedValue([
       { id: 'p1', panel_code: 'PNL-1', status: 'active', online: true, last_sync_at: null, synced_revision: 1, software_version: null },
     ])
-    expect(await listarSalidasDe(A)).toEqual([{ panelId: 'p1', panelCodigo: 'PNL-1', salida: 2, alias: 'Portón' }])
+    expect(await listarSalidasDe(A)).toEqual([{ id: 's1', panelId: 'p1', panelCodigo: 'PNL-1', salida: 2, alias: 'Portón' }])
     expect(api.listarSalidas).toHaveBeenCalledWith(A)
   })
 

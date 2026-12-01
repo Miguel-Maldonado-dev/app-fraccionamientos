@@ -4,7 +4,7 @@ import { MSG_NO_PERMISO } from '@/lib/auth/run-action'
 import { getCurrentUser } from '@/lib/auth/tenant-context'
 import { createClient } from '@/lib/supabase/server'
 import { callsOf, fakeQuery, fakeSupabase } from '@/test/fake-query'
-import { editarCuota, eliminarDescuento, eliminarRecargo, generarCuotaDomicilio, generarCuotas } from './actions'
+import { editarCuota, eliminarDescuento, obtenerAjustesCuota, eliminarRecargo, generarCuotaDomicilio, generarCuotas } from './actions'
 import {
   MSG_CUOTA_DUPLICADA,
   MSG_CUOTA_EDITADA,
@@ -197,5 +197,14 @@ describe.each([
     ])
     expect(revalidatePath).toHaveBeenCalledWith('/domicilios/5')
     expect(revalidatePath).toHaveBeenCalledWith('/cuotas')
+  })
+})
+
+describe('obtenerAjustesCuota', () => {
+  test('vigilancia: sin permiso y no consulta', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(userWith('vigilancia'))
+    const r = await obtenerAjustesCuota(9)
+    expect(r).toEqual({ ok: false, error: MSG_NO_PERMISO })
+    expect(createClient).not.toHaveBeenCalled()
   })
 })

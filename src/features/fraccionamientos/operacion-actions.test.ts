@@ -13,12 +13,10 @@ import {
   actualizarDomicilioEnFraccionamiento,
   actualizarResidenteEnFraccionamiento,
   actualizarTarjetaEnFraccionamiento,
-  actualizarTelefonoEnFraccionamiento,
   crearControlEnFraccionamiento,
   crearDomicilioEnFraccionamiento,
   crearResidenteEnFraccionamiento,
   crearTarjetaEnFraccionamiento,
-  crearTelefonoEnFraccionamiento,
   eliminarDomicilioEnFraccionamiento,
   eliminarControlEnFraccionamiento,
   eliminarResidenteEnFraccionamiento,
@@ -83,8 +81,6 @@ describe('permisos', () => {
       crearResidenteEnFraccionamiento(7, 1, { nombre: 'ana' }),
       actualizarResidenteEnFraccionamiento(7, 2, 1, { nombre: 'ana' }),
       eliminarResidenteEnFraccionamiento(7, 2, 1),
-      crearTelefonoEnFraccionamiento(7, 1, '5512345678'),
-      actualizarTelefonoEnFraccionamiento(7, 2, 1, '5512345678'),
       eliminarTelefonoEnFraccionamiento(7, 2, 1),
       crearTarjetaEnFraccionamiento(7, 1, { numero: '123' }),
       actualizarTarjetaEnFraccionamiento(7, 2, 1, 'Auto'),
@@ -165,7 +161,7 @@ describe('actualizarDomicilioEnFraccionamiento', () => {
 
 describe('residentes', () => {
   test('crear inserta con fraccionamiento_id y revalida el detalle del domicilio', async () => {
-    const q = fakeQuery()
+    const q = fakeQuery({ data: { id: 1, fraccionamiento_id: 7 } })
     usar({ residentes: q })
     expect(await crearResidenteEnFraccionamiento(7, 9, { nombre: 'juan pérez', telefono: '' })).toEqual({
       ok: true,
@@ -208,22 +204,6 @@ describe('residentes', () => {
 })
 
 describe('teléfonos y tarjetas', () => {
-  test('teléfono sobre el tope del domicilio (trigger) → mensaje de límite', async () => {
-    usar({ telefonos_acceso: fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de teléfonos (5).' } }) })
-    expect(await crearTelefonoEnFraccionamiento(7, 9, '5512345678')).toEqual({
-      ok: false,
-      error: 'Este domicilio ya tiene el máximo de teléfonos (5).',
-    })
-  })
-
-  test('crear teléfono bajo el límite inserta con fraccionamiento_id', async () => {
-    const q = fakeQuery({ count: 1 })
-    usar({ telefonos_acceso: q })
-    expect((await crearTelefonoEnFraccionamiento(7, 9, '5512345678')).ok).toBe(true)
-    expect(callsOf(q, 'insert')[0].args).toEqual([{ domicilio_id: 9, telefono: '5512345678', fraccionamiento_id: 7 }])
-    expect(revalidatePath).toHaveBeenCalledWith('/admin/fraccionamientos/7/domicilios/9')
-  })
-
   test('tarjeta sobre el tope del domicilio (trigger) → mensaje de límite', async () => {
     usar({ tarjetas_acceso: fakeQuery({ error: { code: 'P0001', message: 'Este domicilio ya tiene el máximo de tarjetas (5).' } }) })
     expect(await crearTarjetaEnFraccionamiento(7, 9, { numero: '123' })).toEqual({
@@ -269,15 +249,18 @@ describe('teléfonos y tarjetas', () => {
     expect(callsOf(q, 'delete')).toHaveLength(0)
   })
 
-  test('eliminar teléfono filtra por id y fraccionamiento', async () => {
-    const q = fakeQuery({ data: [{ id: 4 }] })
-    usar({ telefonos_acceso: q })
+  test('eliminar teléfono manual filtra por id y fraccionamiento (lectura y borrado)', async () => {
+    const lectura = fakeQuery({ data: { id: 4, domicilio_id: 9, telefono_id: null, residente_id: null } })
+    const q = fakeQuery()
+    usar({ telefonos_acceso: [lectura, q] })
     expect((await eliminarTelefonoEnFraccionamiento(7, 4, 9)).ok).toBe(true)
     expect(callsOf(q, 'delete')).toHaveLength(1)
-    expect(eqs(q)).toEqual([
-      ['id', 4],
-      ['fraccionamiento_id', 7],
-    ])
+    for (const x of [lectura, q]) {
+      expect(eqs(x)).toEqual([
+        ['id', 4],
+        ['fraccionamiento_id', 7],
+      ])
+    }
   })
 })
 

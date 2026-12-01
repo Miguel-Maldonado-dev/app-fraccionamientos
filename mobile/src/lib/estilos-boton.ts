@@ -5,7 +5,7 @@ const ESTILOS: Record<string, EstiloBoton> = {
   azul: { colores: ['#087BE8', '#0FB5D8'], titulo: '#FFFFFF', icono: '#FFFFFF', chip: 'rgba(255,255,255,0.22)', flecha: '#FFFFFF' },
   azul_claro: { colores: ['#E6F1FD'], titulo: '#071F49', icono: '#087BE8', chip: '#CFE3FA', flecha: '#087BE8' },
   navy: { colores: ['#071F49', '#0B3270'], titulo: '#FFFFFF', icono: '#FFFFFF', chip: 'rgba(255,255,255,0.18)', flecha: '#FFFFFF' },
-  turquesa: { colores: ['#DDF6F8'], titulo: '#071F49', icono: '#0B9DB8', chip: '#C3EDF1', flecha: '#0B9DB8' },
+  turquesa: { colores: ['#0B9DB8', '#1FC2C8'], titulo: '#FFFFFF', icono: '#FFFFFF', chip: 'rgba(255,255,255,0.22)', flecha: '#FFFFFF' },
 }
 
 const DESHABILITADO: EstiloBoton = { colores: ['#EEF2F6'], titulo: '#B8C4D0', icono: '#B8C4D0', chip: '#E2E8EF', flecha: '#B8C4D0' }

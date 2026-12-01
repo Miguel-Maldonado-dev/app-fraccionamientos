@@ -1,5 +1,5 @@
 import { Redirect, Tabs } from 'expo-router'
-import { DoorClosed, House, KeyRound, User, type LucideIcon } from 'lucide-react-native'
+import { DoorClosed, House, KeyRound, QrCode, User, type LucideIcon } from 'lucide-react-native'
 import { StyleSheet, type ColorValue } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useEstilos, useTema } from '../../src/lib/apariencia'
@@ -38,6 +38,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Inicio', tabBarIcon: icono(House) }} />
       <Tabs.Screen name="domicilio" options={{ title: 'Domicilio', tabBarIcon: icono(DoorClosed) }} />
       <Tabs.Screen name="accesos" options={{ title: 'Accesos', tabBarIcon: icono(KeyRound) }} />
+      <Tabs.Screen name="qr" options={{ title: 'Visitas', tabBarIcon: icono(QrCode) }} />
       <Tabs.Screen name="cuenta" options={{ title: 'Cuenta', tabBarIcon: icono(User) }} />
     </Tabs>
   )

@@ -7,11 +7,14 @@ import {
   guardarCatalogo,
   guardarTipoCuota,
 } from './actions'
+import { registrarTelefonosDomicilio } from '@/features/residentes/telefono-acceso'
 import { encolar, instalacionDe, recalcularPermisos } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import { MSG_NO_ENCONTRADO, MSG_NOMBRE_DUPLICADO } from './messages'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('@/features/residentes/telefono-acceso', () => ({ registrarTelefonosDomicilio: vi.fn() }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ admin: true }) }))
 vi.mock('@/features/sincronizacion/cola', () => ({ encolar: vi.fn(), instalacionDe: vi.fn(), recalcularPermisos: vi.fn() }))
 vi.mock('@/features/sincronizacion/disparar', () => ({ dispararSincronizacion: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -165,7 +168,7 @@ describe('guardarTipoCuota', () => {
   test('al editar actualiza la fila de accesos por concepto, sin buscarla para insertar', async () => {
     const update = fakeQuery({ data: [{ id: 1 }] })
     const actualizar = fakeQuery({ data: [{ id: 7 }] })
-    usar({ conceptos_pago: [fakeQuery({ data: [] }), update], concepto_pago_acceso: actualizar })
+    usar({ conceptos_pago: [fakeQuery({ data: [] }), update], concepto_pago_acceso: [fakeQuery({ data: { medios: ['telefono'] } }), actualizar] })
     const r = await guardarTipoCuota(1, input)
     expect(r.ok).toBe(true)
     expect(callsOf(update, 'eq')).toEqual([
@@ -191,7 +194,7 @@ describe('guardarTipoCuota', () => {
   test('si fallan los accesos al editar, refresca las pantallas porque nombre e importe ya se guardaron', async () => {
     usar({
       conceptos_pago: [fakeQuery({ data: [] }), fakeQuery({ data: [{ id: 2 }] })],
-      concepto_pago_acceso: fakeQuery({ error: { message: 'boom' } }),
+      concepto_pago_acceso: [fakeQuery({ data: null }), fakeQuery({ error: { message: 'boom' } })],
     })
     const r = await guardarTipoCuota(2, input)
     expect(r.ok).toBe(false)
@@ -225,6 +228,23 @@ describe('guardarTipoCuota', () => {
       expect(r.ok).toBe(true)
       expect(callsOf(dc, 'eq')[0].args).toEqual(['concepto_id', 1])
       expect(encolar).toHaveBeenCalledWith(expect.anything(), [reconciliar(10), reconciliar(11)])
+    })
+
+    test('si el tipo pasa a habilitar telefono registra los números de cada domicilio, sin disparar por domicilio', async () => {
+      preparar({ ...ACTUAL, medios: ['tarjeta'] })
+      const r = await guardarTipoCuota(1, input)
+      expect(r.ok).toBe(true)
+      expect(registrarTelefonosDomicilio).toHaveBeenCalledTimes(2)
+      expect(vi.mocked(registrarTelefonosDomicilio).mock.calls.map((c) => [c[1].domicilioId, c[2]])).toEqual([
+        [10, { disparar: false }],
+        [11, { disparar: false }],
+      ])
+    })
+
+    test('si telefono ya estaba habilitado no registra números', async () => {
+      preparar({ ...ACTUAL, medios: ['telefono', 'tarjeta'] })
+      await guardarTipoCuota(1, input)
+      expect(registrarTelefonosDomicilio).not.toHaveBeenCalled()
     })
 
     test('sin cambios de medios no encola, pero recalcula y dispara (es idempotente)', async () => {

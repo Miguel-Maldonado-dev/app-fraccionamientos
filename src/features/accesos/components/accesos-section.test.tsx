@@ -5,12 +5,11 @@ import type { DomicilioInfo } from '@/features/domicilios/queries'
 import type { EstadoEntidad } from '@/features/sincronizacion/queries'
 import type { MedioAcceso } from '@/lib/constants'
 import type { Tables } from '@/lib/supabase/types'
+import type { TelefonoConResidente } from '../queries'
 import { AccesosSection } from './accesos-section'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 vi.mock('../actions', () => ({
-  crearTelefono: vi.fn(),
-  actualizarTelefono: vi.fn(),
   eliminarTelefono: vi.fn(),
   crearTarjeta: vi.fn(),
   actualizarTarjeta: vi.fn(),
@@ -84,9 +83,9 @@ describe('AccesosSection', () => {
     expect(screen.getByText('Números de acceso')).toBeInTheDocument()
   })
 
-  it('los teléfonos avisan que aún no se sincronizan', () => {
+  it('sin teléfonos muestra el texto de lista vacía', () => {
     renderCon(['telefono'])
-    expect(screen.getByText('Se sincronizará cuando access-core lo soporte')).toBeInTheDocument()
+    expect(screen.getByText('Los teléfonos de 10 dígitos de los residentes aparecen aquí')).toBeInTheDocument()
   })
 
   it('sin tipo de cuota muestra el aviso', () => {
@@ -177,11 +176,11 @@ describe('AccesosSection', () => {
   })
 })
 
-describe('AccesosSection · topes por domicilio', () => {
-  const telefono = (id: number) =>
-    ({ id, domicilio_id: 7, telefono: `55500000${id}`, residente_id: null }) as Tables<'telefonos_acceso'>
+describe('AccesosSection · números de acceso', () => {
+  const telefono = (id: number, over: Partial<TelefonoConResidente> = {}) =>
+    ({ id, domicilio_id: 7, telefono: `55500000${id}`, residente_id: null, residentes: null, ...over }) as TelefonoConResidente
 
-  it('muestra "N de M" con los topes del fraccionamiento y deshabilita agregar al llegar', () => {
+  it('no ofrece agregar números y muestra "N de M" con los topes', () => {
     render(
       <AccesosSection
         domicilio={domicilio({ medios: ['telefono', 'tarjeta'] })}
@@ -192,9 +191,39 @@ describe('AccesosSection · topes por domicilio', () => {
       />,
     )
     expect(screen.getByText('2 de 2 (máximo alcanzado)')).toBeInTheDocument()
-    expect(screen.getByText('Los teléfonos comparten el tope de residentes.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Agregar Número/ })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Agregar Número/ })).not.toBeInTheDocument()
     expect(screen.getByText('1 de 4')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Agregar Tarjeta/ })).toBeEnabled()
+  })
+
+  it('muestra el nombre del residente; la fila manual dice "Agregado manualmente" y conserva Eliminar', () => {
+    const delResidente = telefono(1, { residente_id: 5, residentes: { nombre: 'Ana López' } })
+    const manual = telefono(2)
+    render(
+      <AccesosSection
+        domicilio={domicilio({ medios: ['telefono'] })}
+        medios={['telefono']}
+        telefonos={[delResidente, manual]}
+        tarjetas={[]}
+      />,
+    )
+    expect(screen.getByText('Ana López')).toBeInTheDocument()
+    expect(screen.getByText('Agregado manualmente')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Eliminar ${delResidente.telefono}` })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Eliminar ${manual.telefono}` })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Editar/ })).not.toBeInTheDocument()
+  })
+
+  it('cada número muestra su estado de sincronización', () => {
+    render(
+      <AccesosSection
+        domicilio={domicilio({ medios: ['telefono'] })}
+        medios={['telefono']}
+        telefonos={[telefono(1)]}
+        tarjetas={[]}
+        estadosTelefonos={new Map([[1, { estado: 'ok', error: null, tareaId: 't1' }]])}
+      />,
+    )
+    expect(screen.getByText('Sincronizado')).toBeInTheDocument()
   })
 })

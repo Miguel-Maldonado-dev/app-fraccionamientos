@@ -1,7 +1,6 @@
-import { File, Paths } from 'expo-file-system'
-import * as Sharing from 'expo-sharing'
 import { api, apiBinario } from './api'
 import { debeCerrarSesion } from './auth'
+import { compartirPdf } from './compartir-archivo'
 import { cargarEstado, type ResidenteApp } from './inicio'
 import { supabase } from './supabase'
 
@@ -134,9 +133,7 @@ export const quitarResidente = (domicilioId: number, residenteId: number) =>
 /** Descarga el PDF del recibo (con los headers de la app) a un archivo temporal y abre el menú de compartir. */
 export async function compartirRecibo(pagoId: number): Promise<void> {
   const pdf = await apiBinario(`/api/app/pagos/${pagoId}/recibo`)
-  const archivo = new File(Paths.cache, `recibo-${pagoId}.pdf`)
-  await archivo.write(new Uint8Array(pdf))
-  await Sharing.shareAsync(archivo.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Recibo' })
+  await compartirPdf(pdf, `recibo-${pagoId}.pdf`, 'Recibo')
 }
 
 export function moneda(n: number | null): string {

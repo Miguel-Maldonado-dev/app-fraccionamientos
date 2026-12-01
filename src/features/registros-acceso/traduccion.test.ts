@@ -32,6 +32,12 @@ describe('traducirLog', () => {
     const f = traducirLog({ ...base, allowed: false, source: 4, reason: 10 }, new Map())
     expect(f).toMatchObject({ origen: 'Remota (app)', motivo: 'PIN bloqueado', resultado: 'Denegado', permitido: false })
   })
+  it('QR y llamada: origen, motivo y credencial', () => {
+    const qr = traducirLog({ ...base, allowed: false, source: 7, reason: 15, code: 3412345678 }, new Map())
+    expect(qr).toMatchObject({ origen: 'Código QR', motivo: 'QR fuera de vigencia', credencial: '3412345678' })
+    const llamada = traducirLog({ ...base, source: 6, reason: 0, credential_label: '6141234567' }, new Map())
+    expect(llamada).toMatchObject({ origen: 'Llamada', motivo: 'Permitido', credencial: '6141234567' })
+  })
   it('log con opcionales nulos no falla', () => {
     expect(traducirLog(base, new Map())).toMatchObject({
       titular: '—', credencial: '—', salida: '—', fechaHora: '13/11/2026 19:05:09', resultado: 'Permitido',

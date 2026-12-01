@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { createClient } from '@/lib/supabase/server'
+import { registrarTelefonosDomicilio } from '@/features/residentes/telefono-acceso'
 import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import { callsOf, fakeQuery, fakeSupabase, type FakeQuery } from '@/test/fake-query'
@@ -8,6 +9,7 @@ import { actualizarDomicilioEn, crearDomicilioEn } from './mutaciones'
 vi.mock('@/features/residentes/cuentas', () => ({ eliminarCuentaSiSinDomicilios: vi.fn() }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
+vi.mock('@/features/residentes/telefono-acceso', () => ({ registrarTelefonosDomicilio: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/features/sincronizacion/cola', () => ({ encolar: vi.fn(), instalacionDe: vi.fn() }))
 vi.mock('@/features/sincronizacion/disparar', () => ({ dispararSincronizacion: vi.fn() }))
@@ -77,7 +79,7 @@ describe('crearDomicilioEn', () => {
 })
 
 describe('actualizarDomicilioEn', () => {
-  const actual = { direccion: 'LAGO 1', observaciones: 'Portón' }
+  const actual = { direccion: 'LAGO 1', observaciones: 'Portón', fraccionamiento_id: 1 }
 
   test('cambiar el tipo de cuota encola reconciliar y asignar antes de escribir', async () => {
     const lectura = fakeQuery({ data: actual })
@@ -94,6 +96,20 @@ describe('actualizarDomicilioEn', () => {
     ])
     expect(callsOf(concepto, 'update')[0].args).toEqual([{ concepto_id: 3 }])
     expect(dispararSincronizacion).toHaveBeenCalledWith(7)
+    // Con el tipo nuevo se registran los números de los residentes que falten, después de escribir el tipo.
+    expect(vi.mocked(registrarTelefonosDomicilio).mock.calls[0].slice(1)).toEqual([{ domicilioId: 5, fraccionamientoId: 1 }, { disparar: false }])
+    expect(vi.mocked(registrarTelefonosDomicilio).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(dispararSincronizacion).mock.invocationCallOrder[0],
+    )
+  })
+
+  test('sin cambio de tipo de cuota no registra números', async () => {
+    usar({
+      domicilios: [fakeQuery({ data: actual }), fakeQuery()],
+      domicilio_concepto: fakeQuery({ data: { id: 9, domicilio_id: 5, concepto_id: 3 } }),
+    })
+    await actualizarDomicilioEn(null, 5, { ...input, direccion: 'lago 2', conceptoId: 3 })
+    expect(registrarTelefonosDomicilio).not.toHaveBeenCalled()
   })
 
   test('cambiar dirección u observaciones encola domicilio actualizar con los datos nuevos', async () => {

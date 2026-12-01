@@ -1,5 +1,6 @@
 'use client'
 
+import { metodosManuales } from '@/features/pagos/metodos'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
@@ -176,7 +177,7 @@ export function RegistrarPagoExtraDialog({
                   <SelectValue placeholder="Selecciona un método de pago" />
                 </SelectTrigger>
                 <SelectContent>
-                  {metodos.map((m) => (
+                  {metodosManuales(metodos).map((m) => (
                     <SelectItem key={m.id} value={String(m.id)}>
                       {m.name}
                     </SelectItem>

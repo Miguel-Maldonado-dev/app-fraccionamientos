@@ -17,9 +17,10 @@ export async function requireConsolaPage(): Promise<{ id: string; rol: RolPlataf
 }
 
 /** Guardia de las páginas de operación de `/admin` (super admin o soporte); cobranza y el resto, 404. */
-export async function requireSuperAdminPage(): Promise<void> {
+export async function requireSuperAdminPage(): Promise<{ id: string; rol: RolPlataforma }> {
   const r = await rolConsola()
   if (!r || (r.rol !== SUPER_ADMIN && r.rol !== SOPORTE)) notFound()
+  return r
 }
 
 /** Páginas de cobranza de la plataforma: super admin o cobranza; soporte y el resto, 404. */

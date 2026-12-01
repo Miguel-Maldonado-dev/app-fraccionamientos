@@ -20,6 +20,8 @@ export async function llamar<T>(
     completo?: boolean
     /** Llave de access-core (por omisión `admin`); las aperturas remotas usan `aperturas`. */
     llave?: LlaveAccessCore
+    /** Tiempo máximo de espera en ms (por omisión 10 s); los lotes necesitan más. */
+    timeoutMs?: number
   } = {},
 ): Promise<T> {
   const { url, apiKey } = leerConfig(opciones.llave)
@@ -35,7 +37,7 @@ export async function llamar<T>(
       method: metodo,
       headers,
       body: opciones.cuerpo === undefined ? undefined : JSON.stringify(opciones.cuerpo),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(opciones.timeoutMs ?? TIMEOUT_MS),
     })
   } catch (e) {
     const detalle = e instanceof Error ? e.message : String(e)

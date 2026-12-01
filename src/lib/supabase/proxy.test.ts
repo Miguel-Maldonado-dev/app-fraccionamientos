@@ -128,3 +128,23 @@ test('la redirección desde /login conserva las cookies renovadas', async () => 
   expect(res.cookies.get('sb-auth-token')).toMatchObject({ value: 'nuevo', path: '/', httpOnly: true })
   expect(res.headers.get('cache-control')).toBe('private, no-cache, no-store, must-revalidate, max-age=0')
 })
+
+test('sin sesión deja pasar /p/* (enlace público del pase QR)', async () => {
+  getClaims.mockResolvedValue({ data: null })
+
+  const res = await updateSession(new NextRequest('http://localhost/p/x'))
+
+  expect(res.status).toBe(200)
+  expect(res.headers.get('location')).toBeNull()
+})
+
+test('sin sesión deja pasar /pago/* y el webhook de Stripe', async () => {
+  getClaims.mockResolvedValue({ data: null })
+
+  for (const ruta of ['/pago/exito', '/pago/cancelado', '/api/stripe/webhook']) {
+    const res = await updateSession(new NextRequest(`http://localhost${ruta}`, { method: 'POST' }))
+    expect(res.headers.get('location')).toBeNull()
+  }
+  const otra = await updateSession(new NextRequest('http://localhost/pagos'))
+  expect(otra.headers.get('location')).toContain('/login')
+})

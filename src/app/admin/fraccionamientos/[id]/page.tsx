@@ -34,6 +34,14 @@ import { FraccionamientoDialog } from '@/features/fraccionamientos/components/fr
 import { FraccionamientoTabs } from '@/features/fraccionamientos/components/fraccionamiento-tabs'
 import { LimitesDomicilioForm } from '@/features/fraccionamientos/components/limites-domicilio-form'
 import { guardarLimitesDomicilio } from '@/features/fraccionamientos/limites-actions'
+import { SalidasVigilanciaConfig, VigilanciaConfig } from '@/features/fraccionamientos/components/vigilancia-config'
+import { getConfigVigilancia } from '@/features/fraccionamientos/vigilancia'
+import {
+  crearTitularVigilancia,
+  guardarPerfilVigilancia,
+  guardarSalidasVigilancia,
+} from '@/features/fraccionamientos/vigilancia-actions'
+import { listSalidasVigilancia } from '@/features/fraccionamientos/vigilancia-salidas'
 import { getFraccionamiento, getLimitesDomicilio, listBotones, listMedios } from '@/features/fraccionamientos/queries'
 import { TABS_FRACCIONAMIENTO } from '@/features/fraccionamientos/tabs'
 import {
@@ -42,7 +50,9 @@ import {
   resumenEliminarDomicilioEnFraccionamiento,
 } from '@/features/fraccionamientos/operacion-actions'
 import {
+  actualizarUsuarioEnFraccionamiento,
   cambiarEstadoUsuarioEnFraccionamiento,
+  restablecerPasswordEnFraccionamiento,
   crearUsuarioEnFraccionamiento,
 } from '@/features/fraccionamientos/usuarios-actions'
 import { AddUserDialog } from '@/features/usuarios/components/add-user-dialog'
@@ -56,6 +66,17 @@ import { CargaMasivaTab } from '@/features/carga-masiva/components/carga-masiva-
 import { parseRouteId } from '@/lib/route-id'
 import { requireSuperAdminPage } from '@/lib/auth/require-super-admin-page'
 import { createClient } from '@/lib/supabase/server'
+import {
+  actualizarEstadoStripe,
+  desconectarStripe,
+  generarEnlaceAltaStripe,
+  guardarComisionConsola,
+} from '@/features/pagos-en-linea/cuentas-actions'
+import { estadoStripe, listPagosPorRevisar, obtenerCuentaStripe } from '@/features/pagos-en-linea/cuentas'
+import { sincronizarCuentaStripe } from '@/features/pagos-en-linea/cuentas-stripe'
+import { SUPER_ADMIN } from '@/lib/constants'
+import { PagosEnLineaPanel } from '@/features/pagos-en-linea/components/pagos-en-linea-panel'
+import { PagosPorRevisar } from '@/features/pagos-en-linea/components/pagos-por-revisar'
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
@@ -66,7 +87,9 @@ export default async function FraccionamientoPage({
   params: Promise<{ id: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  await requireSuperAdminPage()
+  const acceso = await requireSuperAdminPage()
+  // Conectar, desconectar y la comisión son del super admin estricto; soporte solo ve el estado.
+  const estricto = acceso?.rol === SUPER_ADMIN
 
   const id = parseRouteId((await params).id)
   if (id === null) notFound()
@@ -124,7 +147,8 @@ export default async function FraccionamientoPage({
         currentUserId=""
         estado={estado}
         cambiarEstado={cambiarEstadoUsuarioEnFraccionamiento.bind(null, id)}
-        permitirEditar={false}
+        actualizar={actualizarUsuarioEnFraccionamiento.bind(null, id)}
+        restablecerPassword={restablecerPasswordEnFraccionamiento.bind(null, id)}
       />
     )
   } else if (tab === 'app') {
@@ -150,16 +174,23 @@ export default async function FraccionamientoPage({
       </SectionCard>
     )
   } else if (tab === 'cobro') {
+    // Al volver del alta de Stripe se consulta la cuenta para reflejar `charges_enabled` sin esperar el webhook.
+    if (first(sp.stripe) === 'retorno' || first(sp.stripe) === 'refrescar') {
+      await sincronizarCuentaStripe(supabase, id).catch((e) => console.error('No se pudo consultar Stripe', e))
+    }
     // Tipos de cuota (con perfiles de acceso) y reglas; la consola no muestra pagos ni morosidad.
-    const [reglas, recargos, tiposCuota, mediosHabilitados, perfiles] = await Promise.all([
+    const [reglas, recargos, tiposCuota, mediosHabilitados, perfiles, cuentaStripe, porRevisar] = await Promise.all([
       obtenerReglasCobro(id),
       listConceptosRecargo(supabase, id),
       listTiposCuota(supabase, id),
       listMediosHabilitados(supabase, id),
       fraccionamiento.instalacionId ? listarPerfilesDe(fraccionamiento.instalacionId) : Promise.resolve(null),
+      obtenerCuentaStripe(supabase, id),
+      listPagosPorRevisar(supabase, id),
     ])
     contenido = (
       <div className="space-y-6">
+      <PagosPorRevisar rows={porRevisar} />
       <TiposCuotaSection
         rows={tiposCuota}
         guardar={guardarTipoCuotaConsola.bind(null, id)}
@@ -180,6 +211,26 @@ export default async function FraccionamientoPage({
           reglas={reglas}
           conceptos={recargos.map((r) => ({ id: r.id, nombre: r.nombre, monto: Number(r.monto_recargo) }))}
           guardar={guardarReglasCobroConsola.bind(null, id)}
+        />
+      </SectionCard>
+      <SectionCard
+        title="Pagos en línea"
+        description="Cuenta de Stripe del fraccionamiento para que los residentes paguen con tarjeta desde la app."
+      >
+        <PagosEnLineaPanel
+          estado={estadoStripe(cuentaStripe)}
+          comisionACargo={cuentaStripe?.comisionACargo ?? null}
+          guardarComision={estricto ? guardarComisionConsola.bind(null, id) : undefined}
+          acciones={
+            estricto
+              ? {
+                  generarEnlace: generarEnlaceAltaStripe.bind(null, id),
+                  actualizar: actualizarEstadoStripe.bind(null, id),
+                  desconectar: desconectarStripe.bind(null, id),
+                }
+              : undefined
+          }
+          soloLectura={!estricto}
         />
       </SectionCard>
       </div>
@@ -208,11 +259,14 @@ export default async function FraccionamientoPage({
     )
   } else if (vistaAccesos(sp.vista, VISTAS_CONSOLA) === 'configuracion') {
     // Configuración: lo que se ajusta al dar de alta el fraccionamiento (medios y botones de los controles).
-    const [medios, botones, salidas, limites] = await Promise.all([
+    const [medios, botones, salidas, limites, vigilancia, perfilesVigilancia, salidasVigilancia] = await Promise.all([
       listMedios(supabase, id),
       listBotones(supabase, id),
       fraccionamiento.instalacionId ? listarSalidasDe(fraccionamiento.instalacionId) : Promise.resolve(null),
       getLimitesDomicilio(supabase, id),
+      getConfigVigilancia(supabase, id),
+      fraccionamiento.instalacionId ? listarPerfilesDe(fraccionamiento.instalacionId) : Promise.resolve(null),
+      listSalidasVigilancia(supabase, id),
     ])
     contenido = (
       <AccesosVistas vista="configuracion" fijos={{ tab: 'accesos' }} vistas={VISTAS_CONSOLA}>
@@ -242,6 +296,41 @@ export default async function FraccionamientoPage({
             ) : (
               <p className="text-sm text-secondary-foreground">
                 Vincula una instalación de access-core para configurar los botones.
+              </p>
+            )}
+          </SectionCard>
+          <SectionCard
+            title="Aperturas de vigilancia"
+            description="Titular con el que vigilancia abre los accesos desde caseta, y el permiso que tiene."
+          >
+            {fraccionamiento.instalacionId ? (
+              <VigilanciaConfig
+                titularId={vigilancia.titularId}
+                perfilId={vigilancia.perfilId}
+                estado={vigilancia.estado}
+                perfiles={perfilesVigilancia}
+                crear={crearTitularVigilancia.bind(null, id)}
+                guardar={guardarPerfilVigilancia.bind(null, id)}
+              />
+            ) : (
+              <p className="text-sm text-secondary-foreground">
+                Vincula una instalación de access-core para configurar las aperturas de vigilancia.
+              </p>
+            )}
+          </SectionCard>
+          <SectionCard
+            title="Salidas de vigilancia"
+            description="Salidas que vigilancia puede abrir desde caseta y el nombre con el que las ve. Son independientes de los botones de la app."
+          >
+            {fraccionamiento.instalacionId ? (
+              <SalidasVigilanciaConfig
+                salidas={salidas}
+                habilitadas={salidasVigilancia}
+                guardar={guardarSalidasVigilancia.bind(null, id)}
+              />
+            ) : (
+              <p className="text-sm text-secondary-foreground">
+                Vincula una instalación de access-core para configurar las aperturas de vigilancia.
               </p>
             )}
           </SectionCard>

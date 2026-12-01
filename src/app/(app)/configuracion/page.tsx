@@ -18,6 +18,9 @@ import { AuthorizationError, requireRole } from '@/lib/auth/require-role'
 import { getTenantContext } from '@/lib/auth/tenant-context'
 import { ROLES } from '@/lib/constants'
 import { createClient } from '@/lib/supabase/server'
+import { guardarComision } from '@/features/pagos-en-linea/cuentas-actions'
+import { estadoStripe, obtenerCuentaStripe } from '@/features/pagos-en-linea/cuentas'
+import { PagosEnLineaPanel } from '@/features/pagos-en-linea/components/pagos-en-linea-panel'
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 
@@ -25,8 +28,14 @@ async function contenido(tab: TabConfiguracion) {
   const supabase = await createClient()
   switch (tab) {
     case 'reglas': {
-      const [reglas, recargos] = await Promise.all([obtenerReglasCobro(null), listConceptosRecargo(supabase)])
+      const fid = (await getTenantContext())?.fraccionamiento?.id
+      const [reglas, recargos, cuenta] = await Promise.all([
+        obtenerReglasCobro(null),
+        listConceptosRecargo(supabase),
+        fid ? obtenerCuentaStripe(supabase, fid) : Promise.resolve(null),
+      ])
       return (
+        <div className="space-y-6">
         <SectionCard
           title="Reglas de cobro"
           description="Cuándo se generan y vencen las cuotas, cuánta gracia hay, el recargo y cuántas cuotas vencidas restringen el acceso."
@@ -37,6 +46,14 @@ async function contenido(tab: TabConfiguracion) {
             guardar={guardarReglasCobro}
           />
         </SectionCard>
+        <SectionCard title="Pagos en línea" description="Estado de la cuenta de Stripe y quién paga la comisión del pago con tarjeta.">
+          <PagosEnLineaPanel
+            estado={estadoStripe(cuenta)}
+            comisionACargo={cuenta?.comisionACargo ?? null}
+            guardarComision={guardarComision}
+          />
+        </SectionCard>
+        </div>
       )
     }
     case 'app': {

@@ -158,7 +158,7 @@ describe('crearFraccionamiento', () => {
 })
 
 const usarActualizar = (opts: {
-  actual?: { instalacion_id: string | null } | null
+  actual?: { instalacion_id: string | null; titular_vigilancia_id?: string | null } | null
   update?: ReturnType<typeof fakeQuery>
   domicilios?: ReturnType<typeof fakeQuery>[]
   tareas?: ReturnType<typeof fakeQuery>
@@ -227,6 +227,14 @@ describe('actualizarFraccionamiento', () => {
     const r = await actualizarFraccionamiento(4, { ...input, instalacionId: OTRO })
     expect(r).toEqual({ ok: false, error: MSG_INSTALACION_EN_USO })
     expect(MSG_INSTALACION_EN_USO).toMatch(/Primero desvincúlala/)
+    expect(update.calls).toHaveLength(0)
+    expect(encolar).not.toHaveBeenCalled()
+  })
+
+  test('cambiar la instalación con titular de vigilancia → MSG_INSTALACION_EN_USO', async () => {
+    const { update } = usarActualizar({ actual: { instalacion_id: UUID, titular_vigilancia_id: 'tit-v' } })
+    const r = await actualizarFraccionamiento(4, { ...input, instalacionId: OTRO })
+    expect(r).toEqual({ ok: false, error: MSG_INSTALACION_EN_USO })
     expect(update.calls).toHaveLength(0)
     expect(encolar).not.toHaveBeenCalled()
   })

@@ -1,12 +1,14 @@
 import type { Log } from '@/lib/access-core/tipos'
 
-export const ORIGENES: Record<0 | 1 | 2 | 3 | 4 | 5, string> = {
+export const ORIGENES: Record<0 | 1 | 2 | 3 | 4 | 5 | 6 | 7, string> = {
   0: 'Tarjeta',
   1: 'Control',
   2: 'Botón de salida',
   3: 'PIN',
   4: 'Remota (app)',
   5: 'Prueba',
+  6: 'Llamada',
+  7: 'Código QR',
 }
 
 export const MOTIVOS: Record<number, string> = {
@@ -22,6 +24,12 @@ export const MOTIVOS: Record<number, string> = {
   9: 'PIN no permitido',
   10: 'PIN bloqueado',
   11: 'Titular desconocido',
+  12: 'Teléfono desconocido',
+  13: 'Límite de llamadas',
+  14: 'QR desconocido',
+  15: 'QR fuera de vigencia',
+  16: 'QR ya usado en este lector',
+  17: 'Método no permitido en este lector',
 }
 
 export type FilaRegistro = {

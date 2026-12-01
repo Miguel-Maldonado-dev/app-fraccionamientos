@@ -12,6 +12,7 @@ const ENTIDAD_LABEL: Record<Entidad, string> = {
   tarjeta: 'Tarjeta',
   control: 'Control RF',
   pin: 'PIN',
+  telefono: 'Teléfono',
 }
 
 const OPERACION_LABEL: Record<Operacion, string> = {

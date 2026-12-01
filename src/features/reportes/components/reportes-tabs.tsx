@@ -1,6 +1,6 @@
 'use client'
 
-import { UserRound } from 'lucide-react'
+import { CreditCard, UserRound } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -14,6 +14,10 @@ export function ReportesTabs({ tab, children }: { tab: string; children: ReactNo
         <TabsTrigger value="usuario">
           <UserRound />
           Pagos por usuario
+        </TabsTrigger>
+        <TabsTrigger value="en-linea">
+          <CreditCard />
+          Pagos en línea
         </TabsTrigger>
       </TabsList>
       {children}

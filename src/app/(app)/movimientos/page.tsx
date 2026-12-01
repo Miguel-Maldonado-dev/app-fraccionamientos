@@ -8,10 +8,12 @@ import { listMovimientos, listTiposMovimiento } from '@/features/movimientos/que
 import { listMetodosPago } from '@/features/pagos/queries'
 import { getTenantContext, toCurrentUser } from '@/lib/auth/tenant-context'
 import { hasRole } from '@/lib/auth/require-role'
-import { ROLES_GESTION } from '@/lib/constants'
+import { ROLES_CONSULTA, ROLES_GESTION } from '@/lib/constants'
+import { requireRolePage } from '@/lib/auth/require-role-page'
 import { createClient } from '@/lib/supabase/server'
 
 export default async function MovimientosPage() {
+  await requireRolePage(ROLES_CONSULTA)
   const supabase = await createClient()
   const [ctx, resumen, rows, tipos, metodos] = await Promise.all([
     getTenantContext(),

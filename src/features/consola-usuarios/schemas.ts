@@ -15,4 +15,10 @@ export const nuevoUsuarioConsolaSchema = z.object({
 
 export const passwordConsolaSchema = password
 
+export const editarUsuarioConsolaSchema = z.object({
+  nombre: z.string().trim().min(1, 'El nombre es obligatorio').transform(toTitleCase),
+  rol: z.enum(ROLES_PLATAFORMA, { error: 'Selecciona un rol' }),
+})
+
+export type EditarUsuarioConsolaInput = z.input<typeof editarUsuarioConsolaSchema>
 export type NuevoUsuarioConsolaInput = z.input<typeof nuevoUsuarioConsolaSchema>

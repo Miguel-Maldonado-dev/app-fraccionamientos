@@ -10,6 +10,12 @@ function isPublicPath(pathname: string): boolean {
     pathname === '/login' ||
     // Manifiesto de la PWA: el navegador lo pide sin sesión para ofrecer "Instalar".
     pathname === '/manifest.webmanifest' ||
+    // Enlace público del pase QR: lo abre el visitante sin cuenta.
+    pathname.startsWith('/p/') ||
+    // Retorno de Stripe Checkout (lo abre el navegador del residente, sin sesión web).
+    pathname.startsWith('/pago/') ||
+    // Webhook de Stripe: lo autentica la firma.
+    pathname === '/api/stripe/webhook' ||
     pathname.startsWith('/api/auth') ||
     pathname.startsWith('/api/app/') ||
     pathname === '/api/sincronizacion/procesar'

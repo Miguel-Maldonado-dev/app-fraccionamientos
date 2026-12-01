@@ -17,7 +17,7 @@ import {
   msgMaximoResidentesApp,
 } from './messages'
 import { normalizarTelefono } from './telefono'
-import { sincronizarTelefonoAcceso } from './telefono-acceso'
+import { sincronizarTelefonoAcceso, type OpcionesSincronizar } from './telefono-acceso'
 
 /*
  * Lógica del acceso a la app de residentes, compartida por `./cuentas-actions` y `./actions`.
@@ -78,6 +78,7 @@ export async function validarMaximoCon(
 export async function darAccesoAppEn(
   residenteId: number,
   input: DarAccesoInput,
+  opciones: OpcionesSincronizar = {},
 ): Promise<ActionResult<ResultadoAcceso>> {
   const telefono = normalizarTelefono(input.telefono ?? '')
   if (!telefono) return fail(MSG_TELEFONO_INVALIDO)
@@ -93,7 +94,7 @@ export async function darAccesoAppEn(
     if (!maximo.ok) return maximo
   }
 
-  const r = await vincularCuenta(createAdminClient(), residente, telefono, password)
+  const r = await vincularCuenta(createAdminClient(), residente, telefono, password, opciones)
   if (r.ok) revalidar(residente.domicilio_id)
   return r
 }
@@ -108,6 +109,7 @@ export async function vincularCuenta(
   residente: ResidenteVisible,
   telefono: string,
   password: string | undefined,
+  opciones: OpcionesSincronizar = {},
 ): Promise<ActionResult<ResultadoAcceso>> {
   const cuenta = await obtenerOCrearCuenta(admin, { telefono, password })
   if (!cuenta.ok) {
@@ -145,7 +147,7 @@ export async function vincularCuenta(
     fraccionamientoId: residente.fraccionamiento_id,
     telefonoAnterior: residente.user_id !== null ? residente.telefono : null,
     telefonoNuevo: telefono,
-  })
+  }, opciones)
 
   return ok({ cuentaCreada: cuenta.creada, ...(omitido && { telefonoOmitido: omitido.max }) })
 }
@@ -159,14 +161,7 @@ export async function quitarAccesoAppEn(residenteId: number): Promise<ActionResu
   const { error } = await admin.from('residentes').update({ user_id: null }).eq('id', residente.id)
   if (error) throw new Error(error.message)
   await eliminarCuentaSiSinDomicilios(admin, residente.user_id)
-
-  await sincronizarTelefonoAcceso(admin, {
-    residenteId: residente.id,
-    domicilioId: residente.domicilio_id,
-    fraccionamientoId: residente.fraccionamiento_id,
-    telefonoAnterior: residente.telefono,
-    telefonoNuevo: null,
-  })
+  // Su número de acceso se conserva: el teléfono del residente lo es con o sin app.
 
   revalidar(residente.domicilio_id)
   return ok(undefined)
@@ -193,18 +188,14 @@ export async function restablecerPasswordResidenteEn(residenteId: number, passwo
 }
 
 /**
- * Limpieza previa a eliminar un residente con acceso a la app: borra los teléfonos de acceso que
- * se registraron automáticamente para él (al borrarlo, la FK pondría `residente_id` en null y ya
- * no se distinguirían de los registrados a mano). Devuelve una función para llamar tras el borrado,
- * que borra la cuenta (usuario de Auth) si ya no tiene domicilios. El llamador ya validó el residente con RLS.
+ * Limpieza de un residente con acceso a la app que se va a eliminar. Su número de acceso ya lo
+ * borró el llamador con `sincronizarTelefonoAcceso` (antes del borrado, para encolarlo). Devuelve
+ * una función para llamar tras el borrado, que borra la cuenta (usuario de Auth) si ya no tiene domicilios.
  */
 export async function prepararEliminacionConAcceso(
-  residenteId: number,
   userId: string,
   admin: SupabaseClient<Database> = createAdminClient(),
 ): Promise<() => Promise<void>> {
-  const { error } = await admin.from('telefonos_acceso').delete().eq('residente_id', residenteId)
-  if (error) throw new Error(error.message)
   return async () => {
     await eliminarCuentaSiSinDomicilios(admin, userId)
   }

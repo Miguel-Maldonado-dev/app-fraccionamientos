@@ -86,7 +86,7 @@ export default function Accesos() {
   const colores = useTema()
   const id = domicilio?.id ?? null
   const cargar = useCallback(() => cargarAccesos(id as number), [id])
-  const { datos, error, cargando, refrescar, refrescando } = useCarga(id === null ? null : cargar)
+  const { datos, error, cargando, refrescar, refrescando, recargar } = useCarga(id === null ? null : cargar)
 
   return (
     <Pantalla
@@ -112,7 +112,7 @@ export default function Accesos() {
               puedeGenerar={datos.puedeGenerarPin}
               disponible={datos.pinDisponible}
               domicilioId={id}
-              alGenerar={refrescar}
+              alGenerar={() => void recargar()}
             />
           )}
           {datos.medios.includes('tarjeta') && (

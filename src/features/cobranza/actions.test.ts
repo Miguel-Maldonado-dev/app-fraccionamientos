@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { MSG_NO_PERMISO } from '@/lib/auth/run-action'
 import { createClient } from '@/lib/supabase/server'
+import { esMetodoEnLinea, MSG_METODO_EN_LINEA } from '@/features/pagos/metodos'
 import {
   actualizarMensualidad,
   cancelarCuotaPlataforma,
@@ -16,6 +17,10 @@ import {
 
 const getTenantContext = vi.fn()
 const rpc = vi.fn()
+vi.mock('@/features/pagos/metodos', async (orig) => ({
+  ...(await orig<typeof import('@/features/pagos/metodos')>()),
+  esMetodoEnLinea: vi.fn(async () => false),
+}))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth/tenant-context', async (orig) => ({
@@ -107,6 +112,16 @@ describe('acciones de cobranza', () => {
       p_metodo_pago_id: 2,
       p_referencia: undefined,
     })
+  })
+
+  test('rechaza el método Tarjeta (en línea) sin llamar a la base', async () => {
+    vi.mocked(esMetodoEnLinea).mockResolvedValue(true)
+    expect(await registrarPagoPlataforma(3, { cuotaId: 5, fechaPago: '2026-11-02', metodoPagoId: 9 })).toEqual({ ok: false, error: MSG_METODO_EN_LINEA })
+    expect(
+      await registrarPagoExtraPlataforma({ fraccionamientoId: 1, concepto: 'Implementación', importe: 100, fechaPago: '2026-01-15', metodoPagoId: 9 }),
+    ).toEqual({ ok: false, error: MSG_METODO_EN_LINEA })
+    expect(rpc).not.toHaveBeenCalled()
+    vi.mocked(esMetodoEnLinea).mockResolvedValue(false)
   })
 
   test('muestra el mensaje de negocio de la base (cuota cancelada)', async () => {

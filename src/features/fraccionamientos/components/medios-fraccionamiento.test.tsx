@@ -16,12 +16,12 @@ beforeEach(() => {
 })
 
 describe('MediosFraccionamiento', () => {
-  it('muestra una casilla por medio, marca los habilitados y deshabilita QR con "Próximamente"', () => {
+  it('muestra una casilla por medio, marca los habilitados y ofrece Código QR', () => {
     render(<MediosFraccionamiento habilitados={['tarjeta']} guardar={guardar} />)
     expect(screen.getByRole('checkbox', { name: 'Tarjeta' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Control RF' })).not.toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /Código QR/ })).toBeDisabled()
-    expect(screen.getByText('Próximamente')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Código QR' })).toBeEnabled()
+    expect(screen.queryByText('Próximamente')).not.toBeInTheDocument()
   })
 
   it('guarda los medios marcados', async () => {

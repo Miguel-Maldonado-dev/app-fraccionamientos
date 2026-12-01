@@ -17,7 +17,7 @@ const claveDe = (s: { panelId: string; salida: number }) => `${s.panelId}:${s.sa
 const etiquetaDe = (s: { panelCodigo: string; alias: string }) => (s.alias ? `${s.panelCodigo} · ${s.alias}` : s.panelCodigo)
 
 function aOpcion(b: BotonConfig): SalidaOpcion {
-  return { panelId: b.panelId, panelCodigo: b.panelCodigo, salida: b.salida, alias: b.salidaAlias }
+  return { id: '', panelId: b.panelId, panelCodigo: b.panelCodigo, salida: b.salida, alias: b.salidaAlias }
 }
 
 export function BotonesFraccionamiento({

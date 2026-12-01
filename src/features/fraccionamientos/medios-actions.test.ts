@@ -57,9 +57,16 @@ describe('guardarMediosDeFraccionamiento', () => {
     expect(callsOf(q, 'insert')).toHaveLength(0)
   })
 
-  test('qr se rechaza sin tocar la base', async () => {
+  test('qr se habilita como cualquier otro medio', async () => {
+    const q = fakeQuery({ data: [{ medio: 'tarjeta' }] })
+    usar(q)
+    expect(await guardarMediosDeFraccionamiento(4, ['tarjeta', 'qr'])).toEqual({ ok: true, data: undefined })
+    expect(callsOf(q, 'insert')[0].args).toEqual([[{ fraccionamiento_id: 4, medio: 'qr' }]])
+  })
+
+  test('un medio desconocido se rechaza sin tocar la base', async () => {
     const sb = usar(fakeQuery())
-    expect(await guardarMediosDeFraccionamiento(4, ['tarjeta', 'qr'])).toEqual({ ok: false, error: MSG_MEDIO_NO_DISPONIBLE })
+    expect(await guardarMediosDeFraccionamiento(4, ['tarjeta', 'xyz' as never])).toEqual({ ok: false, error: MSG_MEDIO_NO_DISPONIBLE })
     expect(sb.from).not.toHaveBeenCalled()
   })
 

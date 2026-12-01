@@ -62,8 +62,6 @@ vi.mock('@/features/fraccionamientos/operacion-actions', () => ({
   crearResidenteEnFraccionamiento: vi.fn(),
   actualizarResidenteEnFraccionamiento: vi.fn(),
   eliminarResidenteEnFraccionamiento: vi.fn(),
-  crearTelefonoEnFraccionamiento: vi.fn(),
-  actualizarTelefonoEnFraccionamiento: vi.fn(),
   eliminarTelefonoEnFraccionamiento: vi.fn(),
   crearTarjetaEnFraccionamiento: vi.fn(),
   actualizarTarjetaEnFraccionamiento: vi.fn(),

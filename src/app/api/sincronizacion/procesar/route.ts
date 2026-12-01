@@ -1,5 +1,8 @@
 import { procesarSincronizaciones } from '@/features/sincronizacion/worker'
 
+/** Procesa lotes contra access-core (hasta 60 s por lote): margen para varias pasadas. */
+export const maxDuration = 300
+
 /** Lo llama el cron del hosting con `Authorization: Bearer <CRON_SECRET>`; procesa todos los fraccionamientos. */
 export async function POST(request: Request) {
   const secreto = process.env.CRON_SECRET

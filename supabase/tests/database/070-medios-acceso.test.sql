@@ -118,7 +118,7 @@ select is(
   '0', 'sincronizaciones_acceso: admin.a no actualiza tareas');
 select is(
   tests.probar('vigilancia.a@test.local', 'select count(*) from public.sincronizaciones_acceso'),
-  '1', 'sincronizaciones_acceso: vigilancia.a lee la tarea de A');
+  '0', 'sincronizaciones_acceso: vigilancia.a no lee la cola (20261206090000)');
 select is(
   tests.probar('admin.b@test.local',
     format('select count(*) from public.sincronizaciones_acceso where fraccionamiento_id = %s', current_setting('t.fa'))),

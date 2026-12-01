@@ -6,7 +6,13 @@ import { ROLES } from '@/lib/constants'
 import { fail, ok } from '@/lib/action-result'
 import { darAccesoAppEn, type ResultadoAcceso } from './acceso-app'
 import { MSG_PASSWORD_CORTA, MSG_RESIDENTE_SIN_ACCESO, MSG_TELEFONO_INVALIDO } from './messages'
-import { actualizarResidenteEn, crearResidenteConIdEn, crearResidenteEn, eliminarResidenteEn } from './mutaciones'
+import {
+  actualizarResidenteEn,
+  crearResidenteConIdEn,
+  crearResidenteEn,
+  eliminarResidenteEn,
+  type ResultadoTelefono,
+} from './mutaciones'
 import type { ResidenteInput } from './schemas'
 import { normalizarTelefono } from './telefono'
 import { passwordValida } from './cuentas'
@@ -20,7 +26,7 @@ export type CrearResidenteInput = ResidenteInput & { password?: string; darAcces
 export async function crearResidente(
   domicilioId: number,
   input: CrearResidenteInput,
-): Promise<ActionResult<ResultadoAcceso | void>> {
+): Promise<ActionResult<ResultadoAcceso | ResultadoTelefono | void>> {
   const { password, darAcceso, ...residente } = input
   if (!darAcceso) {
     return runAction([ROLES.ADMINISTRADOR], () => crearResidenteEn(null, domicilioId, residente))
@@ -46,7 +52,7 @@ export async function actualizarResidente(
   id: number,
   domicilioId: number,
   input: ResidenteInput,
-): Promise<ActionResult> {
+): Promise<ActionResult<ResultadoTelefono | void>> {
   return runAction([ROLES.ADMINISTRADOR], () => actualizarResidenteEn(null, id, domicilioId, input))
 }
 

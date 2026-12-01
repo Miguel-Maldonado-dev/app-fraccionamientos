@@ -60,6 +60,13 @@ export type TarjetaCrear = { card_code: number; holder_id: string; description?:
 
 export type TarjetaEditar = { holder_id?: string; description?: string }
 
+export type Telefono = { id: string; number: string; holder_id: string; holder_name: string; description: string }
+
+/** `number`: 10 dígitos (access-core quita espacios y guiones). */
+export type TelefonoCrear = { number: string; holder_id: string; description?: string }
+
+export type TelefonoEditar = { number?: string; holder_id?: string; description?: string }
+
 /** `panel_id` → índice de salida (0 a 3), `null` = ninguna, `'sin_salida'` conserva un vínculo sin salida. */
 export type SalidasPorPanel = Record<string, number | null | 'sin_salida'>
 
@@ -93,9 +100,9 @@ export type Log = {
   panel_id: string
   panel_code: string
   allowed: boolean
-  /** 0 tarjeta, 1 control RF, 2 botón de salida, 3 PIN, 4 remota, 5 prueba. */
-  source: 0 | 1 | 2 | 3 | 4 | 5
-  /** 0–11, ver `MOTIVOS`. */
+  /** 0 tarjeta, 1 control RF, 2 botón de salida, 3 PIN, 4 remota, 5 prueba, 6 llamada, 7 QR. */
+  source: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7
+  /** 0–17, ver `MOTIVOS`. */
   reason: number
   holder_id: string | null
   holder_name: string | null
@@ -106,4 +113,43 @@ export type Log = {
   device_id: number | null
   output_index: number | null
   output_alias: string | null
+}
+
+/** Operaciones de los endpoints `/batch` de access-core. */
+export type LoteOp = 'create' | 'update' | 'delete'
+
+export type LoteElemento<D> = { ref: string; op: LoteOp; id?: string; idempotency_key: string; data?: D }
+
+export type LoteResultado =
+  | { ref: string; ok: true; id: string; data?: unknown }
+  | { ref: string; ok: false; status: number; code: string; message: string }
+
+export type LoteRespuesta = { revision: number; results: LoteResultado[] }
+
+/** Máximo de elementos por lote que acepta access-core. */
+export const MAX_LOTE = 200
+
+/** Código QR de visita (OpenAPI `QrCode`). `valid_from`/`valid_until` en UTC; `code` es lo único que lleva la imagen. */
+export type QrCode = {
+  id: string
+  holder_id: string
+  holder_name: string
+  code: number
+  label: string
+  valid_from: string
+  valid_until: string
+  max_uses: number
+  status: 'pending' | 'active' | 'expired'
+  created_at: string
+  /** `cloud` o `panel:<código>`. */
+  origin: string
+}
+
+/** OpenAPI `QrCodeCreate`: fechas ISO 8601 con zona; `valid_until` posterior a `valid_from`. */
+export type QrCodeCrear = {
+  holder_id: string
+  label?: string
+  valid_from: string
+  valid_until: string
+  max_uses?: number
 }

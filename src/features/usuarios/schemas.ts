@@ -4,12 +4,16 @@ import { ROLES_FRACCIONAMIENTO } from '@/lib/constants'
 
 const rol = z.enum(ROLES_FRACCIONAMIENTO, { error: 'Selecciona un rol' })
 
+export const PASSWORD_MIN_USUARIO = 6
+
+export const passwordUsuarioSchema = z.string().min(PASSWORD_MIN_USUARIO, `Mínimo ${PASSWORD_MIN_USUARIO} caracteres`)
+
 const userName = z.string().trim().min(1, 'El nombre es obligatorio').transform(toTitleCase)
 
 export const nuevoUsuarioSchema = z.object({
   userName,
   email: z.string().trim().toLowerCase().pipe(z.email('Email inválido')),
-  password: z.string().min(6, 'Mínimo 6 caracteres'),
+  password: passwordUsuarioSchema,
   rol,
 })
 

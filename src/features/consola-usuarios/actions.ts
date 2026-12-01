@@ -7,8 +7,14 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { altaUsuario } from '@/features/usuarios/alta'
 import { mensajeAltaFallida } from '@/features/usuarios/mensaje-alta'
-import { MSG_NO_DESACTIVAR_PROPIO, MSG_USUARIO_CONSOLA_NO_EXISTE } from './messages'
-import { nuevoUsuarioConsolaSchema, passwordConsolaSchema, type NuevoUsuarioConsolaInput } from './schemas'
+import { MSG_NO_CAMBIAR_ROL_PROPIO, MSG_NO_DESACTIVAR_PROPIO, MSG_USUARIO_CONSOLA_NO_EXISTE } from './messages'
+import {
+  editarUsuarioConsolaSchema,
+  nuevoUsuarioConsolaSchema,
+  passwordConsolaSchema,
+  type EditarUsuarioConsolaInput,
+  type NuevoUsuarioConsolaInput,
+} from './schemas'
 
 const RUTA = '/admin/usuarios'
 
@@ -25,6 +31,27 @@ export async function crearUsuarioConsola(input: NuevoUsuarioConsolaInput): Prom
     const { nombre, email, password, rol } = parsed.data
     const r = await altaUsuario(createAdminClient(), { fraccionamientoId: null, rol, nombre, email, password })
     if (!r.ok) return fail(mensajeAltaFallida(r.motivo))
+    revalidatePath(RUTA)
+    return ok(undefined)
+  })
+}
+
+export async function actualizarUsuarioConsola(id: string, input: EditarUsuarioConsolaInput): Promise<ActionResult> {
+  return runSuperAdminEstrictoAction(async (yo) => {
+    const parsed = editarUsuarioConsolaSchema.safeParse(input)
+    if (!parsed.success) return fail(parsed.error.issues[0].message)
+    const { nombre, rol } = parsed.data
+    // RLS exige que el propio super admin conserve su rol; se avisa con un mensaje claro.
+    if (id === yo.id && rol !== 'super_admin') return fail(MSG_NO_CAMBIAR_ROL_PROPIO)
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from('perfiles')
+      .update({ nombre, rol })
+      .eq('id', id)
+      .is('fraccionamiento_id', null)
+      .select('id')
+    if (error) throw new Error(error.message)
+    if ((data ?? []).length === 0) return fail(MSG_USUARIO_CONSOLA_NO_EXISTE)
     revalidatePath(RUTA)
     return ok(undefined)
   })

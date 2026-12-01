@@ -20,6 +20,47 @@ Resumen de cómo se representa cada elemento de WEADMI en access-core. El diseñ
 - Disparo: tras cada cambio se intenta procesar de inmediato; además, el cron del hosting llama cada 5 minutos a `POST /api/sincronizacion/procesar` con `Authorization: Bearer <CRON_SECRET>`.
 - Pantalla: `/accesos` (administrador y tesorero) y pestaña Accesos de la consola.
 
+## Lotes
+
+El worker procesa cada fraccionamiento en vueltas y, dentro de cada vuelta, por etapas: **titulares** (`domicilio` crear/actualizar/borrar → `holders/batch`), **permisos** (`domicilio:asignar` agrupado: un `listarPerfiles` y un `PUT …/profiles/{id}/holders` por perfil que cambia), **tarjetas** (`cards/batch`), **controles** (`controls/batch`), **teléfonos** (`phones/batch`) e **individual** (`reconciliar`, `pin:*`).
+- Hasta 200 elementos por lote; un grupo de 1 tarea usa el endpoint individual. `ref` = id de la tarea.
+- Cada elemento usa la misma llave de idempotencia que la llamada individual (comparten espacio de llaves); el PUT agrupado usa `asignar:{perfilId}:{sha256 de holder_ids ordenados}`.
+- Una tarea no se adelanta a otra pendiente anterior de su domicilio que vaya en una etapa posterior.
+- `limite` cuenta llamadas a access-core (un lote = 1). Un 429 de la llamada completa detiene la corrida; un 429 de un solo elemento reprograma solo esa tarea.
+
+## Teléfonos (abrir llamando)
+
+- **Origen:** `telefonos_acceso` refleja el teléfono de cada residente, con o sin app.
+  - Solo entran números de 10 dígitos de domicilios cuyo tipo de cuota incluya el medio `telefono`.
+  - Se respeta el tope de residentes del domicilio.
+  - No hay alta manual. Las filas manuales anteriores (`residente_id` null) se conservan y solo se pueden borrar.
+- **Mapeo a access-core:**
+  - `telefono` → `number`.
+  - El titular del domicilio → `holder_id`.
+  - El nombre del residente → `description`.
+  - El id externo se guarda en `telefonos_acceso.telefono_id`.
+- **Cuándo se encolan tareas:**
+  - Al crear, editar o borrar un residente.
+  - Al cambiar el tipo de cuota de un domicilio, o los medios del tipo de cuota.
+  - Al borrar un domicilio, que también encola `telefono:borrar` de sus números antes de `domicilio:borrar`.
+- **Errores:**
+  - 409 `conflict` (número ya registrado en la instalación) queda en error sin reintento y no bloquea las demás tareas.
+  - Un 404 en `telefono:borrar` se da por hecho.
+
 ## Seguridad
 
 `ACCESS_CORE_API_KEY` actúa como admin de todas las instalaciones de su tenant: solo se usa en el servidor y nunca lleva prefijo `NEXT_PUBLIC_`. La consola no muestra el estado de pago: la asignación de perfil se presenta como "Actualizar acceso".
+
+## Códigos QR de visitas
+
+- **Sin copia local:** WEADMI no guarda los QR. La app llama a `/api/app/domicilios/{id}/qr` y el servidor consulta access-core al momento.
+- **Quién y para qué:** cualquier residente con app del domicilio puede listar, crear y revocar pases. Los pases quedan a nombre del titular del domicilio (`holder_id` = `domicilios.titular_id`).
+- **Crear:** se permite solo si se cumplen las tres condiciones:
+  - el tipo de cuota incluye el medio `qr`;
+  - el domicilio no está inactivo (`moroso_efectivo` falso);
+  - hay instalación y titular.
+- **Revocar:** siempre se permite. Antes se confirma con `GET /qr-codes/{id}` que el pase sea del titular del domicilio.
+- **Idempotencia:**
+  - al crear, la llave es `qr:{domicilioId}:{X-Idempotency-Key}`, que la app genera una vez por formulario;
+  - al revocar, es `qr-revocar:{domicilioId}:{qrId}`.
+- **Imagen:** el QR lleva `String(code)` en texto plano y la imagen la genera la app.
