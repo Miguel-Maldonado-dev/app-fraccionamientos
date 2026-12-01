@@ -19,6 +19,8 @@ vi.mock('@/lib/auth/require-role', async (importOriginal) => ({
 vi.mock('@/lib/access-core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/access-core')>()),
   crearTitular: vi.fn(),
+  obtenerTitular: vi.fn(),
+  borrarTitular: vi.fn(),
   listarPerfiles: vi.fn(),
   asignarTitulares: vi.fn(),
 }))
@@ -56,18 +58,42 @@ describe('crearTitularVigilancia', () => {
     expect(api.crearTitular).toHaveBeenCalledWith(
       'inst',
       { kind: 'persona', name: 'Vigilancia WEADMI' },
-      'titular-vigilancia:5:inst',
+      expect.stringMatching(/^titular-vigilancia:5:inst:[0-9a-f-]{36}$/),
     )
     expect(callsOf(update, 'update')[0].args).toEqual([{ titular_vigilancia_id: 't-1' }])
     expect(callsOf(update, 'is')[0].args).toEqual(['titular_vigilancia_id', null])
   })
 
-  test('idempotente: si ya hay titular no llama a access-core', async () => {
+  test('idempotente: si ya hay titular y existe en access-core no crea otro', async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({ fraccionamientos: fakeQuery({ data: fila({ titular_vigilancia_id: 't-0' }) }) }) as never,
     )
+    vi.mocked(api.obtenerTitular).mockResolvedValue({ id: 't-0' })
     expect(await crearTitularVigilancia(5)).toEqual({ ok: true, data: { id: 't-0' } })
+    expect(api.obtenerTitular).toHaveBeenCalledWith('inst', 't-0')
     expect(api.crearTitular).not.toHaveBeenCalled()
+  })
+
+  test('si el titular guardado ya no existe en access-core (404), lo limpia y crea otro', async () => {
+    const lectura = fakeQuery({ data: fila({ titular_vigilancia_id: 't-viejo', perfil_vigilancia_id: 'p-1' }) })
+    const limpiar = fakeQuery({ data: null })
+    const update = fakeQuery({ data: [{ titular_vigilancia_id: 't-nuevo' }] })
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ fraccionamientos: [lectura, limpiar, update] }) as never)
+    vi.mocked(api.obtenerTitular).mockRejectedValue(new api.AccessCoreError(404, 'not_found', 'No existe'))
+    vi.mocked(api.crearTitular).mockResolvedValue({ id: 't-nuevo' })
+    expect(await crearTitularVigilancia(5)).toEqual({ ok: true, data: { id: 't-nuevo' } })
+    expect(callsOf(limpiar, 'update')[0].args).toEqual([{ titular_vigilancia_id: null, perfil_vigilancia_id: null }])
+    expect(api.crearTitular).toHaveBeenCalledTimes(1)
+  })
+
+  test('si otro intento guardó primero, borra en access-core el titular sobrante', async () => {
+    const lectura = fakeQuery({ data: fila() })
+    const update = fakeQuery({ data: [] })
+    const releer = fakeQuery({ data: fila({ titular_vigilancia_id: 't-otro' }) })
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ fraccionamientos: [lectura, update, releer] }) as never)
+    vi.mocked(api.crearTitular).mockResolvedValue({ id: 't-sobra' })
+    expect(await crearTitularVigilancia(5)).toEqual({ ok: true, data: { id: 't-otro' } })
+    expect(api.borrarTitular).toHaveBeenCalledWith('inst', 't-sobra', 'titular-vigilancia-sobrante:t-sobra')
   })
 
   test('sin instalación no llama a access-core', async () => {

@@ -7,6 +7,10 @@ const base = (instalacionId: string) => `/installations/${instalacionId}/holders
 export const crearTitular = (instalacionId: string, cuerpo: TitularCrear, idempotencyKey: string) =>
   llamar<{ id: string }>('POST', base(instalacionId), { cuerpo, idempotencyKey })
 
+/** Lee un titular; 404 (`AccessCoreError`) si ya no existe en la instalación. */
+export const obtenerTitular = (instalacionId: string, id: string) =>
+  llamar<{ id: string }>('GET', `${base(instalacionId)}/${id}`)
+
 export const editarTitular = (instalacionId: string, id: string, cuerpo: TitularEditar, idempotencyKey: string) =>
   llamar<{ id: string }>('PATCH', `${base(instalacionId)}/${id}`, { cuerpo, idempotencyKey })
 

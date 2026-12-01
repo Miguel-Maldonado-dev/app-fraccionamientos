@@ -39,14 +39,31 @@ export async function crearTitularVigilancia(fraccionamientoId: number): Promise
     const supabase = await createClient()
     const f = await getConfigVigilanciaDb(supabase, fraccionamientoId)
     if (!f) return fail(MSG_NO_EXISTE)
-    if (f.titular_vigilancia_id) return ok({ id: f.titular_vigilancia_id })
     if (!f.instalacion_id) return fail(MSG_SIN_INSTALACION)
+    if (f.titular_vigilancia_id) {
+      // Si el titular guardado ya no existe en access-core (lo borraron allá), se limpia y se crea otro.
+      try {
+        await api.obtenerTitular(f.instalacion_id, f.titular_vigilancia_id)
+        return ok({ id: f.titular_vigilancia_id })
+      } catch (e) {
+        if (!(e instanceof api.AccessCoreError && e.status === 404)) return errorApi(e)
+      }
+      const { error: errLimpiar } = await supabase
+        .from('fraccionamientos')
+        .update({ titular_vigilancia_id: null, perfil_vigilancia_id: null })
+        .eq('id', fraccionamientoId)
+        .eq('titular_vigilancia_id', f.titular_vigilancia_id)
+      if (errLimpiar) throw new Error(errLimpiar.message)
+    }
     let id: string
     try {
+      // Llave por intento: una llave fija por fraccionamiento hacía que access-core devolviera (24 h) el
+      // titular de una creación anterior aunque ya se hubiera borrado. Los duplicados por doble clic se
+      // evitan con la actualización condicional de abajo y la compensación.
       const r = await api.crearTitular(
         f.instalacion_id,
         { kind: 'persona', name: NOMBRE_TITULAR_VIGILANCIA },
-        `titular-vigilancia:${fraccionamientoId}:${f.instalacion_id}`,
+        `titular-vigilancia:${fraccionamientoId}:${f.instalacion_id}:${crypto.randomUUID()}`,
       )
       id = r.id
     } catch (e) {
@@ -62,6 +79,12 @@ export async function crearTitularVigilancia(fraccionamientoId: number): Promise
     if (error) throw new Error(error.message)
     revalidar(fraccionamientoId)
     if (!data?.length) {
+      // Otro intento guardó primero: se borra en access-core el titular que este intento creó de más.
+      try {
+        await api.borrarTitular(f.instalacion_id, id, `titular-vigilancia-sobrante:${id}`)
+      } catch (e) {
+        console.error(`No se pudo borrar el titular de vigilancia sobrante ${id}`, e)
+      }
       const actual = await getConfigVigilanciaDb(supabase, fraccionamientoId)
       if (!actual?.titular_vigilancia_id) return fail(MSG_NO_EXISTE)
       return ok({ id: actual.titular_vigilancia_id })
