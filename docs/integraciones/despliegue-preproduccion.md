@@ -18,7 +18,7 @@ En *Authentication → URL Configuration*:
 
 ## 3. Vercel: proyecto web (raíz del repositorio)
 - Framework: Next.js. Rama de preproducción: `develop`.
-- `vercel.json` ya define el cron que procesa la cola de sincronización cada 5 minutos (`/api/sincronizacion/procesar`). Vercel manda `Authorization: Bearer $CRON_SECRET` automáticamente.
+- `vercel.json` define el cron que procesa la cola de sincronización una vez al día (06:00 en Chihuahua, por el límite del plan Hobby) (`/api/sincronizacion/procesar`). Vercel manda `Authorization: Bearer $CRON_SECRET` automáticamente.
   - En el plan **Hobby**, Vercel solo permite crons una vez al día. Para cada 5 minutos se necesita **Pro**. En Hobby, cambia `schedule` a `"0 12 * * *"` o usa un cron externo que llame a la ruta con el encabezado.
 - Tiempos máximos: la sincronización hasta 300 s y el webhook de Stripe 60 s (se declaran con `maxDuration` en cada ruta).
 
