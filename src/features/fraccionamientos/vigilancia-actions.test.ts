@@ -79,7 +79,7 @@ describe('crearTitularVigilancia', () => {
     const limpiar = fakeQuery({ data: null })
     const update = fakeQuery({ data: [{ titular_vigilancia_id: 't-nuevo' }] })
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({ fraccionamientos: [lectura, limpiar, update] }) as never)
-    vi.mocked(api.obtenerTitular).mockRejectedValue(new api.AccessCoreError(404, 'not_found', 'No existe'))
+    vi.mocked(api.obtenerTitular).mockRejectedValueOnce(new api.AccessCoreError(404, 'not_found', 'No existe'))
     vi.mocked(api.crearTitular).mockResolvedValue({ id: 't-nuevo' })
     expect(await crearTitularVigilancia(5)).toEqual({ ok: true, data: { id: 't-nuevo' } })
     expect(callsOf(limpiar, 'update')[0].args).toEqual([{ titular_vigilancia_id: null, perfil_vigilancia_id: null }])
@@ -195,6 +195,13 @@ describe('guardarPerfilVigilancia', () => {
 })
 
 describe('estadoVigilancia', () => {
+  test('titular guardado que ya no existe en access-core: titular-perdido', async () => {
+    const noExiste = new api.AccessCoreError(404, 'not_found', 'No existe')
+    vi.mocked(api.obtenerTitular).mockRejectedValueOnce(noExiste).mockRejectedValueOnce(noExiste)
+    expect(await estadoVigilancia('inst', 't', 'p')).toBe('titular-perdido')
+    expect(await estadoVigilancia('inst', 't', null)).toBe('titular-perdido')
+  })
+
   test('sin titular o perfil: sin configurar, sin llamar a access-core', async () => {
     expect(await estadoVigilancia('inst', null, 'p')).toBe('sin-configurar')
     expect(await estadoVigilancia('inst', 't', null)).toBe('sin-configurar')

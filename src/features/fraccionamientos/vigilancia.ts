@@ -5,7 +5,8 @@ import type { Database } from '@/lib/supabase/database.types'
 
 export const NOMBRE_TITULAR_VIGILANCIA = 'Vigilancia WEADMI'
 
-export type EstadoVigilancia = 'sin-configurar' | 'listo' | 'error'
+/** `titular-perdido`: hay id guardado pero el titular ya no existe en access-core (hay que recrearlo). */
+export type EstadoVigilancia = 'sin-configurar' | 'listo' | 'error' | 'titular-perdido'
 
 export type ConfigVigilancia = {
   titularId: string | null
@@ -32,7 +33,15 @@ export async function estadoVigilancia(
   titularId: string | null,
   perfilId: string | null,
 ): Promise<EstadoVigilancia> {
-  if (!instalacionId || !titularId || !perfilId) return 'sin-configurar'
+  if (!instalacionId || !titularId) return 'sin-configurar'
+  try {
+    await api.obtenerTitular(instalacionId, titularId)
+  } catch (e) {
+    if (e instanceof api.AccessCoreError && e.status === 404) return 'titular-perdido'
+    console.error(e)
+    return 'error'
+  }
+  if (!perfilId) return 'sin-configurar'
   try {
     const perfiles = await api.listarPerfiles(instalacionId)
     const con = perfiles.filter((p) => p.holder_ids.includes(titularId)).map((p) => p.id)

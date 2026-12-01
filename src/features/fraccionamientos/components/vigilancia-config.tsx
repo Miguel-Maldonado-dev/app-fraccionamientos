@@ -13,15 +13,16 @@ import type { ActionResult } from '@/lib/action-result'
 import type { SalidaOpcion } from '../access-core'
 import { NOMBRE_SALIDA_MAX, type SalidaVigilancia } from '../vigilancia-salidas'
 
-export type EstadoVigilanciaUi = 'sin-configurar' | 'listo' | 'error'
+export type EstadoVigilanciaUi = 'sin-configurar' | 'listo' | 'error' | 'titular-perdido'
 
 const ETIQUETA: Record<EstadoVigilanciaUi, string> = {
   'sin-configurar': 'Sin configurar',
   listo: 'Listo',
   error: 'Error de sincronización',
+  'titular-perdido': 'El titular ya no existe en access-core',
 }
 
-const VARIANTE = { 'sin-configurar': 'neutral', listo: 'success', error: 'danger' } as const
+const VARIANTE = { 'sin-configurar': 'neutral', listo: 'success', error: 'danger', 'titular-perdido': 'danger' } as const
 
 /** Consola: titular "Vigilancia WEADMI" y el permiso con el que abre desde caseta. */
 export function VigilanciaConfig({
@@ -61,11 +62,12 @@ export function VigilanciaConfig({
       <p className="text-sm">
         Estado: <Badge variant={VARIANTE[estado]}>{ETIQUETA[estado]}</Badge>
       </p>
-      {titularId ? (
+      {titularId && estado !== 'titular-perdido' ? (
         <p className="text-sm text-secondary-foreground">Titular: Vigilancia WEADMI</p>
       ) : (
+        // Sin titular, o el guardado ya no existe en access-core: la acción detecta el 404 y crea otro.
         <Button type="button" onClick={() => correr('crear', crear, 'Titular de vigilancia creado')} loading={ocupado === 'crear'}>
-          Crear titular de vigilancia
+          {titularId ? 'Volver a crear titular de vigilancia' : 'Crear titular de vigilancia'}
         </Button>
       )}
       {perfiles === null ? (
