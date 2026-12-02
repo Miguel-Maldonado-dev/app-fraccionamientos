@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ROLES } from '@/lib/constants'
 import type { Database } from '@/lib/supabase/database.types'
+import { leerTodo } from '@/lib/supabase/leer-todo'
 import type { Views } from '@/lib/supabase/types'
 
 export async function listUsuariosReporte(
@@ -19,29 +20,39 @@ export async function listPagosPorUsuario(
   supabase: SupabaseClient<Database>,
   f: { userId: string; inicio: string; fin: string },
 ): Promise<Views<'reporte_pagos_detalle'>[]> {
-  const { data, error } = await supabase
-    .from('reporte_pagos_detalle')
-    .select('*')
-    .eq('user_id', f.userId)
-    .gte('fecha_pago', f.inicio)
-    .lte('fecha_pago', f.fin)
-    .order('id', { ascending: false })
-  if (error) throw new Error(`No se pudieron leer los pagos: ${error.message}`)
-  return data ?? []
+  try {
+    return await leerTodo((a, b) =>
+      supabase
+        .from('reporte_pagos_detalle')
+        .select('*')
+        .eq('user_id', f.userId)
+        .gte('fecha_pago', f.inicio)
+        .lte('fecha_pago', f.fin)
+        .order('id', { ascending: false })
+        .range(a, b),
+    )
+  } catch (e) {
+    throw new Error(`No se pudieron leer los pagos: ${(e as Error).message}`)
+  }
 }
 
 export async function listPagosEnLinea(
   supabase: SupabaseClient<Database>,
   f: { inicio: string; fin: string },
 ): Promise<Views<'reporte_pagos_en_linea'>[]> {
-  const { data, error } = await supabase
-    .from('reporte_pagos_en_linea')
-    .select('*')
-    .gte('fecha_pago', f.inicio)
-    .lte('fecha_pago', f.fin)
-    .order('fecha_pago', { ascending: false })
-    .order('intento_id', { ascending: false })
-    .order('pago_id', { ascending: true })
-  if (error) throw new Error(`No se pudieron leer los pagos en línea: ${error.message}`)
-  return data ?? []
+  try {
+    return await leerTodo((a, b) =>
+      supabase
+        .from('reporte_pagos_en_linea')
+        .select('*')
+        .gte('fecha_pago', f.inicio)
+        .lte('fecha_pago', f.fin)
+        .order('fecha_pago', { ascending: false })
+        .order('intento_id', { ascending: false })
+        .order('pago_id', { ascending: true })
+        .range(a, b),
+    )
+  } catch (e) {
+    throw new Error(`No se pudieron leer los pagos en línea: ${(e as Error).message}`)
+  }
 }

@@ -2,13 +2,14 @@ import { TIPO_MOVIMIENTO } from '@/lib/constants'
 import { MESES } from '@/lib/months'
 import type { Views } from '@/lib/supabase/types'
 import { movimientosMetrics } from '../components/movimientos-filters'
+import type { FiltrosMovimientos } from '../filtros'
 
 type Movimiento = Views<'movimientos_info'>
 
 /** Una fila exportada: mismas columnas que la tabla. Los egresos van en negativo, como el "- $" de pantalla. */
 export type FilaExport = { tipo: string; descripcion: string; importe: number; fecha: string }
 
-export type FiltrosMovimientos = { query: string; anio: number | null; mes: number | null; tipo: number | null }
+export type { FiltrosMovimientos } from '../filtros'
 
 export type MetaExport = {
   filtros: string

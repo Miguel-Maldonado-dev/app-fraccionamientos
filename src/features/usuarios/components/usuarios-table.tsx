@@ -81,6 +81,8 @@ export function UsuariosTable({
       getRowKey={(r) => r.id ?? r.email ?? ''}
       emptyTitle="Sin usuarios"
       emptyDescription="No hay usuarios para mostrar."
+      // Las filas ya vienen paginadas del servidor (`buscar_usuarios`).
+      paginacionLocal={false}
     />
   )
 }

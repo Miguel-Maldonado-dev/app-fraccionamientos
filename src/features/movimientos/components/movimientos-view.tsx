@@ -1,18 +1,20 @@
 'use client'
 
-import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Calendar, FileText, Landmark } from 'lucide-react'
 import { FilterBar } from '@/components/filter-bar'
 import { LabeledSelect } from '@/components/labeled-select'
 import { MetricStrip } from '@/components/metric-strip'
+import { Paginador } from '@/components/paginador'
 import { SearchInput } from '@/components/search-input'
 import { Card } from '@/components/ui/card'
 import { TIPO_MOVIMIENTO } from '@/lib/constants'
 import { formatMoney } from '@/lib/format'
 import { MESES } from '@/lib/months'
+import type { Pagina } from '@/lib/supabase/paginar'
 import type { Views } from '@/lib/supabase/types'
-import { useDebouncedValue } from '@/lib/use-debounced-value'
-import { aniosDisponibles, filterMovimientos, movimientosMetrics } from './movimientos-filters'
+import { useBusquedaUrl, useParametrosUrl } from '@/lib/use-parametros-url'
+import type { FiltrosMovimientos } from '../filtros'
+import type { ResumenMovimientos } from '../queries'
 import { ExportarMovimientos } from './exportar-movimientos'
 import { MovimientosTable } from './movimientos-table'
 
@@ -22,30 +24,26 @@ const TIPO_OPTIONS = [
   { value: String(TIPO_MOVIMIENTO.EGRESO), label: 'Egreso' },
 ]
 
+/** Lista paginada en el servidor: filtros y búsqueda viven en la URL; los totales vienen de SQL. */
 export function MovimientosView({
-  rows,
+  pagina,
+  resumen,
+  anios,
+  filtros,
   saldo,
   fraccionamientoNombre,
 }: {
-  rows: Views<'movimientos_info'>[]
+  pagina: Pagina<Views<'movimientos_info'>>
+  resumen: ResumenMovimientos
+  anios: number[]
+  filtros: FiltrosMovimientos
   saldo: number | null
   fraccionamientoNombre: string
 }) {
-  const [query, setQuery] = useState('')
-  const debouncedQuery = useDebouncedValue(query, 300)
-  const [anio, setAnio] = useState<number | null>(null)
-  const [mes, setMes] = useState<number | null>(null)
-  const [tipo, setTipo] = useState<number | null>(null)
-
-  const anioOptions = useMemo(
-    () => aniosDisponibles(rows).map((a) => ({ value: String(a), label: String(a) })),
-    [rows],
-  )
-  const filtradas = useMemo(
-    () => filterMovimientos(rows, { query: debouncedQuery, anio, mes, tipo }),
-    [rows, debouncedQuery, anio, mes, tipo],
-  )
-  const m = useMemo(() => movimientosMetrics(filtradas), [filtradas])
+  const { actualizar } = useParametrosUrl()
+  const { texto, setTexto } = useBusquedaUrl()
+  const anioOptions = anios.map((a) => ({ value: String(a), label: String(a) }))
+  const m = resumen
 
   return (
     <div className="space-y-6">
@@ -60,22 +58,20 @@ export function MovimientosView({
       <FilterBar
         actions={
           <ExportarMovimientos
-            rows={filtradas}
-            filtros={{ query: debouncedQuery, anio, mes, tipo }}
+            total={resumen.total}
+            filtros={filtros}
             fraccionamientoNombre={fraccionamientoNombre}
           />
         }
         onClear={() => {
-          setQuery('')
-          setAnio(null)
-          setMes(null)
-          setTipo(null)
+          setTexto('')
+          actualizar({ q: null, anio: null, mes: null, tipo: null })
         }}
       >
         <SearchInput
           id="mov-q"
-          value={query}
-          onChange={setQuery}
+          value={texto}
+          onChange={setTexto}
           placeholder="Buscar por referencia o descripción..."
         />
         <LabeledSelect
@@ -83,8 +79,8 @@ export function MovimientosView({
           label="Año"
           icon={Calendar}
           allLabel="Todos"
-          value={anio === null ? null : String(anio)}
-          onChange={(v) => setAnio(v === null ? null : Number(v))}
+          value={filtros.anio === null ? null : String(filtros.anio)}
+          onChange={(v) => actualizar({ anio: v })}
           options={anioOptions}
         />
         <LabeledSelect
@@ -92,8 +88,8 @@ export function MovimientosView({
           label="Mes"
           icon={Calendar}
           allLabel="Todos"
-          value={mes === null ? null : String(mes)}
-          onChange={(v) => setMes(v === null ? null : Number(v))}
+          value={filtros.mes === null ? null : String(filtros.mes)}
+          onChange={(v) => actualizar({ mes: v })}
           options={MES_OPTIONS}
         />
         <LabeledSelect
@@ -101,14 +97,15 @@ export function MovimientosView({
           label="Tipo"
           icon={ArrowUpDown}
           allLabel="Todos"
-          value={tipo === null ? null : String(tipo)}
-          onChange={(v) => setTipo(v === null ? null : Number(v))}
+          value={filtros.tipo === null ? null : String(filtros.tipo)}
+          onChange={(v) => actualizar({ tipo: v })}
           options={TIPO_OPTIONS}
         />
       </FilterBar>
       <Card className="p-0">
-        <MovimientosTable rows={filtradas} />
+        <MovimientosTable rows={pagina.filas} />
       </Card>
+      <Paginador pagina={pagina.pagina} paginas={pagina.paginas} total={pagina.total} />
     </div>
   )
 }

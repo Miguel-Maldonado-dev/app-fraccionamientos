@@ -21,6 +21,7 @@ export function SearchableSelect({
   allowClear,
   id,
   'aria-labelledby': ariaLabelledby,
+  onSearch,
 }: {
   options: { value: string; label: string }[]
   value: string | null
@@ -30,8 +31,11 @@ export function SearchableSelect({
   allowClear?: boolean
   id?: string
   'aria-labelledby'?: string
+  /** Búsqueda en el servidor: el texto se entrega aquí y `options` ya llega filtrado. */
+  onSearch?: (texto: string) => void
 }) {
   const [open, setOpen] = useState(false)
+  const [busqueda, setBusqueda] = useState('')
   const selected = options.find((o) => o.value === value)
 
   return (
@@ -55,11 +59,23 @@ export function SearchableSelect({
         </PopoverTrigger>
         <PopoverContent className="w-(--radix-popover-trigger-width) rounded-lg p-0 shadow-elevated" align="start">
           <Command
+            shouldFilter={!onSearch}
             filter={(itemValue, search) =>
               itemValue.toLowerCase().includes(search.toLowerCase()) ? 1 : 0
             }
           >
-            <CommandInput placeholder="Buscar..." />
+            {onSearch ? (
+              <CommandInput
+                placeholder="Buscar..."
+                value={busqueda}
+                onValueChange={(t) => {
+                  setBusqueda(t)
+                  onSearch(t)
+                }}
+              />
+            ) : (
+              <CommandInput placeholder="Buscar..." />
+            )}
             <CommandList>
               <CommandEmpty>Sin resultados</CommandEmpty>
               {options.map((o) => (

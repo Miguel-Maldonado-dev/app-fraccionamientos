@@ -6,9 +6,15 @@ vi.mock('@/lib/auth/tenant-context', () => ({ getCurrentUser: () => getCurrentUs
 const createClient = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/supabase/server', () => ({ createClient: () => createClient() }))
 const getResumenFinanciero = vi.hoisted(() => vi.fn())
-vi.mock('@/features/dashboard/queries', () => ({ getResumenFinanciero: (...a: unknown[]) => getResumenFinanciero(...a) }))
-vi.mock('@/features/domicilios/queries', () => ({ listDomicilios: vi.fn() }))
-vi.mock('@/features/movimientos/queries', () => ({ listMovimientos: vi.fn() }))
+const contarEstadoCuotas = vi.hoisted(() => vi.fn())
+vi.mock('@/features/dashboard/queries', () => ({
+  getResumenFinanciero: (...a: unknown[]) => getResumenFinanciero(...a),
+  contarEstadoCuotas: (...a: unknown[]) => contarEstadoCuotas(...a),
+}))
+const listUltimosMovimientos = vi.hoisted(() => vi.fn())
+vi.mock('@/features/movimientos/queries', () => ({
+  listUltimosMovimientos: (...a: unknown[]) => listUltimosMovimientos(...a),
+}))
 const listAperturasVigilancia = vi.hoisted(() => vi.fn())
 const pasesQrVigentesHoy = vi.hoisted(() => vi.fn())
 vi.mock('@/features/vigilancia/queries', () => ({
@@ -64,5 +70,20 @@ describe('Inicio de vigilancia', () => {
     render(await DashboardPage())
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudieron consultar los pases')
     expect(screen.getByText('Acceso 1')).toBeInTheDocument()
+  })
+})
+
+describe('Inicio financiero', () => {
+  it('pide solo 5 movimientos y cuenta unidades y morosos en SQL, sin leer los domicilios', async () => {
+    getCurrentUser.mockResolvedValue({ id: 'u2', roleName: 'administrador', isActive: true, fraccionamientoId: 5 })
+    const supabase = {}
+    createClient.mockResolvedValue(supabase)
+    getResumenFinanciero.mockResolvedValue(null)
+    listUltimosMovimientos.mockResolvedValue([])
+    contarEstadoCuotas.mockResolvedValue({ alCorriente: 1180, morosos: 20, total: 1200 })
+    render(await DashboardPage())
+    expect(listUltimosMovimientos).toHaveBeenCalledWith(supabase, 5)
+    expect(contarEstadoCuotas).toHaveBeenCalledWith(supabase)
+    expect(screen.getAllByText('1200').length).toBeGreaterThan(0)
   })
 })

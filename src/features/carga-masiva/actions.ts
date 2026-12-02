@@ -18,7 +18,8 @@ import { instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import { leerArchivo } from './archivo'
 import { generarPassword } from './password'
-import { construirSnapshot, leerTodo, telefonosConCuenta } from './snapshot'
+import { leerTodo } from '@/lib/supabase/leer-todo'
+import { construirSnapshot, telefonosConCuenta } from './snapshot'
 import {
   claveControl,
   normalizarDireccion,

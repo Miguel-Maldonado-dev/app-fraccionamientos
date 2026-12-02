@@ -174,14 +174,14 @@ describe('detalle de fraccionamiento', () => {
     obtenerCuentaStripe.mockReset().mockResolvedValue(null)
     listPagosPorRevisar.mockReset().mockResolvedValue([])
     sincronizarCuentaStripe.mockReset().mockResolvedValue(true)
-    listUsuarios.mockReset().mockResolvedValue([usuario])
+    listUsuarios.mockReset().mockResolvedValue({ filas: [usuario], total: 1, pagina: 1, paginas: 1 })
     listDomiciliosConsola.mockReset().mockResolvedValue([domicilio])
     listTiposCuotaConsola.mockReset().mockResolvedValue([concepto])
     listarInstalacionesDisponibles.mockReset().mockResolvedValue([])
     listarSalidasDe.mockReset().mockResolvedValue([])
     listSalidasVigilancia.mockReset().mockResolvedValue([])
     listMedios.mockReset().mockResolvedValue(['tarjeta'])
-    listTareasAbiertas.mockReset().mockResolvedValue([])
+    listTareasAbiertas.mockReset().mockResolvedValue({ filas: [], total: 0, pagina: 1, paginas: 1 })
     listBotones.mockReset().mockResolvedValue([])
     listBotonesApp.mockReset().mockResolvedValue([])
     listarSalidasApp.mockReset().mockResolvedValue([])
@@ -214,7 +214,7 @@ describe('detalle de fraccionamiento', () => {
     expect(screen.getByRole('button', { name: 'Editar fraccionamiento' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Nuevo usuario/i })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Usuarios' })).toHaveAttribute('aria-selected', 'true')
-    expect(listUsuarios).toHaveBeenCalledWith({}, true, 5)
+    expect(listUsuarios).toHaveBeenCalledWith({}, { activos: true, q: '', fraccionamientoId: 5 }, 1)
     expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Editar usuario' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Restablecer contraseña de/ })).toBeInTheDocument()
@@ -222,7 +222,7 @@ describe('detalle de fraccionamiento', () => {
 
   it('estado=inactivos lee los inactivos', async () => {
     render(await FraccionamientoPage(props('5', { tab: 'usuarios', estado: 'inactivos' })))
-    expect(listUsuarios).toHaveBeenCalledWith({}, false, 5)
+    expect(listUsuarios).toHaveBeenCalledWith({}, { activos: false, q: '', fraccionamientoId: 5 }, 1)
   })
 
   it('por defecto abre Domicilios del fraccionamiento, sin estatus y con enlaces de consola', async () => {
@@ -399,7 +399,7 @@ describe('detalle de fraccionamiento', () => {
     getFraccionamiento.mockResolvedValue({ ...fracc, instalacionId: 'i-1', instalacionNombre: 'Norte' })
     render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'sincronizacion' })))
     expect(screen.getByRole('button', { name: 'Procesar ahora' })).toBeInTheDocument()
-    expect(listTareasAbiertas).toHaveBeenCalledWith(expect.anything(), 5, { consola: true })
+    expect(listTareasAbiertas).toHaveBeenCalledWith(expect.anything(), 5, { consola: true, estado: null, pagina: 1 })
     expect(screen.queryByText('Medios habilitados')).not.toBeInTheDocument()
     expect(listarSalidasDe).not.toHaveBeenCalled()
   })
@@ -411,9 +411,14 @@ describe('detalle de fraccionamiento', () => {
 
   it('pestaña accesos no revela el pago: asignar se muestra genérico', async () => {
     getFraccionamiento.mockResolvedValue({ ...fracc, instalacionId: 'i-1', instalacionNombre: 'Norte' })
-    listTareasAbiertas.mockResolvedValue([
-      { id: 't', domicilio_id: 1, entidad: 'domicilio', operacion: 'asignar', estado: 'pendiente', intentos: 0, ultimo_error: null, direccion: 'Calle 1' },
-    ])
+    listTareasAbiertas.mockResolvedValue({
+      filas: [
+        { id: 't', domicilio_id: 1, entidad: 'domicilio', operacion: 'asignar', estado: 'pendiente', intentos: 0, ultimo_error: null, direccion: 'Calle 1' },
+      ],
+      total: 1,
+      pagina: 1,
+      paginas: 1,
+    })
     render(await FraccionamientoPage(props('5', { tab: 'accesos', vista: 'sincronizacion' })))
     expect(screen.getByText('Actualizar acceso')).toBeInTheDocument()
     expect(screen.queryByText('Asignar permiso')).not.toBeInTheDocument()

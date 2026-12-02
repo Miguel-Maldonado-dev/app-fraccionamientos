@@ -1,9 +1,10 @@
 'use client'
 
 import { Calendar, ListFilter } from 'lucide-react'
-import { usePathname, useRouter } from 'next/navigation'
 import { LabeledSelect } from '@/components/labeled-select'
+import { useParametrosUrl } from '@/lib/use-parametros-url'
 
+/** Año, mes y estatus en la URL (`?anio=&mes=&estatus=`); cada cambio regresa a la página 1. */
 export function PeriodoFilter({
   anios,
   meses,
@@ -11,7 +12,6 @@ export function PeriodoFilter({
   mes,
   estatus = null,
   estatusOptions = [],
-  onEstatusChange,
 }: {
   anios: number[]
   meses: { id: number; name: string }[]
@@ -19,14 +19,8 @@ export function PeriodoFilter({
   mes: number
   estatus?: string | null
   estatusOptions?: string[]
-  onEstatusChange?: (estatus: string | null) => void
 }) {
-  const router = useRouter()
-  const pathname = usePathname()
-
-  function go(a: number, m: number) {
-    router.replace(`${pathname}?anio=${a}&mes=${m}`)
-  }
+  const { actualizar } = useParametrosUrl()
 
   return (
     <>
@@ -35,7 +29,7 @@ export function PeriodoFilter({
         label="Año"
         icon={Calendar}
         value={String(anio)}
-        onChange={(v) => v && go(Number(v), mes)}
+        onChange={(v) => v && actualizar({ anio: v, mes: String(mes) })}
         options={anios.map((a) => ({ value: String(a), label: String(a) }))}
       />
       <LabeledSelect
@@ -43,7 +37,7 @@ export function PeriodoFilter({
         label="Mes"
         icon={Calendar}
         value={String(mes)}
-        onChange={(v) => v && go(anio, Number(v))}
+        onChange={(v) => v && actualizar({ anio: String(anio), mes: v })}
         options={meses.map((m) => ({ value: String(m.id), label: m.name }))}
       />
       <LabeledSelect
@@ -52,7 +46,7 @@ export function PeriodoFilter({
         icon={ListFilter}
         allLabel="Todos"
         value={estatus}
-        onChange={(v) => onEstatusChange?.(v)}
+        onChange={(v) => actualizar({ estatus: v })}
         options={estatusOptions.map((e) => ({ value: e, label: e }))}
       />
     </>

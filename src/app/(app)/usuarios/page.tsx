@@ -6,6 +6,8 @@ import { listUsuarios } from '@/features/usuarios/queries'
 import { getCurrentUser } from '@/lib/auth/tenant-context'
 import { AuthorizationError, requireRole } from '@/lib/auth/require-role'
 import { ROLES } from '@/lib/constants'
+import { textoParam } from '@/lib/parametros-url'
+import { numeroDePagina } from '@/lib/supabase/paginar'
 import { createClient } from '@/lib/supabase/server'
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
@@ -13,7 +15,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 export default async function UsuariosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ estado?: string | string[] }>
+  searchParams: Promise<{ estado?: string | string[]; q?: string | string[]; pagina?: string | string[] }>
 }) {
   try {
     await requireRole(ROLES.ADMINISTRADOR)
@@ -26,9 +28,13 @@ export default async function UsuariosPage({
   const estado = first(sp.estado) === 'inactivos' ? 'inactivos' : 'activos'
 
   const supabase = await createClient()
-  const [user, rows] = await Promise.all([
+  const [user, pagina] = await Promise.all([
     getCurrentUser(),
-    listUsuarios(supabase, estado === 'activos'),
+    listUsuarios(
+      supabase,
+      { activos: estado === 'activos', q: textoParam(sp.q) },
+      numeroDePagina(sp.pagina),
+    ),
   ])
 
   return (
@@ -39,7 +45,7 @@ export default async function UsuariosPage({
         breadcrumbs={[{ label: 'Usuarios' }]}
         actions={<AddUserDialog />}
       />
-      <UsuariosView rows={rows} currentUserId={user?.id ?? ''} estado={estado} />
+      <UsuariosView pagina={pagina} currentUserId={user?.id ?? ''} estado={estado} />
     </div>
   )
 }

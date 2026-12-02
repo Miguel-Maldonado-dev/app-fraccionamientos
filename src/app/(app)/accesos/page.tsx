@@ -7,7 +7,9 @@ import { vistaAccesos } from '@/features/registros-acceso/vistas'
 import { PanelSincronizacion } from '@/features/sincronizacion/components/panel-sincronizacion'
 import { procesarAhora, reintentarTarea } from '@/features/sincronizacion/actions'
 import { instalacionDe } from '@/features/sincronizacion/cola'
+import { estadoTareaParam } from '@/features/sincronizacion/filtros'
 import { listTareasAbiertas, resumenSincronizacion } from '@/features/sincronizacion/queries'
+import { numeroDePagina } from '@/lib/supabase/paginar'
 import { AuthorizationError, hasRole, requireRole } from '@/lib/auth/require-role'
 import { ROLES } from '@/lib/constants'
 import { createClient } from '@/lib/supabase/server'
@@ -47,17 +49,18 @@ async function bitacoraVigilancia(fid: number | null, vista: 'aperturas' | 'cons
   )
 }
 
-async function panelSincronizacion() {
+async function panelSincronizacion(sp: SearchParams) {
   const supabase = await createClient()
   const [instalacion, resumen, tareas] = await Promise.all([
     instalacionDe(supabase, null),
     resumenSincronizacion(supabase, null),
-    listTareasAbiertas(supabase, null),
+    listTareasAbiertas(supabase, null, { estado: estadoTareaParam(sp.estadoTarea), pagina: numeroDePagina(sp.pagina) }),
   ])
   return (
     <PanelSincronizacion
       resumen={resumen}
-      tareas={tareas}
+      tareas={tareas.filas}
+      paginacion={tareas}
       acciones={{ procesar: procesarAhora, reintentar: reintentarTarea }}
       tieneInstalacion={instalacion !== null}
     />
@@ -99,11 +102,11 @@ export default async function AccesosPage({ searchParams }: { searchParams: Prom
           ) : vista === 'aperturas' || vista === 'consultas' ? (
             await bitacoraVigilancia(user.fraccionamientoId, vista, sp)
           ) : (
-            await panelSincronizacion()
+            await panelSincronizacion(sp)
           )}
         </AccesosVistas>
       ) : (
-        await panelSincronizacion()
+        await panelSincronizacion(sp)
       )}
     </div>
   )

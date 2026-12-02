@@ -162,6 +162,7 @@ export function DataTable<T>({
   toolbar,
   rowHref,
   variante = 'pagina',
+  paginacionLocal = true,
 }: {
   columns: Column<T>[]
   rows: T[]
@@ -177,6 +178,8 @@ export function DataTable<T>({
   rowHref?: (row: T) => string | undefined
   /** `'tarjeta'`: encabezado redondeado con íconos, para tablas dentro de `SectionCard`. */
   variante?: 'pagina' | 'tarjeta'
+  /** `false`: la lista ya viene paginada del servidor; se muestran todas las filas y no hay pie de paginación. */
+  paginacionLocal?: boolean
 }) {
   const tarjeta = variante === 'tarjeta'
   const pageSizeId = useId()
@@ -193,14 +196,14 @@ export function DataTable<T>({
   }
 
   const sorted = useMemo(() => {
-    if (!sort) return rows
+    if (!sort || !paginacionLocal) return rows
     const getValue = columns.find((c) => c.key === sort.key)?.sortValue
     if (!getValue) return rows
     return rows
       .map((row) => ({ row, value: getValue(row) }))
       .sort((a, b) => compareValues(a.value, b.value, sort.dir))
       .map((entry) => entry.row)
-  }, [rows, columns, sort])
+  }, [rows, columns, sort, paginacionLocal])
 
   if (rows.length === 0) {
     return <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
@@ -208,7 +211,7 @@ export function DataTable<T>({
 
   const total = sorted.length
   // En celular se muestra la lista completa, sin paginación.
-  const efectivo = celular ? Math.max(total, 1) : size
+  const efectivo = celular || !paginacionLocal ? Math.max(total, 1) : size
   const totalPages = Math.max(1, Math.ceil(total / efectivo))
   const current = Math.min(page, totalPages)
   const start = (current - 1) * efectivo
@@ -217,6 +220,9 @@ export function DataTable<T>({
   const hasta = start + visible.length
   const isFirst = current <= 1
   const isLast = current >= totalPages
+
+  // Con paginación del servidor, ordenar solo reordenaría la página visible: sin orden por columna.
+  const ordenable = (c: Column<T>) => paginacionLocal && Boolean(c.sortValue)
 
   function toggleSort(key: string) {
     setSort((s) => {
@@ -251,9 +257,9 @@ export function DataTable<T>({
                   <TableHead
                     key={c.key}
                     className={cn(tarjeta && 'font-medium leading-none text-foreground', columnClass(c))}
-                    aria-sort={c.sortValue ? ariaSort(sort, c.key) : undefined}
+                    aria-sort={ordenable(c) ? ariaSort(sort, c.key) : undefined}
                   >
-                    {c.sortValue ? (
+                    {ordenable(c) ? (
                       <button
                         type="button"
                         onClick={() => toggleSort(c.key)}
@@ -293,6 +299,7 @@ export function DataTable<T>({
           </TableBody>
         </Table>
       </div>
+      {paginacionLocal ? (
       <div className="hidden flex-col gap-3 border-t border-border px-4 py-3 sm:flex md:flex-row md:items-center md:justify-between">
         <p className="text-[13px] text-muted-foreground">
           Mostrando {desde} a {hasta} de {total} {entityLabel}
@@ -378,6 +385,7 @@ export function DataTable<T>({
           </Button>
         </div>
       </div>
+      ) : null}
     </div>
   )
 }

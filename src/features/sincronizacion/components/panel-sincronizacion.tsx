@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import type { ActionResult } from '@/lib/action-result'
 import type { ResultadoProcesar } from '../actions'
 import type { Tarea } from '../tipos'
+import { FiltroEstadoTareas, PaginadorTareas, type PaginacionTareas } from './tareas-controles'
 import { TareasTabla } from './tareas-tabla'
 
 type Acciones = {
@@ -33,6 +34,7 @@ export function PanelSincronizacion({
   tieneInstalacion,
   mensajeSinInstalacion = 'Pide al super admin vincular la instalación de access-core',
   modo = 'app',
+  paginacion,
 }: {
   resumen: { pendientes: number; errores: number; ultimaOk: string | null }
   tareas: (Tarea & { direccion: string | null })[]
@@ -40,6 +42,8 @@ export function PanelSincronizacion({
   tieneInstalacion: boolean
   mensajeSinInstalacion?: string
   modo?: 'app' | 'consola'
+  /** Lista paginada en el servidor: muestra el filtro de estado y el paginador (usan la URL). */
+  paginacion?: PaginacionTareas
 }) {
   const router = useRouter()
   const [procesando, setProcesando] = useState(false)
@@ -87,7 +91,8 @@ export function PanelSincronizacion({
           { label: 'Última sincronización', value: formatearFecha(resumen.ultimaOk), icon: CheckCircle2, tone: 'success' },
         ]}
       />
-      <div className="flex justify-end">
+      <div className={paginacion ? 'flex flex-wrap items-end justify-between gap-3' : 'flex justify-end'}>
+        {paginacion ? <FiltroEstadoTareas /> : null}
         <Button onClick={procesar} loading={procesando}>
           <RefreshCw />
           Procesar ahora
@@ -98,6 +103,7 @@ export function PanelSincronizacion({
       ) : (
         <TareasTabla tareas={tareas} onReintentar={reintentar} reintentando={reintentando} modo={modo} />
       )}
+      {paginacion ? <PaginadorTareas paginacion={paginacion} /> : null}
     </div>
   )
 }

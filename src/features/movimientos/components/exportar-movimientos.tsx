@@ -13,7 +13,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { todayISO } from '@/lib/dates'
 import { descargar } from '@/lib/download'
-import type { Views } from '@/lib/supabase/types'
+import { exportarMovimientos } from '../actions'
+import { filtrosAParams } from '../filtros'
 import {
   describirFiltros,
   filasExport,
@@ -29,13 +30,16 @@ const MIME: Record<Formato, string> = {
   pdf: 'application/pdf',
 }
 
-/** Exporta las filas ya filtradas de la tabla. Las librerías de Excel y PDF se cargan solo al exportar. */
+/**
+ * Exporta todos los movimientos que cumplen los filtros (no solo la página visible): los pide al servidor.
+ * Las librerías de Excel y PDF se cargan solo al exportar.
+ */
 export function ExportarMovimientos({
-  rows,
+  total,
   filtros,
   fraccionamientoNombre,
 }: {
-  rows: Views<'movimientos_info'>[]
+  total: number
   filtros: FiltrosMovimientos
   fraccionamientoNombre: string
 }) {
@@ -44,6 +48,12 @@ export function ExportarMovimientos({
   async function exportar(formato: Formato) {
     setGenerando(true)
     try {
+      const res = await exportarMovimientos(filtrosAParams(filtros))
+      if (!res.ok) {
+        toast.error(res.error)
+        return
+      }
+      const rows = res.data
       const { crearExcel, crearPdf } = await import('../export/generar')
       const logo = formato === 'pdf' ? await cargarLogo() : null
       const filas = filasExport(rows)
@@ -68,7 +78,7 @@ export function ExportarMovimientos({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="secondary" disabled={rows.length === 0} loading={generando}>
+        <Button type="button" variant="secondary" disabled={total === 0} loading={generando}>
           {generando ? null : <Download />}
           Exportar
         </Button>

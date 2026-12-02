@@ -50,6 +50,7 @@ export function PagosTable({ rows }: { rows: PagoInfo[] }) {
       rows={rows}
       getRowKey={(r) => r.id!}
       entityLabel="pagos"
+      paginacionLocal={false}
       emptyTitle="Sin pagos"
       emptyDescription="Aún no hay pagos registrados."
     />

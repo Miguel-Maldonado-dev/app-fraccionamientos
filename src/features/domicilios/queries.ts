@@ -1,15 +1,55 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { TIPO_PAGO, type MedioAcceso } from '@/lib/constants'
 import type { Database } from '@/lib/supabase/database.types'
+import { leerTodo } from '@/lib/supabase/leer-todo'
+import { paginar, type Pagina } from '@/lib/supabase/paginar'
 import type { Tables, Views } from '@/lib/supabase/types'
 import { accesoAplicado } from './acceso-aplicado'
 
 export type DomicilioInfo = Views<'domicilios_info'>
 
-export async function listDomicilios(supabase: SupabaseClient<Database>): Promise<DomicilioInfo[]> {
-  const { data, error } = await supabase.from('domicilios_info').select('*').order('direccion', { ascending: true })
-  if (error) throw new Error(`No se pudieron leer los domicilios: ${error.message}`)
-  return data ?? []
+/** Filtros de la vista de gestión; `tipoCuota = '__sin_tipo__'` = sin tipo, `acceso = 'manual'` = ajuste manual. */
+export type FiltrosDomicilios = { q: string; estatus: string | null; tipoCuota: string | null; acceso: string | null }
+
+const argsDomicilios = (f: FiltrosDomicilios) => ({
+  p_q: f.q || undefined,
+  p_estatus: f.estatus ?? undefined,
+  p_tipo_cuota: f.tipoCuota ?? undefined,
+  p_acceso: f.acceso ?? undefined,
+})
+
+/** Una página de domicilios (`buscar_domicilios`), con búsqueda y filtros en el servidor. */
+export async function listDomiciliosPagina(
+  supabase: SupabaseClient<Database>,
+  filtros: FiltrosDomicilios,
+  pagina: number,
+): Promise<Pagina<DomicilioInfo>> {
+  try {
+    return await paginar(
+      (a, b) =>
+        supabase
+          .rpc('buscar_domicilios', argsDomicilios(filtros), { count: 'exact' })
+          // `orden`: row_number por dirección natural (collation natural_es) e id, calculado en la RPC.
+          .order('orden', { ascending: true })
+          .range(a, b),
+      pagina,
+    )
+  } catch (e) {
+    throw new Error(`No se pudieron leer los domicilios: ${(e as Error).message}`)
+  }
+}
+
+export type ResumenDomicilios = { total: number; alCorriente: number; morosos: number }
+
+/** Conteos de todas las páginas con los mismos filtros. */
+export async function resumenDomicilios(
+  supabase: SupabaseClient<Database>,
+  filtros: FiltrosDomicilios,
+): Promise<ResumenDomicilios> {
+  const { data, error } = await supabase.rpc('resumen_domicilios', argsDomicilios(filtros))
+  if (error) throw new Error(`No se pudo leer el resumen de domicilios: ${error.message}`)
+  const r = data?.[0]
+  return { total: Number(r?.total ?? 0), alCorriente: Number(r?.al_corriente ?? 0), morosos: Number(r?.morosos ?? 0) }
 }
 
 export async function getDomicilioInfo(
@@ -33,9 +73,13 @@ export async function listConceptosRecurrentes(
 export async function listDomiciliosOptions(
   supabase: SupabaseClient<Database>,
 ): Promise<{ id: number; direccion: string }[]> {
-  const { data, error } = await supabase.from('domicilios').select('id, direccion').order('direccion', { ascending: true })
-  if (error) throw new Error(`No se pudieron leer los domicilios: ${error.message}`)
-  return data ?? []
+  try {
+    return await leerTodo((a, b) =>
+      supabase.from('domicilios').select('id, direccion').order('direccion', { ascending: true }).order('id').range(a, b),
+    )
+  } catch (e) {
+    throw new Error(`No se pudieron leer los domicilios: ${(e as Error).message}`)
+  }
 }
 
 export async function getDomicilioConcepto(
@@ -77,26 +121,38 @@ export async function listDomiciliosConsola(
   fraccionamientoId: number,
 ): Promise<DomicilioInfo[]> {
   const [doms, resis, dcs, tipos, perfilesTipo] = await Promise.all([
-    supabase
-      .from('domicilios')
-      .select('id, direccion, fecha_alta, observaciones, perfil_asignado_id, acceso_forzado')
-      .eq('fraccionamiento_id', fraccionamientoId)
-      .order('direccion', { ascending: true }),
-    supabase
-      .from('residentes')
-      .select('domicilio_id, nombre')
-      .eq('fraccionamiento_id', fraccionamientoId)
-      .eq('es_principal', true),
-    supabase.from('domicilio_concepto').select('domicilio_id, concepto_id').eq('fraccionamiento_id', fraccionamientoId),
+    leerTodo((a, b) =>
+      supabase
+        .from('domicilios')
+        .select('id, direccion, fecha_alta, observaciones, perfil_asignado_id, acceso_forzado')
+        .eq('fraccionamiento_id', fraccionamientoId)
+        .order('direccion', { ascending: true })
+        .order('id')
+        .range(a, b),
+    ),
+    leerTodo((a, b) =>
+      supabase
+        .from('residentes')
+        .select('id, domicilio_id, nombre')
+        .eq('fraccionamiento_id', fraccionamientoId)
+        .eq('es_principal', true)
+        .order('id')
+        .range(a, b),
+    ),
+    leerTodo((a, b) =>
+      supabase
+        .from('domicilio_concepto')
+        .select('domicilio_id, concepto_id')
+        .eq('fraccionamiento_id', fraccionamientoId)
+        .order('domicilio_id')
+        .range(a, b),
+    ),
     supabase.from('conceptos_pago').select('id, nombre').eq('fraccionamiento_id', fraccionamientoId),
     supabase
       .from('concepto_pago_acceso')
       .select('concepto_pago_id, perfil_corriente_id, perfil_moroso_id')
       .eq('fraccionamiento_id', fraccionamientoId),
   ])
-  if (doms.error) throw new Error(`No se pudieron leer los domicilios: ${doms.error.message}`)
-  if (resis.error) throw new Error(`No se pudieron leer los residentes: ${resis.error.message}`)
-  if (dcs.error) throw new Error(`No se pudieron leer los conceptos de los domicilios: ${dcs.error.message}`)
   if (tipos.error) throw new Error(`No se pudieron leer los conceptos: ${tipos.error.message}`)
   if (perfilesTipo.error) throw new Error(`No se pudieron leer los perfiles: ${perfilesTipo.error.message}`)
   const perfilesDe = new Map(
@@ -106,10 +162,10 @@ export async function listDomiciliosConsola(
     ]),
   )
   const nombreConcepto = new Map((tipos.data ?? []).map((t) => [t.id, t.nombre]))
-  const conceptoDe = new Map((dcs.data ?? []).map((x) => [x.domicilio_id, x.concepto_id]))
+  const conceptoDe = new Map(dcs.map((x) => [x.domicilio_id, x.concepto_id]))
   const principal = new Map<number, string>()
-  for (const r of resis.data ?? []) if (!principal.has(r.domicilio_id)) principal.set(r.domicilio_id, r.nombre)
-  return (doms.data ?? []).map((d) => ({
+  for (const r of resis) if (!principal.has(r.domicilio_id)) principal.set(r.domicilio_id, r.nombre)
+  return doms.map((d) => ({
     id: d.id,
     direccion: d.direccion,
     fecha_alta: d.fecha_alta,

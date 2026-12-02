@@ -13,3 +13,16 @@ export async function getResumenFinanciero(
   if (error) throw new Error(`No se pudo leer el resumen financiero: ${error.message}`)
   return data
 }
+
+export type EstadoCuotasConteo = { alCorriente: number; morosos: number; total: number }
+
+/** Unidades, al corriente y morosos con `resumen_domicilios` (mismo conteo que la pantalla de Domicilios). */
+export async function contarEstadoCuotas(supabase: SupabaseClient<Database>): Promise<EstadoCuotasConteo> {
+  const { data, error } = await supabase.rpc('resumen_domicilios', {}).maybeSingle()
+  if (error) throw new Error(`No se pudo contar el estado de cuotas: ${error.message}`)
+  return {
+    alCorriente: Number(data?.al_corriente ?? 0),
+    morosos: Number(data?.morosos ?? 0),
+    total: Number(data?.total ?? 0),
+  }
+}

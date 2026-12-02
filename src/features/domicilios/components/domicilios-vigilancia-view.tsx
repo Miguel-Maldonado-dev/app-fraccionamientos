@@ -1,16 +1,17 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { Eye } from 'lucide-react'
 import { toast } from 'sonner'
 import { DataTable, type Column } from '@/components/data-table'
+import { Paginador } from '@/components/paginador'
 import { SearchInput } from '@/components/search-input'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import type { ActionResult } from '@/lib/action-result'
-import { matches } from '@/lib/search'
-import { useDebouncedValue } from '@/lib/use-debounced-value'
+import type { Pagina } from '@/lib/supabase/paginar'
+import { useBusquedaUrl } from '@/lib/use-parametros-url'
 import { MSG_SIN_TELEFONO } from '../messages'
 import type { DomicilioVigilancia } from '../vigilancia'
 
@@ -46,10 +47,15 @@ function CeldaTelefono({ row, verTelefono }: { row: DomicilioVigilancia; verTele
 }
 
 /** Domicilios para vigilancia: sin detalle, sin datos financieros (spec 2026-11-30 §4.2). */
-export function DomiciliosVigilanciaView({ rows, verTelefono }: { rows: DomicilioVigilancia[]; verTelefono: VerTelefono }) {
-  const [query, setQuery] = useState('')
-  const q = useDebouncedValue(query, 300)
-  const filtradas = useMemo(() => rows.filter((r) => matches([r.direccion, r.residentePrincipal], q)), [rows, q])
+export function DomiciliosVigilanciaView({
+  pagina,
+  verTelefono,
+}: {
+  pagina: Pagina<DomicilioVigilancia>
+  verTelefono: VerTelefono
+}) {
+  // Búsqueda y página en la URL (`?q=`, `?pagina=`): el servidor filtra y pagina.
+  const { texto, setTexto } = useBusquedaUrl()
 
   const columns: Column<DomicilioVigilancia>[] = [
     { key: 'direccion', header: 'Dirección', cell: (r) => <span className="font-medium">{r.direccion}</span>, sortValue: (r) => r.direccion, tarjeta: 'titulo' },
@@ -69,15 +75,17 @@ export function DomiciliosVigilanciaView({ rows, verTelefono }: { rows: Domicili
 
   return (
     <div className="space-y-4">
-      <SearchInput id="dom-vig-q" value={query} onChange={setQuery} placeholder="Buscar por dirección o residente..." />
+      <SearchInput id="dom-vig-q" value={texto} onChange={setTexto} placeholder="Buscar por dirección o residente..." />
       <Card className="p-0">
         <DataTable
           columns={columns}
-          rows={filtradas}
+          rows={pagina.filas}
           getRowKey={(r) => r.domicilioId}
           entityLabel="domicilios"
           emptyTitle="Sin domicilios"
+          paginacionLocal={false}
         />
+        <Paginador pagina={pagina.pagina} paginas={pagina.paginas} total={pagina.total} />
       </Card>
     </div>
   )

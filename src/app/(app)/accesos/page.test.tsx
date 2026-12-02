@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({
   notFound,
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/accesos',
+  useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('@/lib/auth/require-role', async (orig) => ({
   ...(await orig<typeof import('@/lib/auth/require-role')>()),
@@ -21,7 +22,7 @@ vi.mock('@/lib/auth/require-role', async (orig) => ({
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn().mockResolvedValue({}) }))
 vi.mock('@/features/sincronizacion/cola', () => ({ instalacionDe: (...a: unknown[]) => instalacionDe(...a) }))
 vi.mock('@/features/sincronizacion/queries', () => ({
-  listTareasAbiertas: vi.fn().mockResolvedValue([]),
+  listTareasAbiertas: vi.fn().mockResolvedValue({ filas: [], total: 0, pagina: 1, paginas: 1 }),
   resumenSincronizacion: vi.fn().mockResolvedValue({ pendientes: 0, errores: 0, ultimaOk: null }),
 }))
 vi.mock('@/features/sincronizacion/actions', () => ({ procesarAhora: vi.fn(), reintentarTarea: vi.fn() }))

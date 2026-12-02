@@ -1,9 +1,10 @@
 import { notFound } from 'next/navigation'
 import { PageHeader } from '@/components/page-header'
 import { abrirDesdeCaseta } from '@/features/aperturas/actions'
+import { buscarDomiciliosApertura } from '@/features/aperturas/buscar-domicilios-action'
 import { AperturasCaseta } from '@/features/aperturas/components/aperturas-caseta'
 import { MSG_SIN_TITULAR } from '@/features/aperturas/motivos'
-import { listDomiciliosVigilancia } from '@/features/domicilios/vigilancia'
+import { buscarDomiciliosVigilancia } from '@/features/domicilios/vigilancia'
 import { listSalidasVigilancia } from '@/features/fraccionamientos/vigilancia-salidas'
 import { TablaAperturasVigilancia } from '@/features/vigilancia/components/bitacoras'
 import { listAperturasVigilancia } from '@/features/vigilancia/queries'
@@ -20,7 +21,7 @@ export default async function AperturasPage() {
   const hoy = todayISO()
   const [salidas, domicilios, { data: fracc }, deHoy] = await Promise.all([
     listSalidasVigilancia(supabase, fid),
-    listDomiciliosVigilancia(supabase),
+    buscarDomiciliosVigilancia(supabase, null),
     supabase.from('fraccionamientos').select('titular_vigilancia_id').eq('id', fid).maybeSingle(),
     // Registros del propio guardia en el día (la consulta valida rol arriba y filtra por usuario).
     listAperturasVigilancia(fid, { desde: hoy, hasta: hoy }, { userId: user.id }),
@@ -39,6 +40,7 @@ export default async function AperturasPage() {
           salidas={salidas}
           domicilios={domicilios.map((d) => ({ id: d.domicilioId, direccion: d.direccion, residente: d.residentePrincipal }))}
           abrir={abrirDesdeCaseta}
+          buscarDomicilios={buscarDomiciliosApertura}
         />
       ) : (
         <p role="alert" className="rounded-xl border border-warning/40 bg-warning-light p-4 text-sm text-warning-foreground">

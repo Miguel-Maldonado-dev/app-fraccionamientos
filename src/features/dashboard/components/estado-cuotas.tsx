@@ -3,11 +3,9 @@ import { ArrowRight } from 'lucide-react'
 import { DonutChart } from '@/components/donut-chart'
 import { SectionCard } from '@/components/section-card'
 import { Button } from '@/components/ui/button'
-import type { DomicilioInfo } from '@/features/domicilios/queries'
-import { estadoCuotas } from './dashboard-metrics'
+import type { EstadoCuotasConteo } from '../queries'
 
-export function EstadoCuotas({ rows }: { rows: DomicilioInfo[] }) {
-  const e = estadoCuotas(rows)
+export function EstadoCuotas({ conteo: e }: { conteo: EstadoCuotasConteo }) {
   return (
     <SectionCard
       title="Estado de cuotas"

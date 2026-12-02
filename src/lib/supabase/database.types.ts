@@ -2156,6 +2156,53 @@ export type Database = {
         }
         Relationships: []
       }
+      sincronizaciones_abiertas: {
+        Row: {
+          carga: Json | null
+          created_at: string | null
+          direccion: string | null
+          domicilio_id: number | null
+          entidad: string | null
+          entidad_id: number | null
+          estado: string | null
+          fraccionamiento_id: number | null
+          id: string | null
+          intentos: number | null
+          operacion: string | null
+          proximo_intento_at: string | null
+          ultimo_error: string | null
+          updated_at: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sincronizaciones_acceso_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
+            isOneToOne: false
+            referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sincronizaciones_ultimas: {
+        Row: {
+          created_at: string | null
+          entidad: string | null
+          entidad_id: number | null
+          estado: string | null
+          fraccionamiento_id: number | null
+          id: string | null
+          ultimo_error: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sincronizaciones_acceso_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
+            isOneToOne: false
+            referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users_info: {
         Row: {
           created_at: string | null
@@ -2207,6 +2254,153 @@ export type Database = {
       ajustar_comision_stripe: {
         Args: { p_comision_stripe: number; p_intento_id: number }
         Returns: Json
+      }
+      anios_movimientos: { Args: never; Returns: number[] }
+      buscar_cuotas_periodo: {
+        Args: {
+          p_anio: number
+          p_estatus?: string
+          p_mes: number
+          p_q?: string
+        }
+        Returns: {
+          anio: number
+          cancelada_en: string
+          cancelada_por_nombre: string
+          concepto: string
+          concepto_id: number
+          created_at: string
+          direccion: string
+          domicilio_id: number
+          estatus: string
+          estatus_calculado: string
+          fecha_vencimiento: string
+          fecha_vencimiento_formated: string
+          id: number
+          importe_base: number
+          importe_cuota: number
+          mes: number
+          monto_descuento: number
+          monto_recargo: number
+          motivo_cancelacion: string
+          orden: number
+          periodo: string
+          residente_principal: string
+        }[]
+      }
+      buscar_domicilios: {
+        Args: {
+          p_acceso?: string
+          p_estatus?: string
+          p_q?: string
+          p_tipo_cuota?: string
+        }
+        Returns: {
+          acceso: string
+          acceso_manual: boolean
+          direccion: string
+          estatus: string
+          fecha_alta: string
+          id: number
+          id_concepto: number
+          medios: Database["public"]["Enums"]["medio_acceso"][]
+          observaciones: string
+          orden: number
+          residente_principal: string
+          tipo_cuota: string
+        }[]
+      }
+      buscar_movimientos: {
+        Args: { p_anio?: number; p_mes?: number; p_q?: string; p_tipo?: number }
+        Returns: {
+          created_at: string | null
+          descripcion: string | null
+          fecha_movimiento: string | null
+          id: number | null
+          importe: number | null
+          metodo_pago: string | null
+          metodo_pago_id: number | null
+          referencia: string | null
+          tipo_id: number | null
+          tipo_movimiento: string | null
+          user_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "movimientos_info"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      buscar_pagos: {
+        Args: {
+          p_anio?: number
+          p_concepto?: string
+          p_mes?: number
+          p_q?: string
+        }
+        Returns: {
+          anio: number | null
+          concepto: string | null
+          concepto_id: number | null
+          created_at: string | null
+          cuota_id: number | null
+          direccion: string | null
+          domicilio_id: number | null
+          fecha_pago: string | null
+          id: number | null
+          importe: number | null
+          mes: number | null
+          metodo_pago: string | null
+          metodo_pago_id: number | null
+          referencia: string | null
+          tiene_recibo: boolean | null
+          tipo_pago_id: number | null
+          user_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "pagos_info"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      buscar_residentes: {
+        Args: { p_domicilio_id?: number; p_q?: string }
+        Returns: {
+          created_at: string
+          direccion: string
+          domicilio_id: number
+          es_principal: boolean
+          fraccionamiento_id: number
+          id: number
+          nombre: string
+          orden: number
+          telefono: string
+          user_id: string
+        }[]
+      }
+      buscar_usuarios: {
+        Args: {
+          p_activos: boolean
+          p_fraccionamiento_id?: number
+          p_q?: string
+        }
+        Returns: {
+          created_at: string | null
+          email: string | null
+          fraccionamiento_id: number | null
+          id: string | null
+          is_active: boolean | null
+          rol: Database["public"]["Enums"]["rol_usuario"] | null
+          user_name: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "users_info"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       cancelar_cuotas: {
         Args: { p_cuota_ids: number[]; p_motivo: string }
@@ -2292,7 +2486,7 @@ export type Database = {
         Returns: undefined
       }
       domicilios_vigilancia: {
-        Args: { p_busqueda?: string }
+        Args: { p_busqueda?: string; p_desde?: number; p_limite?: number }
         Returns: {
           acceso_activo: boolean
           direccion: string
@@ -2300,6 +2494,7 @@ export type Database = {
           residente_principal: string
           telefono_mascara: string
           tiene_telefono: boolean
+          total: number
         }[]
       }
       eliminar_domicilio: {
@@ -2336,6 +2531,13 @@ export type Database = {
         Args: { p_fraccionamiento_id: number; p_token: string }
         Returns: undefined
       }
+      opciones_pagos: {
+        Args: never
+        Returns: {
+          anios: number[]
+          conceptos: string[]
+        }[]
+      }
       perfil_deseado: { Args: { p_domicilio_id: number }; Returns: string }
       procesar_reglas_cobro: { Args: never; Returns: undefined }
       reactivar_cuota: { Args: { p_cuota_id: number }; Returns: number }
@@ -2359,6 +2561,32 @@ export type Database = {
         Args: { p_domicilio_id: number }
         Returns: number
       }
+      resumen_cuotas_periodo: {
+        Args: {
+          p_anio: number
+          p_estatus?: string
+          p_mes: number
+          p_q?: string
+        }
+        Returns: {
+          importe: number
+          pendientes: number
+          total: number
+        }[]
+      }
+      resumen_domicilios: {
+        Args: {
+          p_acceso?: string
+          p_estatus?: string
+          p_q?: string
+          p_tipo_cuota?: string
+        }
+        Returns: {
+          al_corriente: number
+          morosos: number
+          total: number
+        }[]
+      }
       resumen_eliminar_domicilio: {
         Args: { p_domicilio_id: number }
         Returns: {
@@ -2374,6 +2602,28 @@ export type Database = {
         Args: { p_fraccionamiento_id: number }
         Returns: Json
       }
+      resumen_movimientos: {
+        Args: { p_anio?: number; p_mes?: number; p_q?: string; p_tipo?: number }
+        Returns: {
+          egresos: number
+          ingresos: number
+          total: number
+        }[]
+      }
+      resumen_pagos: {
+        Args: {
+          p_anio?: number
+          p_concepto?: string
+          p_mes?: number
+          p_q?: string
+        }
+        Returns: {
+          extras: number
+          importe: number
+          total: number
+        }[]
+      }
+      texto_busqueda: { Args: { p: string }; Returns: string }
     }
     Enums: {
       medio_acceso: "tarjeta" | "control" | "pin" | "telefono" | "qr"

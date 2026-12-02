@@ -1,6 +1,5 @@
 'use client'
 
-import { useMemo } from 'react'
 import { DataTable, type Column } from '@/components/data-table'
 import { Money } from '@/components/money'
 import { StatusBadge } from '@/components/status-badge'
@@ -42,16 +41,17 @@ const columns: Column<CuotaInfo>[] = [
   },
 ]
 
-export function CuotasTable({ rows, estatus }: { rows: CuotaInfo[]; estatus: string | null }) {
-  const filtered = useMemo(() => (estatus ? rows.filter((r) => estatusVisible(r) === estatus) : rows), [rows, estatus])
+/** Las filas ya vienen filtradas y paginadas del servidor (`buscar_cuotas_periodo`). */
+export function CuotasTable({ rows }: { rows: CuotaInfo[] }) {
   return (
     <DataTable
       columns={columns}
-      rows={filtered}
+      rows={rows}
+      paginacionLocal={false}
       getRowKey={(r) => r.id ?? `${r.domicilio_id}-${r.periodo}`}
       entityLabel="cuotas"
       emptyTitle="Sin cuotas"
-      emptyDescription="No hay cuotas para el periodo seleccionado."
+      emptyDescription="No hay cuotas con los filtros seleccionados."
     />
   )
 }

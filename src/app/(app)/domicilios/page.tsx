@@ -1,21 +1,35 @@
 import { PageHeader } from '@/components/page-header'
 import { AddDomicilioDialog } from '@/features/domicilios/components/add-domicilio-dialog'
-import { DomiciliosView } from '@/features/domicilios/components/domicilios-view'
+import { DomiciliosGestionView } from '@/features/domicilios/components/domicilios-gestion-view'
+import { ACCESO_OPTIONS, SIN_TIPO_CUOTA } from '@/features/domicilios/components/domicilios-filters'
 import { DomiciliosVigilanciaView } from '@/features/domicilios/components/domicilios-vigilancia-view'
 import { listDomiciliosVigilancia } from '@/features/domicilios/vigilancia'
 import { verTelefonoVigilancia } from '@/features/domicilios/vigilancia-actions'
 import { eliminarDomicilio, resumenEliminarDomicilio } from '@/features/domicilios/actions'
-import { listConceptosRecurrentes, listDomicilios } from '@/features/domicilios/queries'
+import {
+  listConceptosRecurrentes,
+  listDomiciliosPagina,
+  resumenDomicilios,
+  type FiltrosDomicilios,
+} from '@/features/domicilios/queries'
 import { ROLES } from '@/lib/constants'
 import { hasRole } from '@/lib/auth/require-role'
 import { getCurrentUser, getTenantContext } from '@/lib/auth/tenant-context'
+import { textoParam } from '@/lib/parametros-url'
+import { numeroDePagina } from '@/lib/supabase/paginar'
 import { createClient } from '@/lib/supabase/server'
 
-export default async function DomiciliosPage() {
+type Param = string | string[] | undefined
+type Params = { q?: Param; estatus?: Param; tipo?: Param; acceso?: Param; pagina?: Param }
+const first = (v: Param) => (Array.isArray(v) ? v[0] : v)
+const ESTATUS = ['Al corriente', 'Moroso']
+
+export default async function DomiciliosPage({ searchParams }: { searchParams: Promise<Params> }) {
   const user = await getCurrentUser()
   // Vigilancia no lee residentes ni cuotas (RLS 20261206090000): vista restringida por RPC.
   if (hasRole(user, [ROLES.VIGILANCIA])) {
-    const rows = await listDomiciliosVigilancia(await createClient())
+    const sp = await searchParams
+    const pagina = await listDomiciliosVigilancia(await createClient(), textoParam(sp.q), numeroDePagina(sp.pagina))
     return (
       <div className="space-y-6">
         <PageHeader
@@ -23,22 +37,40 @@ export default async function DomiciliosPage() {
           description="Ubica los domicilios del fraccionamiento."
           breadcrumbs={[{ label: 'Domicilios' }]}
         />
-        <DomiciliosVigilanciaView rows={rows} verTelefono={verTelefonoVigilancia} />
+        <DomiciliosVigilanciaView pagina={pagina} verTelefono={verTelefonoVigilancia} />
       </div>
     )
   }
   const supabase = await createClient()
-  const [domicilios, conceptos, ctx] = await Promise.all([
-    listDomicilios(supabase),
-    listConceptosRecurrentes(supabase),
-    getTenantContext(),
-  ])
+  const sp = await searchParams
+  const [conceptos, ctx] = await Promise.all([listConceptosRecurrentes(supabase), getTenantContext()])
   // El acceso aplicado solo tiene sentido con una instalación de access-core.
   const fid = ctx?.fraccionamiento?.id
   const { data: fracc } = fid
     ? await supabase.from('fraccionamientos').select('instalacion_id').eq('id', fid).maybeSingle()
     : { data: null }
   const conInstalacion = Boolean(fracc?.instalacion_id)
+
+  const tiposCuota = [
+    ...[...new Set(conceptos.map((c) => c.nombre))]
+      .sort((a, b) => a.localeCompare(b, 'es'))
+      .map((n) => ({ value: n, label: n })),
+    { value: SIN_TIPO_CUOTA, label: 'Sin asignar' },
+  ]
+  // Valores fuera de las opciones se ignoran (la URL puede venir editada a mano).
+  const estatus = first(sp.estatus) ?? null
+  const tipo = first(sp.tipo) ?? null
+  const acceso = first(sp.acceso) ?? null
+  const filtros: FiltrosDomicilios = {
+    q: textoParam(sp.q),
+    estatus: estatus && ESTATUS.includes(estatus) ? estatus : null,
+    tipoCuota: tipo && tiposCuota.some((t) => t.value === tipo) ? tipo : null,
+    acceso: conInstalacion && acceso && ACCESO_OPTIONS.some((o) => o.value === acceso) ? acceso : null,
+  }
+  const [pagina, resumen] = await Promise.all([
+    listDomiciliosPagina(supabase, filtros, numeroDePagina(sp.pagina)),
+    resumenDomicilios(supabase, filtros),
+  ])
   // Solo el administrador da de alta y elimina domicilios (el servidor tampoco lo permite a otros roles).
   const esAdministrador = hasRole(user, [ROLES.ADMINISTRADOR])
   const acciones = esAdministrador ? { eliminar: eliminarDomicilio, cargarResumen: resumenEliminarDomicilio } : undefined
@@ -51,7 +83,14 @@ export default async function DomiciliosPage() {
         breadcrumbs={[{ label: 'Domicilios' }]}
         actions={esAdministrador ? <AddDomicilioDialog conceptos={conceptos} /> : undefined}
       />
-      <DomiciliosView rows={domicilios} acciones={acciones} mostrarAcceso={conInstalacion} />
+      <DomiciliosGestionView
+        pagina={pagina}
+        resumen={resumen}
+        filtros={filtros}
+        tiposCuota={tiposCuota}
+        acciones={acciones}
+        mostrarAcceso={conInstalacion}
+      />
     </div>
   )
 }

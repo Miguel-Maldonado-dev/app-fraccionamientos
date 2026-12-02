@@ -1,24 +1,52 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database.types'
+import { paginar, type Pagina } from '@/lib/supabase/paginar'
 import type { Tables, Views } from '@/lib/supabase/types'
 
 export type CuotaInfo = Views<'cuotas_info'>
 
-// --- Cuotas por periodo (todas las viviendas) ---
+// --- Cuotas por periodo (todas las viviendas), paginadas en el servidor ---
+
+export type FiltrosCuotasPeriodo = { anio: number; mes: number; estatus: string | null; q: string }
+
+const argsCuotas = (f: FiltrosCuotasPeriodo) => ({
+  p_anio: f.anio,
+  p_mes: f.mes,
+  p_estatus: f.estatus ?? undefined,
+  p_q: f.q || undefined,
+})
 
 export async function listCuotasPeriodo(
   supabase: SupabaseClient<Database>,
-  anio: number,
-  mes: number,
-): Promise<CuotaInfo[]> {
-  const { data, error } = await supabase
-    .from('cuotas_info')
-    .select('*')
-    .eq('anio', anio)
-    .eq('mes', mes)
-    .order('direccion', { ascending: true })
-  if (error) throw new Error(`No se pudieron leer las cuotas: ${error.message}`)
-  return data ?? []
+  filtros: FiltrosCuotasPeriodo,
+  pagina: number,
+): Promise<Pagina<CuotaInfo>> {
+  try {
+    return await paginar(
+      (a, b) =>
+        supabase
+          .rpc('buscar_cuotas_periodo', argsCuotas(filtros), { count: 'exact' })
+          // `orden`: row_number por dirección natural (collation natural_es) e id, calculado en la RPC.
+          .order('orden', { ascending: true })
+          .range(a, b),
+      pagina,
+    )
+  } catch (e) {
+    throw new Error(`No se pudieron leer las cuotas: ${(e as Error).message}`)
+  }
+}
+
+export type ResumenCuotasPeriodo = { total: number; importeTotal: number; pendientes: number }
+
+/** Métricas del periodo con los mismos filtros de la lista (todas las páginas). */
+export async function resumenCuotasPeriodo(
+  supabase: SupabaseClient<Database>,
+  filtros: FiltrosCuotasPeriodo,
+): Promise<ResumenCuotasPeriodo> {
+  const { data, error } = await supabase.rpc('resumen_cuotas_periodo', argsCuotas(filtros))
+  if (error) throw new Error(`No se pudo leer el resumen de cuotas: ${error.message}`)
+  const r = data?.[0]
+  return { total: Number(r?.total ?? 0), importeTotal: Number(r?.importe ?? 0), pendientes: Number(r?.pendientes ?? 0) }
 }
 
 // --- Catálogos ---

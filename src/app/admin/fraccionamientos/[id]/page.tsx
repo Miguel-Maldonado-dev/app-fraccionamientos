@@ -24,6 +24,7 @@ import { vistaAccesos, type VistaAccesos } from '@/features/registros-acceso/vis
 const VISTAS_CONSOLA: readonly VistaAccesos[] = ['registros', 'configuracion', 'sincronizacion']
 import { PanelSincronizacion } from '@/features/sincronizacion/components/panel-sincronizacion'
 import { procesarAhoraEnFraccionamiento, reintentarTareaEnFraccionamiento } from '@/features/sincronizacion/actions'
+import { estadoTareaParam } from '@/features/sincronizacion/filtros'
 import { listTareasAbiertas, resumenSincronizacion } from '@/features/sincronizacion/queries'
 import { listarInstalacionesDisponibles, listarSalidasDe } from '@/features/fraccionamientos/access-core'
 import { guardarBotonesDeFraccionamiento } from '@/features/fraccionamientos/botones-actions'
@@ -66,6 +67,8 @@ import { CargaMasivaTab } from '@/features/carga-masiva/components/carga-masiva-
 import { parseRouteId } from '@/lib/route-id'
 import { requireSuperAdminPage } from '@/lib/auth/require-super-admin-page'
 import { createClient } from '@/lib/supabase/server'
+import { textoParam } from '@/lib/parametros-url'
+import { numeroDePagina } from '@/lib/supabase/paginar'
 import {
   actualizarEstadoStripe,
   desconectarStripe,
@@ -139,10 +142,14 @@ export default async function FraccionamientoPage({
     )
   } else if (tab === 'usuarios') {
     const estado = first(sp.estado) === 'inactivos' ? 'inactivos' : 'activos'
-    const rows = await listUsuarios(supabase, estado === 'activos', id)
+    const pagina = await listUsuarios(
+      supabase,
+      { activos: estado === 'activos', q: textoParam(sp.q), fraccionamientoId: id },
+      numeroDePagina(sp.pagina),
+    )
     contenido = (
       <UsuariosView
-        rows={rows}
+        pagina={pagina}
         // El super admin no es usuario de este fraccionamiento: no hay "usuario actual" en la tabla.
         currentUserId=""
         estado={estado}
@@ -340,14 +347,19 @@ export default async function FraccionamientoPage({
   } else {
     const [resumenSync, tareasSync] = await Promise.all([
       resumenSincronizacion(supabase, id),
-      listTareasAbiertas(supabase, id, { consola: true }),
+      listTareasAbiertas(supabase, id, {
+        consola: true,
+        estado: estadoTareaParam(sp.estadoTarea),
+        pagina: numeroDePagina(sp.pagina),
+      }),
     ])
     contenido = (
       <AccesosVistas vista="sincronizacion" fijos={{ tab: 'accesos' }} vistas={VISTAS_CONSOLA}>
       <SectionCard title="Sincronización" description="Tareas pendientes o con error hacia access-core.">
             <PanelSincronizacion
               resumen={resumenSync}
-              tareas={tareasSync}
+              tareas={tareasSync.filas}
+              paginacion={tareasSync}
               modo="consola"
               tieneInstalacion={Boolean(fraccionamiento.instalacionId)}
               mensajeSinInstalacion="Vincula una instalación de access-core para sincronizar."

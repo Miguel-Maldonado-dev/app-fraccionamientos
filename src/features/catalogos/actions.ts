@@ -6,6 +6,7 @@ import { fail, ok, type ActionResult } from '@/lib/action-result'
 import { runAction, runSuperAdminAction } from '@/lib/auth/run-action'
 import { ROLES, TIPO_PAGO } from '@/lib/constants'
 import { getTenantContext } from '@/lib/auth/tenant-context'
+import { leerTodo } from '@/lib/supabase/leer-todo'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { registrarTelefonosDomicilio } from '@/features/residentes/telefono-acceso'
@@ -164,12 +165,18 @@ async function guardarTipoCuotaEn(
     mediosAntes = ((actual as { medios: string[] } | null)?.medios ?? []) as string[]
     inst = await instalacionDe(supabase as never, fraccionamientoId)
     if (inst && !mismosMedios(mediosAntes, medios)) {
-      const { data, error } = await supabase.from('domicilio_concepto').select('domicilio_id').eq('concepto_id', id)
-      if (error) throw new Error(error.message)
+      const data = await leerTodo((a, b) =>
+        supabase
+          .from('domicilio_concepto')
+          .select('id, domicilio_id')
+          .eq('concepto_id', id)
+          .order('id', { ascending: true })
+          .range(a, b),
+      )
       const fid = inst.fid
       await encolar(
         supabase as never,
-        ((data ?? []) as { domicilio_id: number }[]).map((r) => ({
+        (data as { domicilio_id: number }[]).map((r) => ({
           fraccionamientoId: fid,
           domicilioId: r.domicilio_id,
           entidad: 'domicilio' as const,
@@ -219,13 +226,16 @@ async function guardarTipoCuotaEn(
    */
   // El tipo pasa a habilitar `telefono`: sus domicilios reciben los números de sus residentes que faltan.
   if (id !== null && medios.includes('telefono') && !mediosAntes.includes('telefono')) {
-    const { data, error } = await supabase
-      .from('domicilio_concepto')
-      .select('domicilio_id, fraccionamiento_id')
-      .eq('concepto_id', id)
-    if (error) throw new Error(error.message)
+    const data = await leerTodo((a, b) =>
+      supabase
+        .from('domicilio_concepto')
+        .select('id, domicilio_id, fraccionamiento_id')
+        .eq('concepto_id', id)
+        .order('id', { ascending: true })
+        .range(a, b),
+    )
     const admin = createAdminClient()
-    for (const r of (data ?? []) as { domicilio_id: number; fraccionamiento_id: number }[]) {
+    for (const r of data as { domicilio_id: number; fraccionamiento_id: number }[]) {
       await registrarTelefonosDomicilio(admin, { domicilioId: r.domicilio_id, fraccionamientoId: r.fraccionamiento_id }, { disparar: false })
     }
   }

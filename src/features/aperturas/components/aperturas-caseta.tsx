@@ -41,11 +41,30 @@ export function AperturasCaseta({
   salidas,
   domicilios,
   abrir,
+  buscarDomicilios,
 }: {
   salidas: SalidaVigilancia[]
+  /** Primeros domicilios (máx. 50); con `buscarDomicilios` el resto se busca en el servidor. */
   domicilios: DomicilioOpcion[]
   abrir: Abrir
+  buscarDomicilios?: (texto: string) => Promise<ActionResult<DomicilioOpcion[]>>
 }) {
+  const [encontrados, setEncontrados] = useState<DomicilioOpcion[] | null>(null)
+  const [elegido, setElegido] = useState<DomicilioOpcion | null>(null)
+  const ultimaBusqueda = useRef(0)
+  const retraso = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(retraso.current), [])
+  const buscar = buscarDomicilios
+    ? (texto: string) => {
+        clearTimeout(retraso.current)
+        retraso.current = setTimeout(async () => {
+          const n = ++ultimaBusqueda.current
+          const r = await buscarDomicilios(texto.trim())
+          if (n !== ultimaBusqueda.current) return
+          if (r.ok) setEncontrados(r.data)
+        }, 300)
+      }
+    : undefined
   const router = useRouter()
   const [activo, setActivo] = useState<SalidaVigilancia | null>(null)
   const [motivo, setMotivo] = useState<string>('')
@@ -67,6 +86,8 @@ export function AperturasCaseta({
     setActivo(s)
     setMotivo('')
     setDomicilio(null)
+    setElegido(null)
+    setEncontrados(null)
     setNota('')
     setError(null)
   }
@@ -98,7 +119,10 @@ export function AperturasCaseta({
     )
   }
 
-  const opciones = domicilios.map((d) => ({
+  // Conserva la opción elegida aunque la búsqueda actual ya no la incluya.
+  const lista = encontrados ?? domicilios
+  const visibles = elegido && !lista.some((d) => d.id === elegido.id) ? [elegido, ...lista] : lista
+  const opciones = visibles.map((d) => ({
     value: String(d.id),
     label: d.residente ? `${d.direccion} · ${d.residente}` : d.direccion,
   }))
@@ -182,7 +206,12 @@ export function AperturasCaseta({
               aria-labelledby="apertura-domicilio-label"
               options={opciones}
               value={domicilio}
-              onChange={(d) => { setDomicilio(d); setError(null) }}
+              onChange={(d) => {
+                setDomicilio(d)
+                setElegido(d ? (visibles.find((o) => String(o.id) === d) ?? null) : null)
+                setError(null)
+              }}
+              onSearch={buscar}
               placeholder="Buscar domicilio..."
               allowClear
             />

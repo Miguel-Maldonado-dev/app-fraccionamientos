@@ -109,11 +109,16 @@ export function ResidentesTable({
   accesoApp = false,
   dispositivos,
   puedeDesligar = false,
+  paginacionLocal = true,
+  emptyDescription = 'No hay residentes para mostrar.',
 }: {
   rows: Row[]
   accesoApp?: boolean
   dispositivos?: DispositivoLigado[]
   puedeDesligar?: boolean
+  /** `false`: las filas ya vienen paginadas del servidor. */
+  paginacionLocal?: boolean
+  emptyDescription?: string
 }) {
   return (
     <DataTable
@@ -122,7 +127,8 @@ export function ResidentesTable({
       getRowKey={(r) => r.id}
       entityLabel="residentes"
       emptyTitle="Sin residentes"
-      emptyDescription="No hay residentes para mostrar."
+      emptyDescription={emptyDescription}
+      paginacionLocal={paginacionLocal}
     />
   )
 }

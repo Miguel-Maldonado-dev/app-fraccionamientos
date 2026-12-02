@@ -1,24 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database.types'
+import { paginar, type Pagina } from '@/lib/supabase/paginar'
+import type { EstadoTareaAbierta } from './filtros'
 import type { Entidad, EstadoSync, Tarea } from './tipos'
 
 /** Estado de la última tarea de una entidad; `tareaId` sirve para reintentarla. */
 export type EstadoEntidad = { estado: EstadoSync; error: string | null; tareaId: string }
 
-type FilaEstado = { id: string; entidad_id: number | null; estado: string; ultimo_error: string | null }
-
-async function filasDeEstado(
-  supabase: SupabaseClient<Database>,
-  fraccionamientoId: number | null,
-  entidad: Entidad,
-  filtrar: (q: ReturnType<ReturnType<typeof base>['select']>) => ReturnType<ReturnType<typeof base>['select']>,
-): Promise<FilaEstado[]> {
-  let q = filtrar(base(supabase).select('id, entidad_id, estado, ultimo_error, created_at')).eq('entidad', entidad)
-  if (fraccionamientoId != null) q = q.eq('fraccionamiento_id', fraccionamientoId)
-  const { data, error } = await q.order('created_at', { ascending: false })
-  if (error) throw new Error(error.message)
-  return (data ?? []) as FilaEstado[]
-}
+type FilaEstado = { id: string | null; entidad_id: number | null; estado: string | null; ultimo_error: string | null }
 
 const base = (supabase: SupabaseClient<Database>) => supabase.from('sincronizaciones_acceso')
 
@@ -28,9 +17,13 @@ const base = (supabase: SupabaseClient<Database>) => supabase.from('sincronizaci
  */
 export type OpcionesConsulta = { consola?: boolean }
 
-const aEstado = (f: FilaEstado): EstadoEntidad => ({ estado: f.estado as EstadoSync, error: f.ultimo_error, tareaId: f.id })
+const aEstado = (f: FilaEstado): EstadoEntidad => ({
+  estado: f.estado as EstadoSync,
+  error: f.ultimo_error,
+  tareaId: f.id ?? '',
+})
 
-/** Última tarea por `entidad_id`. */
+/** Última tarea por `entidad_id` (vista `sincronizaciones_ultimas`: una fila por entidad). */
 export async function estadoDeEntidades(
   supabase: SupabaseClient<Database>,
   fraccionamientoId: number | null,
@@ -39,8 +32,15 @@ export async function estadoDeEntidades(
 ): Promise<Map<number, EstadoEntidad>> {
   const mapa = new Map<number, EstadoEntidad>()
   if (ids.length === 0) return mapa
-  const filas = await filasDeEstado(supabase, fraccionamientoId, entidad, (q) => q.in('entidad_id', ids))
-  for (const f of filas) {
+  let q = supabase
+    .from('sincronizaciones_ultimas')
+    .select('id, entidad_id, estado, ultimo_error')
+    .eq('entidad', entidad)
+    .in('entidad_id', ids)
+  if (fraccionamientoId != null) q = q.eq('fraccionamiento_id', fraccionamientoId)
+  const { data, error } = await q
+  if (error) throw new Error(error.message)
+  for (const f of (data ?? []) as FilaEstado[]) {
     if (f.entidad_id != null && !mapa.has(f.entidad_id)) mapa.set(f.entidad_id, aEstado(f))
   }
   return mapa
@@ -53,38 +53,38 @@ export async function estadoDomicilio(
   domicilioId: number,
   opciones: OpcionesConsulta = {},
 ): Promise<EstadoEntidad | null> {
-  const filas = await filasDeEstado(supabase, fraccionamientoId, 'domicilio', (q) => {
-    const conDomicilio = q.eq('domicilio_id', domicilioId)
-    return opciones.consola ? conDomicilio.neq('operacion', 'asignar') : conDomicilio
-  })
-  return filas[0] ? aEstado(filas[0]) : null
+  let q = base(supabase).select('id, entidad_id, estado, ultimo_error').eq('domicilio_id', domicilioId).eq('entidad', 'domicilio')
+  if (fraccionamientoId != null) q = q.eq('fraccionamiento_id', fraccionamientoId)
+  if (opciones.consola) q = q.neq('operacion', 'asignar')
+  const { data, error } = await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1)
+  if (error) throw new Error(error.message)
+  return data?.[0] ? aEstado(data[0] as FilaEstado) : null
 }
 
+export type TareaAbierta = Tarea & { direccion: string | null }
+
 /**
- * Tareas no `ok` con la dirección del domicilio. `domicilio_id` no tiene FK, así que PostgREST no
- * puede embeber: se consultan las direcciones de los domicilios distintos en una segunda consulta.
+ * Tareas no `ok` con la dirección del domicilio, paginadas (vista `sincronizaciones_abiertas`, que
+ * hace el JOIN con domicilios en SQL), de la más antigua a la más reciente.
  */
 export async function listTareasAbiertas(
   supabase: SupabaseClient<Database>,
   fraccionamientoId: number | null,
-  opciones: OpcionesConsulta = {},
-): Promise<(Tarea & { direccion: string | null })[]> {
-  let q = base(supabase).select('*').neq('estado', 'ok')
-  if (fraccionamientoId != null) q = q.eq('fraccionamiento_id', fraccionamientoId)
-  const { data, error } = await q.order('created_at', { ascending: true })
-  if (error) throw new Error(error.message)
-  const tareas = (data ?? []).map((t) =>
+  opciones: OpcionesConsulta & { estado?: EstadoTareaAbierta | null; pagina?: number } = {},
+): Promise<Pagina<TareaAbierta>> {
+  const r = await paginar(
+    (desde, hasta) => {
+      let q = supabase.from('sincronizaciones_abiertas').select('*', { count: 'exact' })
+      if (fraccionamientoId != null) q = q.eq('fraccionamiento_id', fraccionamientoId)
+      if (opciones.estado) q = q.eq('estado', opciones.estado)
+      return q.order('created_at', { ascending: true }).order('id', { ascending: true }).range(desde, hasta)
+    },
+    opciones.pagina ?? 1,
+  )
+  const filas = (r.filas as TareaAbierta[]).map((t) =>
     opciones.consola && t.operacion === 'asignar' ? { ...t, ultimo_error: null } : t,
   )
-
-  const ids = [...new Set(tareas.map((t) => t.domicilio_id).filter((id): id is number => id != null))]
-  const direcciones = new Map<number, string>()
-  if (ids.length > 0) {
-    const { data: doms, error: errDoms } = await supabase.from('domicilios').select('id, direccion').in('id', ids)
-    if (errDoms) throw new Error(errDoms.message)
-    for (const d of doms ?? []) direcciones.set(d.id, d.direccion)
-  }
-  return tareas.map((t) => ({ ...t, direccion: t.domicilio_id != null ? (direcciones.get(t.domicilio_id) ?? null) : null }))
+  return { ...r, filas }
 }
 
 export async function resumenSincronizacion(

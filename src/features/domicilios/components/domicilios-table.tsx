@@ -124,6 +124,7 @@ export function DomiciliosTable({
   hrefBase = '/domicilios',
   emptyDescription = 'Registra el primer domicilio con el botón Nuevo Domicilio.',
   acciones,
+  paginacionLocal = true,
 }: {
   rows: DomicilioInfo[]
   /** La consola del super admin no muestra el estado de pago. */
@@ -136,6 +137,8 @@ export function DomiciliosTable({
   emptyDescription?: string
   /** Con acciones (solo roles que pueden eliminar) las filas ofrecen "Eliminar". */
   acciones?: AccionesDomicilios
+  /** `false`: las filas ya vienen paginadas del servidor. */
+  paginacionLocal?: boolean
 }) {
   const [objetivo, setObjetivo] = useState<DomicilioInfo | null>(null)
   const [abierto, setAbierto] = useState(false)
@@ -155,6 +158,7 @@ export function DomiciliosTable({
       entityLabel="domicilios"
       emptyTitle="Sin domicilios"
       emptyDescription={emptyDescription}
+      paginacionLocal={paginacionLocal}
     />
     {acciones && objetivo?.id != null ? (
       <EliminarDomicilioDialog

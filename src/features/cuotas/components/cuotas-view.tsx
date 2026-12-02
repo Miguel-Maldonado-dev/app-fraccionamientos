@@ -1,74 +1,76 @@
 'use client'
 
-import { useMemo, useState } from 'react'
 import { AlertCircle, CircleDollarSign, FileText } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
 import { FilterBar } from '@/components/filter-bar'
 import type { MetricCardProps } from '@/components/metric-card'
 import { MetricGroup } from '@/components/metric-group'
+import { Paginador } from '@/components/paginador'
+import { SearchInput } from '@/components/search-input'
 import { Card } from '@/components/ui/card'
 import { formatMoney } from '@/lib/format'
-import { formatPercent } from '@/lib/percent'
-import { estatusVisible } from '../estatus'
-import type { CuotaInfo } from '../queries'
-import { cuotasMetrics } from './cuotas-metrics'
+import { formatPercent, percentOf } from '@/lib/percent'
+import type { Pagina } from '@/lib/supabase/paginar'
+import { useBusquedaUrl } from '@/lib/use-parametros-url'
+import type { CuotaInfo, ResumenCuotasPeriodo } from '../queries'
 import { CuotasTable } from './cuotas-table'
 import { PeriodoFilter } from './periodo-filter'
 
 export function CuotasView({
-  rows,
+  pagina,
+  resumen,
   anios,
   meses,
   anio,
   mes,
+  estatus,
   estatusOptions,
 }: {
-  rows: CuotaInfo[]
+  /** Página de cuotas ya filtrada en el servidor (año, mes, estatus y `?q=`). */
+  pagina: Pagina<CuotaInfo>
+  /** Métricas de todas las páginas con los mismos filtros. */
+  resumen: ResumenCuotasPeriodo
   anios: number[]
   meses: { id: number; name: string }[]
   anio: number
   mes: number
+  estatus: string | null
   estatusOptions: string[]
 }) {
   const router = useRouter()
   const pathname = usePathname()
-  const [estatus, setEstatus] = useState<string | null>(null)
-
-  const filtradas = useMemo(
-    () => (estatus ? rows.filter((r) => estatusVisible(r) === estatus) : rows),
-    [rows, estatus],
-  )
-  const m = useMemo(() => cuotasMetrics(filtradas), [filtradas])
+  const { texto, setTexto } = useBusquedaUrl()
   const mesNombre = meses.find((x) => x.id === mes)?.name ?? ''
+  const pctPendientes = percentOf(resumen.pendientes, resumen.total)
 
   function clear() {
-    setEstatus(null)
+    setTexto('')
     router.replace(pathname)
   }
 
   const items: MetricCardProps[] = [
     {
       label: 'Total de registros',
-      value: String(m.total),
+      value: String(resumen.total),
       icon: FileText,
       tone: 'primary',
       helper: 'del periodo seleccionado',
     },
     {
       label: 'Importe total',
-      value: formatMoney(m.importeTotal),
+      value: formatMoney(resumen.importeTotal),
       icon: CircleDollarSign,
       tone: 'success',
       helper: `${mesNombre} ${anio}`,
     },
     {
       label: 'Pendientes',
-      value: String(m.pendientes),
+      value: String(resumen.pendientes),
       icon: AlertCircle,
       tone: 'danger',
       badge:
-        m.pctPendientes !== null
-          ? { text: formatPercent(m.pctPendientes), tone: m.pendientes > 0 ? 'danger' : 'neutral' }
+        pctPendientes !== null
+          ? { text: formatPercent(pctPendientes), tone: resumen.pendientes > 0 ? 'danger' : 'neutral' }
           : undefined,
     },
   ]
@@ -77,6 +79,7 @@ export function CuotasView({
     <div className="space-y-6">
       <MetricGroup items={items} />
       <FilterBar onClear={clear}>
+        <SearchInput id="cuotas-q" value={texto} onChange={setTexto} placeholder="Buscar por dirección o residente..." />
         <PeriodoFilter
           anios={anios}
           meses={meses}
@@ -84,11 +87,13 @@ export function CuotasView({
           mes={mes}
           estatus={estatus}
           estatusOptions={estatusOptions}
-          onEstatusChange={setEstatus}
         />
       </FilterBar>
       <Card className="p-0">
-        <CuotasTable rows={rows} estatus={estatus} />
+        <CuotasTable rows={pagina.filas} />
+        <div className="px-4">
+          <Paginador pagina={pagina.pagina} paginas={pagina.paginas} total={pagina.total} />
+        </div>
       </Card>
     </div>
   )

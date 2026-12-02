@@ -21,6 +21,7 @@ function fake(data: Record<string, unknown>) {
         },
         order: () => q,
         limit: () => q,
+        range: () => q,
         maybeSingle: () => Promise.resolve({ data: data[table] ?? null, error: null }),
         then: (res: (v: unknown) => unknown) => res({ data: data[table] ?? [], error: null }),
       }

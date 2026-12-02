@@ -7,6 +7,7 @@ import { runSuperAdminAction } from '@/lib/auth/run-action'
 import { encolar } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import type { TareaNueva } from '@/features/sincronizacion/tipos'
+import { leerTodo } from '@/lib/supabase/leer-todo'
 import { createClient } from '@/lib/supabase/server'
 import { MSG_FRACCIONAMIENTO_NO_EXISTE } from './messages'
 
@@ -66,12 +67,15 @@ export async function guardarBotonesDeFraccionamiento(
     //    el trabajador manda las salidas vigentes (las viejas, sin daño) y el reintento vuelve a ver el diff.
     let hayTareas = false
     if (fracc.instalacion_id) {
-      const { data: controles, error } = await supabase
-        .from('controles_acceso')
-        .select('id, domicilio_id, botones')
-        .eq('fraccionamiento_id', fraccionamientoId)
-      if (error) throw new Error(error.message)
-      const tareas: TareaNueva[] = (controles ?? [])
+      const controles = await leerTodo((a, b) =>
+        supabase
+          .from('controles_acceso')
+          .select('id, domicilio_id, botones')
+          .eq('fraccionamiento_id', fraccionamientoId)
+          .order('id', { ascending: true })
+          .range(a, b),
+      )
+      const tareas: TareaNueva[] = controles
         .filter((c) => ((c.botones ?? []) as { boton: number }[]).some((b) => cambiados.has(b.boton)))
         .map((c) => ({
           fraccionamientoId,

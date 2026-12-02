@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { DomicilioInfo } from '@/features/domicilios/queries'
-import { dashboardMetrics, estadoCuotas } from './dashboard-metrics'
+import { dashboardMetrics } from './dashboard-metrics'
 
 describe('dashboardMetrics', () => {
   it('con null devuelve ceros', () => {
@@ -33,9 +32,3 @@ describe('dashboardMetrics', () => {
   })
 })
 
-describe('estadoCuotas', () => {
-  it('cuenta morosos contra el resto', () => {
-    const rows = [{ estatus: 'Moroso' }, { estatus: 'Al corriente' }, { estatus: null }] as DomicilioInfo[]
-    expect(estadoCuotas(rows)).toEqual({ alCorriente: 2, morosos: 1, total: 3 })
-  })
-})

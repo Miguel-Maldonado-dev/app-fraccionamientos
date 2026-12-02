@@ -257,4 +257,13 @@ describe('DataTable', () => {
     const svg = screen.getByRole('columnheader', { name: 'Nombre' }).querySelector('svg')
     expect(svg).toHaveAttribute('aria-hidden', 'true')
   })
+
+  it('con paginacionLocal={false} no ofrece orden por columna', () => {
+    render(
+      <DataTable columns={personaColumns} rows={personas} getRowKey={(r) => r.id} paginacionLocal={false} />,
+    )
+    expect(screen.queryByRole('button', { name: 'Nombre' })).toBeNull()
+    expect(screen.getByRole('columnheader', { name: 'Nombre' })).not.toHaveAttribute('aria-sort')
+    expect(nombreCells()).toEqual(['Mario', '—', 'Zoe', 'Ana', 'beto'])
+  })
 })

@@ -1,4 +1,3 @@
-import type { DomicilioInfo } from '@/features/domicilios/queries'
 import type { Views } from '@/lib/supabase/types'
 
 export type Resumen = Views<'resumen_financiero_completo'> | null
@@ -21,9 +20,4 @@ export function dashboardMetrics(resumen: Resumen, totalUnidades: number) {
     unidades: totalUnidades,
     ...mesesDelResumen(resumen),
   }
-}
-
-export function estadoCuotas(rows: DomicilioInfo[]) {
-  const morosos = rows.filter((r) => r.estatus === 'Moroso').length
-  return { alCorriente: rows.length - morosos, morosos, total: rows.length }
 }

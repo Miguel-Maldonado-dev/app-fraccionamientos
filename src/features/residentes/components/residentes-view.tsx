@@ -1,28 +1,28 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useMemo } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
 import { FilterBar } from '@/components/filter-bar'
+import { Paginador } from '@/components/paginador'
 import { SearchInput } from '@/components/search-input'
 import { SearchableSelect } from '@/components/searchable-select'
 import { Card } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
-import { matches } from '@/lib/search'
+import type { Pagina } from '@/lib/supabase/paginar'
+import { useBusquedaUrl, useParametrosUrl } from '@/lib/use-parametros-url'
 import type { DispositivoLigado, ResidenteConDomicilio } from '../queries'
-import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { ResidentesTable } from './residentes-table'
 
-type Row = ResidenteConDomicilio
-
+/** Residentes con búsqueda (`?q=`) y domicilio (`?domicilio=`) en la URL; la página viene filtrada del servidor. */
 export function ResidentesView({
-  rows,
+  pagina,
   domicilios,
   domicilioId,
   accesoApp = false,
   dispositivos,
   puedeDesligar = false,
 }: {
-  rows: Row[]
+  pagina: Pagina<ResidenteConDomicilio>
   domicilios: { id: number; direccion: string }[]
   domicilioId?: number
   /** Columna App y acciones de la cuenta (administrador y tesorero). */
@@ -32,29 +32,27 @@ export function ResidentesView({
   puedeDesligar?: boolean
 }) {
   const router = useRouter()
-  const [query, setQuery] = useState('')
-  const debouncedQuery = useDebouncedValue(query, 300)
-  const filtradas = useMemo(
-    () => rows.filter((r) => matches([r.nombre, r.telefono, r.direccion], debouncedQuery)),
-    [rows, debouncedQuery],
-  )
+  const pathname = usePathname()
+  const { actualizar, valor } = useParametrosUrl()
+  const { texto, setTexto } = useBusquedaUrl()
   const options = useMemo(
     () => domicilios.map((o) => ({ value: String(o.id), label: o.direccion })),
     [domicilios],
   )
+  const conFiltros = Boolean(valor('q')) || domicilioId !== undefined
 
   return (
     <div className="space-y-6">
       <FilterBar
         onClear={() => {
-          setQuery('')
-          if (domicilioId !== undefined) router.replace('/residentes')
+          setTexto('')
+          router.replace(pathname)
         }}
       >
         <SearchInput
           id="res-q"
-          value={query}
-          onChange={setQuery}
+          value={texto}
+          onChange={setTexto}
           placeholder="Buscar por nombre, teléfono o domicilio..."
         />
         {/* Celular: a todo el ancho (los domicilios pueden tener nombres largos). */}
@@ -67,14 +65,24 @@ export function ResidentesView({
             aria-labelledby="res-dom-label"
             options={options}
             value={domicilioId === undefined ? null : String(domicilioId)}
-            onChange={(v) => router.replace(v ? `/residentes?domicilio=${v}` : '/residentes')}
+            onChange={(v) => actualizar({ domicilio: v })}
             placeholder="Seleccionar domicilio..."
             allowClear
           />
         </div>
       </FilterBar>
       <Card className="p-0">
-        <ResidentesTable rows={filtradas} accesoApp={accesoApp} dispositivos={dispositivos} puedeDesligar={puedeDesligar} />
+        <ResidentesTable
+          rows={pagina.filas}
+          accesoApp={accesoApp}
+          dispositivos={dispositivos}
+          puedeDesligar={puedeDesligar}
+          paginacionLocal={false}
+          emptyDescription={conFiltros ? 'No hay residentes con los filtros seleccionados.' : undefined}
+        />
+        <div className="px-4">
+          <Paginador pagina={pagina.pagina} paginas={pagina.paginas} total={pagina.total} />
+        </div>
       </Card>
     </div>
   )

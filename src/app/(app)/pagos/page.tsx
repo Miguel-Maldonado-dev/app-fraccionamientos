@@ -4,19 +4,29 @@ import { Button } from '@/components/ui/button'
 import { listDomiciliosOptions } from '@/features/domicilios/queries'
 import { PagosView } from '@/features/pagos/components/pagos-view'
 import { RegistrarPagoExtraDialog } from '@/features/pagos/components/registrar-pago-extra-dialog'
-import { listConceptosExtra, listMetodosPago, listPagos } from '@/features/pagos/queries'
+import { leerFiltrosPagos } from '@/features/pagos/filtros'
+import { listConceptosExtra, listMetodosPago, opcionesPagos, paginarPagos, resumenPagos } from '@/features/pagos/queries'
 import { requireRolePage } from '@/lib/auth/require-role-page'
 import { hasRole } from '@/lib/auth/require-role'
 import { ROLES_CONSULTA, ROLES_GESTION } from '@/lib/constants'
+import { numeroDePagina } from '@/lib/supabase/paginar'
 import { createClient } from '@/lib/supabase/server'
 import { PagosPorRevisar } from '@/features/pagos-en-linea/components/pagos-por-revisar'
 import { listPagosPorRevisar } from '@/features/pagos-en-linea/cuentas'
 
-export default async function PagosPage() {
+export default async function PagosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
   const user = await requireRolePage(ROLES_CONSULTA)
+  const sp = await searchParams
+  const filtros = leerFiltrosPagos(sp)
   const supabase = await createClient()
-  const [rows, domicilios, conceptos, metodos, porRevisar] = await Promise.all([
-    listPagos(supabase),
+  const [pagina, resumen, opciones, domicilios, conceptos, metodos, porRevisar] = await Promise.all([
+    paginarPagos(supabase, filtros, numeroDePagina(sp.pagina)),
+    resumenPagos(supabase, filtros),
+    opcionesPagos(supabase),
     listDomiciliosOptions(supabase),
     listConceptosExtra(supabase),
     listMetodosPago(supabase),
@@ -47,7 +57,7 @@ export default async function PagosPage() {
         }
       />
       <PagosPorRevisar rows={porRevisar} />
-      <PagosView rows={rows} />
+      <PagosView pagina={pagina} resumen={resumen} opciones={opciones} filtros={filtros} />
     </div>
   )
 }

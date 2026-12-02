@@ -4,6 +4,7 @@ import { AccessCoreError, listarLogs, listarPaneles } from '@/lib/access-core'
 import { requireRole, requireSuperAdmin } from '@/lib/auth/require-role'
 import { getTenantContext } from '@/lib/auth/tenant-context'
 import { ROLES } from '@/lib/constants'
+import { leerTodo } from '@/lib/supabase/leer-todo'
 import { createClient } from '@/lib/supabase/server'
 import { instalacionDe } from '@/features/sincronizacion/cola'
 import { filtrosAParams, leerFiltros, type Filtros } from './filtros'
@@ -66,15 +67,22 @@ async function fraccionamientoAutorizado(fraccionamientoId: number | null): Prom
   }
 }
 
-async function domiciliosConTitular(supabase: Awaited<ReturnType<typeof createClient>>, fid: number) {
-  const { data, error } = await supabase
-    .from('domicilios')
-    .select('id, direccion, titular_id')
-    .eq('fraccionamiento_id', fid)
-    .not('titular_id', 'is', null)
-    .order('direccion', { ascending: true })
-  if (error) throw new Error(error.message)
-  return (data ?? []).filter((d): d is typeof d & { titular_id: string } => d.titular_id != null)
+/** Con `domicilioId` lee solo ese domicilio; sin él, todos los del fraccionamiento (por páginas de 1,000). */
+async function domiciliosConTitular(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  fid: number,
+  domicilioId: number | null = null,
+) {
+  const data = await leerTodo((a, b) => {
+    let q = supabase
+      .from('domicilios')
+      .select('id, direccion, titular_id')
+      .eq('fraccionamiento_id', fid)
+      .not('titular_id', 'is', null)
+    if (domicilioId != null) q = q.eq('id', domicilioId)
+    return q.order('direccion', { ascending: true }).order('id').range(a, b)
+  })
+  return data.filter((d): d is typeof d & { titular_id: string } => d.titular_id != null)
 }
 
 export async function consultarRegistros(
@@ -94,7 +102,7 @@ async function consultar(fid: number, filtros: Filtros, reintentar429: boolean):
     const inst = await instalacionDe(supabase, fid)
     if (!inst) return { ok: false, sinInstalacion: true, error: MSG_SIN_INSTALACION }
 
-    const domicilios = await domiciliosConTitular(supabase, fid)
+    const domicilios = await domiciliosConTitular(supabase, fid, filtros.domicilio)
     let titular: string | undefined
     if (filtros.domicilio != null) {
       titular = domicilios.find((d) => d.id === filtros.domicilio)?.titular_id

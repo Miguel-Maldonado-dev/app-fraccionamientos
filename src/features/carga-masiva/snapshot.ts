@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { TIPO_PAGO } from '@/lib/constants'
 import type { Database } from '@/lib/supabase/database.types'
+import { leerTodo } from '@/lib/supabase/leer-todo'
 import type { BotonGuardado } from '@/features/controles/schemas'
 import { getLimitesDomicilio } from '@/features/fraccionamientos/queries'
 import { claveControl, normalizarClave, normalizarDireccion, type Snapshot } from './tipos'
@@ -11,21 +12,7 @@ import { claveControl, normalizarClave, normalizarDireccion, type Snapshot } fro
  */
 type Cliente = SupabaseClient<Database>
 
-const PAGINA = 1000
 const LOTE_TELEFONOS = 200
-
-/** Lee todas las filas paginando (PostgREST limita cada respuesta a 1,000). */
-export async function leerTodo<T>(
-  consulta: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-): Promise<T[]> {
-  const filas: T[] = []
-  for (let desde = 0; ; desde += PAGINA) {
-    const { data, error } = await consulta(desde, desde + PAGINA - 1)
-    if (error) throw new Error(error.message)
-    filas.push(...(data ?? []))
-    if ((data ?? []).length < PAGINA) return filas
-  }
-}
 
 /** Datos existentes del fraccionamiento con las mismas llaves normalizadas que usa `validar`. */
 export async function construirSnapshot(

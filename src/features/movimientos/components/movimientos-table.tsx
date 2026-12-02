@@ -49,6 +49,7 @@ export function MovimientosTable({ rows }: { rows: Movimiento[] }) {
       rows={rows}
       getRowKey={(r) => r.id!}
       entityLabel="movimientos"
+      paginacionLocal={false}
       emptyTitle="Sin movimientos"
       emptyDescription="Aún no hay movimientos registrados."
     />

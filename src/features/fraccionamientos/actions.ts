@@ -6,6 +6,7 @@ import { runSuperAdminAction } from '@/lib/auth/run-action'
 import { encolar } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import type { TareaNueva } from '@/features/sincronizacion/tipos'
+import { leerTodo } from '@/lib/supabase/leer-todo'
 import { createClient } from '@/lib/supabase/server'
 import {
   MSG_FRACCIONAMIENTO_NO_EXISTE,
@@ -70,25 +71,29 @@ export async function crearFraccionamiento(input: FraccionamientoInput): Promise
  * encola lo que falte; con todo encolado no hace nada.
  */
 async function encolarVinculacion(supabase: Awaited<ReturnType<typeof createClient>>, fraccionamientoId: number) {
-  const { data, error } = await supabase
-    .from('domicilios')
-    .select('id, direccion, observaciones')
-    .eq('fraccionamiento_id', fraccionamientoId)
-    .is('titular_id', null)
-    .order('id', { ascending: true })
-  if (error) throw new Error(error.message)
-  const candidatos = data ?? []
+  const candidatos = await leerTodo((a, b) =>
+    supabase
+      .from('domicilios')
+      .select('id, direccion, observaciones')
+      .eq('fraccionamiento_id', fraccionamientoId)
+      .is('titular_id', null)
+      .order('id', { ascending: true })
+      .range(a, b),
+  )
   if (candidatos.length === 0) return
 
-  const { data: sinTerminar, error: errTareas } = await supabase
-    .from('sincronizaciones_acceso')
-    .select('domicilio_id')
-    .eq('fraccionamiento_id', fraccionamientoId)
-    .eq('entidad', 'domicilio')
-    .eq('operacion', 'crear')
-    .in('estado', ['pendiente', 'error'])
-  if (errTareas) throw new Error(errTareas.message)
-  const yaEncolados = new Set((sinTerminar ?? []).map((t) => t.domicilio_id))
+  const sinTerminar = await leerTodo((a, b) =>
+    supabase
+      .from('sincronizaciones_acceso')
+      .select('id, domicilio_id')
+      .eq('fraccionamiento_id', fraccionamientoId)
+      .eq('entidad', 'domicilio')
+      .eq('operacion', 'crear')
+      .in('estado', ['pendiente', 'error'])
+      .order('id', { ascending: true })
+      .range(a, b),
+  )
+  const yaEncolados = new Set(sinTerminar.map((t) => t.domicilio_id))
 
   const tareas: TareaNueva[] = candidatos
     .filter((d) => !yaEncolados.has(d.id))
