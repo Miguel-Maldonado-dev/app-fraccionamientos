@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Check, ChevronLeft, CreditCard } from 'lucide-react-native'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { abrirPago, retornoPago } from '../src/lib/abrir-pago'
+import { abrirPago, guardarPagoEnCurso, retornoPago, tomarPagoEnCurso } from '../src/lib/abrir-pago'
 import { BotonPrimario } from '../src/components/boton-primario'
 import { Enlace, Fila, Pantalla, Seccion, Vacio, useEstilosFormulario } from '../src/components/pantalla'
 import { useEstilos, useTema } from '../src/lib/apariencia'
@@ -120,10 +120,27 @@ export default function Pagar() {
     [domicilioId, recargar],
   )
 
-  // Llegada por el deep link weadmi://pagos (vía /pagos).
+  // Llegada por el deep link weadmi://pagos (vía /pagos). En la PWA la página se recargó: las cuotas
+  // del pago vienen de lo guardado antes de ir a Stripe.
   useEffect(() => {
-    if (retorno) confirmar(ultimas.current)
+    if (!retorno) return
+    const guardadas = tomarPagoEnCurso()
+    if (guardadas.length) ultimas.current = guardadas
+    confirmar(ultimas.current)
   }, [retorno, confirmar])
+
+  /** Al volver de Stripe (página recargada) no hay historial: "Volver" lleva al domicilio. */
+  const volver = useCallback(() => {
+    if (router.canGoBack()) router.back()
+    else router.replace('/domicilio')
+  }, [router])
+
+  // Tras un retorno sin nada que mostrar ni que pagar, lleva al domicilio (cuotas y recibos).
+  useEffect(() => {
+    if (retorno && datos && datos.cuotas.length === 0 && confirmacion === null && !confirmando.current) {
+      router.replace('/domicilio')
+    }
+  }, [retorno, datos, confirmacion, router])
 
   async function sesion(modo: 'pagar' | 'copiar') {
     if (enCurso.current || domicilioId === null || elegidas.size === 0) return
@@ -148,6 +165,7 @@ export default function Pagar() {
         return
       }
       ultimas.current = ids
+      if (modo === 'pagar') guardarPagoEnCurso(ids)
       if (modo === 'copiar') {
         await Clipboard.setStringAsync(url)
         setAviso('Enlace copiado')
@@ -189,7 +207,7 @@ export default function Pagar() {
       onRefrescar={refrescar}
       refrescando={refrescando}
       cabecera={
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.back()} style={styles.volver}>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={volver} style={styles.volver}>
           <ChevronLeft color={colores.primario} size={22} />
           <Text style={styles.volverTexto}>Volver</Text>
         </Pressable>
@@ -219,6 +237,9 @@ export default function Pagar() {
                 }
               />
             ))}
+          {confirmacion !== 'confirmando' && (
+            <Enlace texto="Ir a mi domicilio" etiqueta="Ir a mi domicilio" onPress={() => router.replace('/domicilio')} />
+          )}
         </View>
       )}
       {datos && (

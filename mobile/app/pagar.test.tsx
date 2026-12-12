@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import * as Clipboard from 'expo-clipboard'
 import * as WebBrowser from 'expo-web-browser'
 import { supabase } from '../src/lib/supabase'
@@ -173,4 +173,21 @@ test('llegada con retorno recarga las opciones', async () => {
   await render(<Pagar />)
   await screen.findByTestId('pagar')
   expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/pagos/opciones')).length).toBeGreaterThanOrEqual(2)
+})
+
+test('al volver de Stripe sin cuotas pendientes lleva al domicilio', async () => {
+  servir({ cuotas: [] })
+  params.current = { retorno: '1' }
+  await render(<Pagar />)
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/domicilio'))
+})
+
+test('"Volver" sin historial (PWA recargada) lleva al domicilio', async () => {
+  servir()
+  router.canGoBack.mockReturnValueOnce(false)
+  await render(<Pagar />)
+  await screen.findByTestId('pagar')
+  fireEvent.press(screen.getByText('Volver'))
+  expect(router.replace).toHaveBeenCalledWith('/domicilio')
+  expect(router.back).not.toHaveBeenCalled()
 })

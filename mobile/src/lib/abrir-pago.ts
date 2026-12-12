@@ -14,3 +14,17 @@ export async function abrirPago(url: string, retorno: string): Promise<boolean> 
   await WebBrowser.openAuthSessionAsync(url, retorno)
   return true
 }
+
+let pagoEnCurso: number[] = []
+
+/** Recuerda las cuotas del pago que se va a abrir (la pantalla sigue montada en la app instalada). */
+export function guardarPagoEnCurso(ids: number[]): void {
+  pagoEnCurso = ids
+}
+
+/** Devuelve y olvida las cuotas del último pago abierto. */
+export function tomarPagoEnCurso(): number[] {
+  const ids = pagoEnCurso
+  pagoEnCurso = []
+  return ids
+}
