@@ -19,6 +19,11 @@ export function configOAuth(): { clientId: string; secreto: string } {
   return { clientId, secreto }
 }
 
+/** true si están las dos variables de OAuth; sin ellas no se puede conectar una cuenta existente. */
+export function oauthConfigurado(): boolean {
+  return Boolean(process.env.STRIPE_CONNECT_CLIENT_ID?.trim() && process.env.STRIPE_OAUTH_STATE_SECRET?.trim())
+}
+
 const firma = (payload: string, secreto: string) => createHmac('sha256', secreto).update(payload).digest('base64url')
 
 export function firmarEstado(e: Omit<EstadoOAuth, 'exp'>, ahora: number = Date.now()): string {

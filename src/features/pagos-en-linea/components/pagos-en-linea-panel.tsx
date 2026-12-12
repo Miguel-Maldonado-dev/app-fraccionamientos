@@ -83,6 +83,11 @@ export function PagosEnLineaPanel({
       else if (exito) toast.success(exito)
       router.refresh()
       return r.data
+    } catch (e) {
+      // Una acción que falla en el servidor (o que no existe en el despliegue) rechaza la promesa: sin esto no se ve nada.
+      console.error(e)
+      toast.error('No se pudo completar la acción. Recarga la página e intenta de nuevo.')
+      return null
     } finally {
       setOcupado(false)
     }

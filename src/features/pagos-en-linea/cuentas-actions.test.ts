@@ -32,6 +32,7 @@ vi.mock('./oauth', () => ({
   nuevoToken: vi.fn(() => 'tok123'),
   hashToken: vi.fn((t: string) => `hash_${t}`),
   configOAuth: vi.fn(() => ({ clientId: 'ca_x', secreto: 's' })),
+  oauthConfigurado: vi.fn(() => true),
 }))
 vi.mock('@/lib/stripe/cliente', () => ({ clienteStripe: vi.fn() }))
 vi.mock('@/lib/auth/require-role', async (orig) => ({
@@ -293,6 +294,17 @@ describe('conectar cuenta existente y cuenta del administrador', () => {
     comoAdmin()
     usar(fakeQuery({ data: { cuenta_id: 'acct_1' } }))
     expect(await conectarCuentaExistenteAdmin()).toEqual({ ok: false, error: MSG_YA_CONECTADO })
+    expect(iniciarOAuth).not.toHaveBeenCalled()
+  })
+
+  test('sin variables de OAuth: el administrador recibe un mensaje claro y no se inicia OAuth', async () => {
+    const { oauthConfigurado } = await import('./oauth')
+    vi.mocked(oauthConfigurado).mockReturnValueOnce(false)
+    comoAdmin()
+    usar(fakeQuery({ data: null }))
+    const r = await conectarCuentaExistenteAdmin()
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.error).toMatch(/aún no está disponible/)
     expect(iniciarOAuth).not.toHaveBeenCalled()
   })
 

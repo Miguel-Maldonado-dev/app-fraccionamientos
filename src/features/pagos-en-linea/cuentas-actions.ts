@@ -11,12 +11,16 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import type { Tarifa } from './calculo'
 import { esComisionACargo, MSG_STRIPE_ERROR, MSG_YA_CONECTADO } from './cuentas'
-import { hashToken, iniciarOAuth, nuevoToken } from './oauth'
+import { hashToken, iniciarOAuth, nuevoToken, oauthConfigurado } from './oauth'
 import { revocarAutorizacion, yaNoAutorizada } from './revocacion'
 import { basePublica, rutaRetornoStripe, sincronizarCuentaStripe } from './cuentas-stripe'
 
 const MSG_AVISO_REVOCACION = 'Se desconectó, pero no se pudo revocar el permiso en Stripe. Revócalo desde el dashboard de Stripe.'
 const MSG_SIN_CUENTA = 'El fraccionamiento no tiene una cuenta de Stripe conectada.'
+const MSG_OAUTH_SIN_CONFIG_CONSOLA =
+  'Falta configurar en el servidor STRIPE_CONNECT_CLIENT_ID y STRIPE_OAUTH_STATE_SECRET para conectar cuentas existentes.'
+const MSG_OAUTH_SIN_CONFIG_ADMIN =
+  'La conexión con cuentas de Stripe existentes aún no está disponible. Usa "Crear cuenta nueva" o contacta a WEADMI.'
 const MSG_SIN_FRACCIONAMIENTO = 'No se encontró tu fraccionamiento.'
 const VIGENCIA_INVITACION_MS = 7 * 24 * 60 * 60 * 1000
 const MSG_COMISION = 'Elige quién paga la comisión.'
@@ -108,7 +112,10 @@ export async function generarEnlaceAltaStripe(fraccionamientoId: number): Promis
 
 /** Consola: inicia el OAuth de Connect para vincular una cuenta existente desde la sesión actual. */
 export async function conectarCuentaExistenteConsola(fraccionamientoId: number): Promise<ActionResult<{ url: string }>> {
-  return runSuperAdminEstrictoAction(async () => ok({ url: await iniciarOAuth(fraccionamientoId, 'consola') }))
+  return runSuperAdminEstrictoAction(async () => {
+    if (!oauthConfigurado()) return fail(MSG_OAUTH_SIN_CONFIG_CONSOLA)
+    return ok({ url: await iniciarOAuth(fraccionamientoId, 'consola') })
+  })
 }
 
 /** Consola: genera la invitación para el dueño de la cuenta; la vigente anterior queda invalidada. */
@@ -160,6 +167,7 @@ export async function conectarCuentaExistenteAdmin(): Promise<ActionResult<{ url
       .maybeSingle()
     if (error) throw new Error(error.message)
     if (fila) return fail(MSG_YA_CONECTADO)
+    if (!oauthConfigurado()) return fail(MSG_OAUTH_SIN_CONFIG_ADMIN)
     return ok({ url: await iniciarOAuth(fid, 'admin') })
   })
 }
