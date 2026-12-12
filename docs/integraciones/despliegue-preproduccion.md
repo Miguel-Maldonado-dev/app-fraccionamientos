@@ -29,13 +29,15 @@ En *Authentication → URL Configuration*:
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://rtjbvosrkakllzsaarqt.supabase.co` | Sí |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | *Project Settings → API Keys → publishable* | Sí |
 | `SUPABASE_SERVICE_ROLE_KEY` | *API Keys → secret / service_role* | **No** |
-| `ACCESS_CORE_API_URL` | `https://access-core-cloud.vercel.app/api/v1` | No |
+| `ACCESS_CORE_API_URL` | `https://accesscore.cloud/api/v1` | No |
 | `ACCESS_CORE_API_KEY` | llave de la instalación de **prueba** | **No** |
 | `ACCESS_CORE_API_KEY_APERTURAS` | opcional | **No** |
 | `CRON_SECRET` | cadena aleatoria; genérala con `openssl rand -hex 32` | **No** |
 | `PUBLIC_SITE_URL` | la URL de Vercel de preproducción | No |
 | `STRIPE_SECRET_KEY` | `sk_test_…` | **No** |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` del webhook de preproducción (ver §4) | **No** |
+| `STRIPE_CONNECT_CLIENT_ID` | `ca_…` del OAuth de Connect (modo de prueba) | **No** |
+| `STRIPE_OAUTH_STATE_SECRET` | cadena aleatoria; `openssl rand -hex 32` | **No** |
 | `APP_WEB_ORIGIN` | origen de la PWA de preproducción (ver §5), sin `/` final | No |
 
 Las que no son públicas nunca llevan el prefijo `NEXT_PUBLIC_`.
@@ -43,8 +45,10 @@ Las que no son públicas nunca llevan el prefijo `NEXT_PUBLIC_`.
 ## 4. Stripe (modo de prueba)
 En *Developers → Webhooks → Add endpoint*:
 - **URL:** `<PUBLIC_SITE_URL>/api/stripe/webhook`.
-- **Events on Connected accounts:** `checkout.session.completed`, `checkout.session.expired` y `account.updated`.
+- **Events on Connected accounts:** `checkout.session.completed`, `checkout.session.expired`, `account.updated` y `account.application.deauthorized`.
 - Copia el **Signing secret** a `STRIPE_WEBHOOK_SECRET` y vuelve a desplegar.
+
+Para vincular cuentas existentes por OAuth: en *Connect → Settings → OAuth* activa OAuth, copia el Client ID a `STRIPE_CONNECT_CLIENT_ID` y registra como redirect URI `<PUBLIC_SITE_URL>/api/stripe/oauth/callback` (y la de local y producción si aplica).
 
 ## 5. PWA de residentes (segundo proyecto de Vercel, opcional)
 - **Root Directory:** `mobile`.

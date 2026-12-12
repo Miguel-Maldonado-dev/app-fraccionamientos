@@ -1769,6 +1769,7 @@ export type Database = {
           comision_a_cargo: string
           cuenta_id: string
           fraccionamiento_id: number
+          origen: string
           updated_at: string
         }
         Insert: {
@@ -1776,6 +1777,7 @@ export type Database = {
           comision_a_cargo?: string
           cuenta_id: string
           fraccionamiento_id: number
+          origen?: string
           updated_at?: string
         }
         Update: {
@@ -1783,6 +1785,7 @@ export type Database = {
           comision_a_cargo?: string
           cuenta_id?: string
           fraccionamiento_id?: number
+          origen?: string
           updated_at?: string
         }
         Relationships: [
@@ -1790,6 +1793,44 @@ export type Database = {
             foreignKeyName: "stripe_cuentas_fraccionamiento_id_fkey"
             columns: ["fraccionamiento_id"]
             isOneToOne: true
+            referencedRelation: "fraccionamientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stripe_invitaciones: {
+        Row: {
+          creada_por: string | null
+          created_at: string
+          expira_at: string
+          fraccionamiento_id: number
+          id: number
+          token_hash: string
+          usada_at: string | null
+        }
+        Insert: {
+          creada_por?: string | null
+          created_at?: string
+          expira_at: string
+          fraccionamiento_id: number
+          id?: number
+          token_hash: string
+          usada_at?: string | null
+        }
+        Update: {
+          creada_por?: string | null
+          created_at?: string
+          expira_at?: string
+          fraccionamiento_id?: number
+          id?: number
+          token_hash?: string
+          usada_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stripe_invitaciones_fraccionamiento_id_fkey"
+            columns: ["fraccionamiento_id"]
+            isOneToOne: false
             referencedRelation: "fraccionamientos"
             referencedColumns: ["id"]
           },
@@ -2624,6 +2665,14 @@ export type Database = {
         }[]
       }
       texto_busqueda: { Args: { p: string }; Returns: string }
+      vincular_cuenta_stripe_admin: {
+        Args: {
+          p_cobros: boolean
+          p_cuenta_id: string
+          p_fraccionamiento_id: number
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       medio_acceso: "tarjeta" | "control" | "pin" | "telefono" | "qr"

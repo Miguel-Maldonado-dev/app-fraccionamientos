@@ -18,8 +18,15 @@ import { AuthorizationError, requireRole } from '@/lib/auth/require-role'
 import { getTenantContext } from '@/lib/auth/tenant-context'
 import { ROLES } from '@/lib/constants'
 import { createClient } from '@/lib/supabase/server'
-import { guardarComision } from '@/features/pagos-en-linea/cuentas-actions'
+import {
+  actualizarEstadoStripeAdmin,
+  conectarCuentaExistenteAdmin,
+  crearCuentaAdmin,
+  guardarComision,
+} from '@/features/pagos-en-linea/cuentas-actions'
 import { estadoStripe, obtenerCuentaStripe } from '@/features/pagos-en-linea/cuentas'
+import { AvisoOAuth } from '@/features/pagos-en-linea/components/aviso-oauth'
+import { avisoOAuth } from '@/features/pagos-en-linea/mensajes-oauth'
 import { PagosEnLineaPanel } from '@/features/pagos-en-linea/components/pagos-en-linea-panel'
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
@@ -51,6 +58,12 @@ async function contenido(tab: TabConfiguracion) {
             estado={estadoStripe(cuenta)}
             comisionACargo={cuenta?.comisionACargo ?? null}
             guardarComision={guardarComision}
+            origen={cuenta?.origen ?? null}
+            accionesAdmin={{
+              conectarExistente: conectarCuentaExistenteAdmin,
+              crearCuenta: crearCuentaAdmin,
+              actualizar: actualizarEstadoStripeAdmin,
+            }}
           />
         </SectionCard>
         </div>
@@ -122,7 +135,7 @@ async function contenido(tab: TabConfiguracion) {
 export default async function ConfiguracionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string | string[] }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   try {
     await requireRole(ROLES.ADMINISTRADOR)
@@ -131,8 +144,10 @@ export default async function ConfiguracionPage({
     throw e
   }
 
-  const t = first((await searchParams).tab)
+  const sp = await searchParams
+  const t = first(sp.tab)
   const tab = TABS_CONFIGURACION.find((x) => x === t) ?? 'cuotas'
+  const aviso = avisoOAuth(sp)
 
   return (
     <div className="space-y-6">
@@ -141,6 +156,7 @@ export default async function ConfiguracionPage({
         description="Administra los catálogos del fraccionamiento (tipos de cuota, pagos extra, descuentos y recargos) y sus reglas de cobro."
         breadcrumbs={[{ label: 'Configuración' }]}
       />
+      {aviso && <AvisoOAuth ok={aviso.ok} mensaje={aviso.mensaje} />}
       {/* Solo se leen los datos de la pestaña activa. */}
       <CatalogosTabs tab={tab}>
         <TabsContent value={tab}>{await contenido(tab)}</TabsContent>

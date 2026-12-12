@@ -19,9 +19,6 @@ vi.mock('next/navigation', () => ({
   }),
 }))
 vi.mock('@/features/fraccionamientos/actions', () => ({ crearFraccionamiento: vi.fn(), actualizarFraccionamiento: vi.fn() }))
-const obtenerTarifaStripe = vi.fn()
-vi.mock('@/features/pagos-en-linea/cuentas', () => ({ obtenerTarifaStripe: (...a: unknown[]) => obtenerTarifaStripe(...a) }))
-vi.mock('@/features/pagos-en-linea/cuentas-actions', () => ({ guardarTarifaStripe: vi.fn() }))
 
 import AdminPage from './page'
 
@@ -29,7 +26,6 @@ describe('admin inicio', () => {
   beforeEach(() => {
     requireSuperAdminPage.mockReset().mockResolvedValue(undefined)
     requireConsolaPage.mockReset().mockResolvedValue({ id: 'u0', rol: 'super_admin' })
-    obtenerTarifaStripe.mockReset().mockResolvedValue({ pct: 0.036, fijo: 3 })
     listMetricas.mockReset().mockResolvedValue([
       { id: 1, nombre: 'Lago', activo: true, domicilios: 3, residentes: 4, usuariosActivos: 1, tarjetas: 2, controles: 5 },
     ])
@@ -55,15 +51,8 @@ describe('admin inicio', () => {
     expect(screen.getByText('Controles de acceso')).toBeInTheDocument()
   })
 
-  it('el super admin ve la tarifa de Stripe; soporte no', async () => {
-    const { unmount } = render(await AdminPage())
-    expect(screen.getByText('Tarifa de Stripe')).toBeInTheDocument()
-    expect(screen.getByLabelText('Porcentaje (%)')).toHaveValue('3.6')
-    unmount()
-    requireConsolaPage.mockResolvedValue({ id: 'u0', rol: 'soporte' })
-    obtenerTarifaStripe.mockClear()
+  it('el inicio ya no muestra la tarifa de Stripe', async () => {
     render(await AdminPage())
     expect(screen.queryByText('Tarifa de Stripe')).not.toBeInTheDocument()
-    expect(obtenerTarifaStripe).not.toHaveBeenCalled()
   })
 })

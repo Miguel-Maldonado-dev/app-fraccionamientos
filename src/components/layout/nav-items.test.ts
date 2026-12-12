@@ -74,8 +74,10 @@ describe('navItemsPara', () => {
       '/admin/fraccionamientos',
       '/admin/cobranza',
       '/admin/usuarios',
+      '/admin/configuracion',
     ])
     expect(navItemsPara('plataforma', null, 'soporte').map((i) => i.href)).not.toContain('/admin/usuarios')
+    expect(navItemsPara('plataforma', null, 'soporte').map((i) => i.href)).not.toContain('/admin/configuracion')
   })
 
   it('soporte no ve Cobranza; cobranza solo ve Cobranza', () => {

@@ -71,13 +71,17 @@ import { textoParam } from '@/lib/parametros-url'
 import { numeroDePagina } from '@/lib/supabase/paginar'
 import {
   actualizarEstadoStripe,
+  conectarCuentaExistenteConsola,
   desconectarStripe,
+  generarInvitacionStripe,
   generarEnlaceAltaStripe,
   guardarComisionConsola,
 } from '@/features/pagos-en-linea/cuentas-actions'
 import { estadoStripe, listPagosPorRevisar, obtenerCuentaStripe } from '@/features/pagos-en-linea/cuentas'
 import { sincronizarCuentaStripe } from '@/features/pagos-en-linea/cuentas-stripe'
 import { SUPER_ADMIN } from '@/lib/constants'
+import { AvisoOAuth } from '@/features/pagos-en-linea/components/aviso-oauth'
+import { avisoOAuth } from '@/features/pagos-en-linea/mensajes-oauth'
 import { PagosEnLineaPanel } from '@/features/pagos-en-linea/components/pagos-en-linea-panel'
 import { PagosPorRevisar } from '@/features/pagos-en-linea/components/pagos-por-revisar'
 
@@ -105,6 +109,7 @@ export default async function FraccionamientoPage({
   const t = first(sp.tab)
   const tab = TABS_FRACCIONAMIENTO.find((x) => x === t) ?? 'domicilios'
 
+  const aviso = avisoOAuth(sp)
   let contenido: React.ReactNode
   let conceptos: Awaited<ReturnType<typeof listTiposCuotaConsola>> = []
   if (tab === 'domicilios') {
@@ -197,6 +202,7 @@ export default async function FraccionamientoPage({
     ])
     contenido = (
       <div className="space-y-6">
+      {aviso && <AvisoOAuth ok={aviso.ok} mensaje={aviso.mensaje} />}
       <PagosPorRevisar rows={porRevisar} />
       <TiposCuotaSection
         rows={tiposCuota}
@@ -231,12 +237,15 @@ export default async function FraccionamientoPage({
           acciones={
             estricto
               ? {
+                  conectarExistente: conectarCuentaExistenteConsola.bind(null, id),
+                  generarInvitacion: generarInvitacionStripe.bind(null, id),
                   generarEnlace: generarEnlaceAltaStripe.bind(null, id),
                   actualizar: actualizarEstadoStripe.bind(null, id),
                   desconectar: desconectarStripe.bind(null, id),
                 }
               : undefined
           }
+          origen={cuentaStripe?.origen ?? null}
           soloLectura={!estricto}
         />
       </SectionCard>

@@ -52,6 +52,9 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
 /** Solo el super admin (no soporte) administra a los usuarios de la consola. */
 export const ADMIN_NAV_USUARIOS: NavItem = { label: 'Usuarios de consola', href: '/admin/usuarios', icon: ShieldCheck }
 
+/** Configuración de la plataforma (tarifa de Stripe): solo el super admin. */
+export const ADMIN_NAV_CONFIGURACION: NavItem = { label: 'Configuración', href: '/admin/configuracion', icon: Settings }
+
 /** Cobranza de la plataforma: super admin y cobranza (soporte no). */
 export const ADMIN_NAV_COBRANZA: NavItem = { label: 'Cobranza', href: '/admin/cobranza', icon: Receipt }
 
@@ -61,7 +64,7 @@ export function navItemsPara(
   rolPlataforma?: RolPlataforma | null,
 ): NavItem[] {
   if (variante !== 'plataforma') return visibleNavItems(roleName)
-  if (rolPlataforma === SUPER_ADMIN) return [...ADMIN_NAV_ITEMS, ADMIN_NAV_COBRANZA, ADMIN_NAV_USUARIOS]
+  if (rolPlataforma === SUPER_ADMIN) return [...ADMIN_NAV_ITEMS, ADMIN_NAV_COBRANZA, ADMIN_NAV_USUARIOS, ADMIN_NAV_CONFIGURACION]
   if (rolPlataforma === COBRANZA) return [ADMIN_NAV_COBRANZA]
   return ADMIN_NAV_ITEMS
 }

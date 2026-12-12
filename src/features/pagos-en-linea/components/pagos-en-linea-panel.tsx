@@ -10,7 +10,7 @@ import { LabeledSelect } from '@/components/labeled-select'
 import { Button } from '@/components/ui/button'
 import type { ActionResult } from '@/lib/action-result'
 import type { ComisionACargo } from '../calculo'
-import { ETIQUETA_ESTADO_STRIPE, type EstadoStripe } from '../cuentas'
+import { ETIQUETA_ESTADO_STRIPE, type EstadoStripe, type OrigenCuenta } from '../cuentas'
 
 const OPCIONES_COMISION = [
   { value: 'fraccionamiento', label: 'El fraccionamiento' },
@@ -24,10 +24,21 @@ const TONO: Record<EstadoStripe, string> = {
 }
 
 export type AccionesStripeConsola = {
+  conectarExistente: () => Promise<ActionResult<{ url: string }>>
+  generarInvitacion: () => Promise<ActionResult<{ url: string; expira: string }>>
   generarEnlace: () => Promise<ActionResult<{ url: string }>>
   actualizar: () => Promise<ActionResult<{ activa: boolean }>>
-  desconectar: () => Promise<ActionResult>
+  desconectar: () => Promise<ActionResult<{ aviso?: string }>>
 }
+
+export type AccionesStripeAdmin = {
+  conectarExistente: () => Promise<ActionResult<{ url: string }>>
+  crearCuenta: () => Promise<ActionResult<{ url: string }>>
+  actualizar?: () => Promise<ActionResult<{ activa: boolean }>>
+}
+
+const fechaVencimiento = (iso: string) =>
+  new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(iso))
 
 /**
  * Estado de la cuenta de Stripe y quién paga la comisión. Con `acciones` (consola) además conecta,
@@ -38,6 +49,8 @@ export function PagosEnLineaPanel({
   comisionACargo,
   guardarComision,
   acciones,
+  accionesAdmin,
+  origen = null,
   soloLectura = false,
 }: {
   estado: EstadoStripe
@@ -45,15 +58,19 @@ export function PagosEnLineaPanel({
   /** Sin ella (soporte en la consola) la comisión se muestra como texto. */
   guardarComision?: (valor: ComisionACargo) => Promise<ActionResult>
   acciones?: AccionesStripeConsola
+  /** Administrador: conecta su cuenta o crea una nueva mientras no tenga cuenta. Sin desconectar. */
+  accionesAdmin?: AccionesStripeAdmin
+  origen?: OrigenCuenta | null
   /** Consola en solo lectura (soporte): solo el super admin conecta, desconecta y cambia la comisión. */
   soloLectura?: boolean
 }) {
   const router = useRouter()
   const [enlace, setEnlace] = useState<string | null>(null)
+  const [invitacion, setInvitacion] = useState<{ url: string; expira: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [comision, setComision] = useState<ComisionACargo>(comisionACargo ?? 'fraccionamiento')
 
-  async function ejecutar<T>(fn: () => Promise<ActionResult<T>>, exito?: string): Promise<T | null> {
+  async function ejecutar<T>(fn: () => Promise<ActionResult<T>>, exito?: string, aviso?: (d: T) => string | undefined): Promise<T | null> {
     setOcupado(true)
     try {
       const r = await fn()
@@ -61,7 +78,9 @@ export function PagosEnLineaPanel({
         toast.error(r.error)
         return null
       }
-      if (exito) toast.success(exito)
+      const av = aviso?.(r.data)
+      if (av) toast.warning(av)
+      else if (exito) toast.success(exito)
       router.refresh()
       return r.data
     } finally {
@@ -78,6 +97,13 @@ export function PagosEnLineaPanel({
   }
 
   const conectada = estado !== 'sin_conectar'
+  const vinculada = origen === 'vinculada'
+
+  /** Lleva al navegador a Stripe (OAuth o alta). */
+  async function irA(fn: () => Promise<ActionResult<{ url: string }>>) {
+    const r = await ejecutar(fn)
+    if (r) window.location.assign(r.url)
+  }
 
   return (
     <div className="space-y-4">
@@ -92,7 +118,7 @@ export function PagosEnLineaPanel({
           Solo el super admin conecta o desconecta Stripe y cambia quién paga la comisión.
         </p>
       )}
-      {!acciones && !soloLectura && estado !== 'activa' && (
+      {!acciones && !accionesAdmin && !soloLectura && estado !== 'activa' && (
         <p className="text-sm text-muted-foreground">
           {estado === 'sin_conectar'
             ? 'El pago en línea aún no está disponible. Solicita la conexión de Stripe a WEADMI.'
@@ -103,15 +129,43 @@ export function PagosEnLineaPanel({
       {acciones && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={ocupado}
-              onClick={async () => {
-                const r = await ejecutar(acciones.generarEnlace)
-                if (r) setEnlace(r.url)
-              }}
-            >
-              {conectada ? 'Generar enlace de alta' : 'Conectar Stripe'}
-            </Button>
+            {!conectada && (
+              <>
+                <Button
+                  disabled={ocupado}
+                  onClick={async () => {
+                    const r = await ejecutar(acciones.generarEnlace)
+                    if (r) setEnlace(r.url)
+                  }}
+                >
+                  Crear cuenta nueva
+                </Button>
+                <Button variant="secondary" disabled={ocupado} onClick={() => irA(acciones.conectarExistente)}>
+                  Conectar cuenta existente
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={ocupado}
+                  onClick={async () => {
+                    const r = await ejecutar(acciones.generarInvitacion)
+                    if (r) setInvitacion(r)
+                  }}
+                >
+                  Enlace para el dueño de la cuenta
+                </Button>
+              </>
+            )}
+            {estado === 'pendiente' && !vinculada && (
+              <Button
+                disabled={ocupado}
+                onClick={async () => {
+                  const r = await ejecutar(acciones.generarEnlace)
+                  if (r) setEnlace(r.url)
+                }}
+              >
+                Generar enlace de alta
+              </Button>
+            )}
             {conectada && (
               <Button
                 variant="secondary"
@@ -136,12 +190,26 @@ export function PagosEnLineaPanel({
                   </Button>
                 }
                 onConfirm={async () => {
-                  const r = await ejecutar(acciones.desconectar, 'Se desconectó Stripe.')
+                  const r = await ejecutar(acciones.desconectar, 'Se desconectó Stripe.', (d) => d?.aviso)
                   if (r !== null) setEnlace(null)
                 }}
               />
             )}
           </div>
+          {invitacion && !conectada && (
+            <div className="space-y-2 rounded-md border p-3">
+              <p className="text-xs text-muted-foreground">
+                Comparte este enlace con el dueño de la cuenta de Stripe. Reemplaza al anterior y es de un solo uso.
+              </p>
+              <p className="break-all font-mono text-xs" data-testid="enlace-invitacion">
+                {invitacion.url}
+              </p>
+              <p className="text-xs text-muted-foreground" data-testid="vencimiento-invitacion">
+                Vence el {fechaVencimiento(invitacion.expira)}
+              </p>
+              <CopyButton value={invitacion.url} />
+            </div>
+          )}
           {enlace && (
             <div className="space-y-2 rounded-md border p-3">
               <p className="text-xs text-muted-foreground">
@@ -159,6 +227,51 @@ export function PagosEnLineaPanel({
                 <CopyButton value={enlace} />
               </div>
             </div>
+          )}
+        </div>
+      )}
+
+      {accionesAdmin && estado === 'activa' && (
+        <p className="text-sm text-emerald-800 dark:text-emerald-300" data-testid="stripe-activa-admin">
+          Tu cuenta de Stripe está activa: los residentes ya pueden pagar en línea con tarjeta.
+        </p>
+      )}
+      {accionesAdmin && estado === 'pendiente' && (
+        <p className="text-sm text-muted-foreground">
+          {vinculada
+            ? 'La cuenta de Stripe aún no puede cobrar. Revisa los pendientes en tu dashboard de Stripe.'
+            : 'Termina el alta en Stripe para empezar a recibir pagos en línea.'}
+        </p>
+      )}
+      {accionesAdmin && estado !== 'activa' && (
+        <div className="flex flex-wrap gap-2">
+          {estado === 'sin_conectar' && (
+            <>
+              <Button disabled={ocupado} onClick={() => irA(accionesAdmin.conectarExistente)}>
+                Conectar mi cuenta de Stripe
+              </Button>
+              <Button variant="secondary" disabled={ocupado} onClick={() => irA(accionesAdmin.crearCuenta)}>
+                Crear cuenta nueva
+              </Button>
+            </>
+          )}
+          {estado === 'pendiente' && !vinculada && (
+            <Button disabled={ocupado} onClick={() => irA(accionesAdmin.crearCuenta)}>
+              Continuar alta
+            </Button>
+          )}
+          {estado === 'pendiente' && accionesAdmin.actualizar && (
+            <Button
+              variant="secondary"
+              disabled={ocupado}
+              onClick={() =>
+                ejecutar(accionesAdmin.actualizar!).then((r) => {
+                  if (r) toast.success(r.activa ? 'La cuenta está activa.' : 'La cuenta aún no puede cobrar.')
+                })
+              }
+            >
+              Actualizar estado
+            </Button>
           )}
         </div>
       )}

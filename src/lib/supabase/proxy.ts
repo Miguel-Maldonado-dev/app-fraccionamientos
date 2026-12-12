@@ -14,6 +14,10 @@ function isPublicPath(pathname: string): boolean {
     pathname.startsWith('/p/') ||
     // Retorno de Stripe Checkout (lo abre el navegador del residente, sin sesión web).
     pathname.startsWith('/pago/') ||
+    // Invitación para conectar una cuenta de Stripe existente: la abre su dueño sin cuenta de WEADMI.
+    pathname.startsWith('/stripe/conectar/') ||
+    // Regreso de OAuth de Stripe: la invitación llega sin sesión (la ruta valida state, cookie e invitación).
+    pathname === '/api/stripe/oauth/callback' ||
     // Webhook de Stripe: lo autentica la firma.
     pathname === '/api/stripe/webhook' ||
     pathname.startsWith('/api/auth') ||

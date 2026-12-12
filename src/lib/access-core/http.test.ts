@@ -72,7 +72,7 @@ describe('llamar', () => {
     vi.stubEnv('ACCESS_CORE_API_URL', '')
     fetchMock.mockResolvedValue(respuesta({ data: [] }))
     await llamar('GET', '/installations')
-    expect(fetchMock.mock.calls[0][0]).toBe('https://access-core-cloud.vercel.app/api/v1/installations')
+    expect(fetchMock.mock.calls[0][0]).toBe('https://accesscore.cloud/api/v1/installations')
   })
 
   it('sin llave lanza AccessCoreNoConfigurado sin llamar a fetch', async () => {

@@ -10,6 +10,8 @@
 STRIPE_SECRET_KEY=sk_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 PUBLIC_SITE_URL=https://weadmi.com
+STRIPE_CONNECT_CLIENT_ID=ca_...
+STRIPE_OAUTH_STATE_SECRET=<openssl rand -hex 32>
 ```
 `PUBLIC_SITE_URL` es obligatoria en producción. De ella salen las páginas de regreso (`/pago/exito` y `/pago/cancelado`) y los enlaces de alta de las cuentas.
 
@@ -18,15 +20,25 @@ PUBLIC_SITE_URL=https://weadmi.com
   - `checkout.session.completed`
   - `checkout.session.expired`
   - `account.updated`
+  - `account.application.deauthorized`
 
   Su secreto (`whsec_…`) va en `STRIPE_WEBHOOK_SECRET`.
 - **Local:**
   ```
   brew install stripe/stripe-cli/stripe
   stripe login
-  stripe listen --forward-connect-to localhost:3000/api/stripe/webhook --events checkout.session.completed,checkout.session.expired,account.updated
+  stripe listen --forward-connect-to localhost:3000/api/stripe/webhook --events checkout.session.completed,checkout.session.expired,account.updated,account.application.deauthorized
   ```
   Usa el `whsec_…` que imprime este comando.
+
+## Vincular cuentas de Stripe existentes (OAuth)
+1. En Connect → Settings → **OAuth**, activar OAuth para cuentas Standard y copiar el **Client ID** (`ca_…`) a `STRIPE_CONNECT_CLIENT_ID`.
+2. Registrar las URL de regreso (redirect URIs), una por entorno:
+   - `http://localhost:3000/api/stripe/oauth/callback`
+   - `https://weadmi-dev.vercel.app/api/stripe/oauth/callback`
+   - `https://weadmi.com/api/stripe/oauth/callback`
+3. Generar `STRIPE_OAUTH_STATE_SECRET` con `openssl rand -hex 32`.
+4. Suscribir el webhook de Connect también al evento `account.application.deauthorized`.
 
 ## Conectar un fraccionamiento
 1. Consola → fraccionamiento → pestaña **Cobro** → **Pagos en línea** → **Conectar Stripe**. Solo lo puede hacer el super admin.

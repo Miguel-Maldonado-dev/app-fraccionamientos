@@ -1,7 +1,7 @@
 import 'server-only'
 import { AccessCoreNoConfigurado } from './errores'
 
-const URL_POR_DEFECTO = 'https://access-core-cloud.vercel.app/api/v1'
+const URL_POR_DEFECTO = 'https://accesscore.cloud/api/v1'
 
 /**
  * Llave a usar: `admin` (sincronización, consola, registros) o `aperturas` (aperturas remotas de la app).

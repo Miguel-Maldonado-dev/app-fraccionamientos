@@ -59,6 +59,8 @@ async function procesarEvento(evento: EventoStripe, deps: DependenciasWebhook): 
       return sesionExpirada(evento, deps)
     case 'account.updated':
       return cuentaActualizada(evento, deps)
+    case 'account.application.deauthorized':
+      return cuentaDesautorizada(evento, deps)
     default:
       return
   }
@@ -119,5 +121,17 @@ async function cuentaActualizada(evento: EventoStripe, deps: DependenciasWebhook
     .from('stripe_cuentas')
     .update({ cobros_habilitados: cuenta.charges_enabled === true })
     .eq('cuenta_id', cuentaId)
+  if (error) throw new Error(error.message)
+}
+
+/** La cuenta revocó a WEADMI: se borran sus filas `vinculada`; las `creada` (cuentas de la plataforma) se conservan. */
+async function cuentaDesautorizada(evento: EventoStripe, deps: DependenciasWebhook): Promise<void> {
+  if (!evento.account) return
+  const { error } = await deps
+    .admin()
+    .from('stripe_cuentas')
+    .delete()
+    .eq('cuenta_id', evento.account)
+    .eq('origen', 'vinculada')
   if (error) throw new Error(error.message)
 }

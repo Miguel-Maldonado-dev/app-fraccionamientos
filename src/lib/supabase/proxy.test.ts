@@ -141,10 +141,19 @@ test('sin sesión deja pasar /p/* (enlace público del pase QR)', async () => {
 test('sin sesión deja pasar /pago/* y el webhook de Stripe', async () => {
   getClaims.mockResolvedValue({ data: null })
 
-  for (const ruta of ['/pago/exito', '/pago/cancelado', '/api/stripe/webhook']) {
+  for (const ruta of [
+    '/pago/exito',
+    '/pago/cancelado',
+    '/api/stripe/webhook',
+    '/stripe/conectar/abc',
+    '/stripe/conectar/resultado',
+    '/api/stripe/oauth/callback',
+  ]) {
     const res = await updateSession(new NextRequest(`http://localhost${ruta}`, { method: 'POST' }))
     expect(res.headers.get('location')).toBeNull()
   }
-  const otra = await updateSession(new NextRequest('http://localhost/pagos'))
-  expect(otra.headers.get('location')).toContain('/login')
+  for (const ruta of ['/pagos', '/stripe/conectarx', '/api/stripe/oauth/otra']) {
+    const otra = await updateSession(new NextRequest(`http://localhost${ruta}`))
+    expect(otra.headers.get('location')).toContain('/login')
+  }
 })

@@ -109,6 +109,8 @@ vi.mock('@/features/pagos-en-linea/cuentas-stripe', () => ({
 }))
 vi.mock('@/features/pagos-en-linea/cuentas-actions', () => ({
   generarEnlaceAltaStripe: vi.fn(),
+  conectarCuentaExistenteConsola: vi.fn(),
+  generarInvitacionStripe: vi.fn(),
   actualizarEstadoStripe: vi.fn(),
   desconectarStripe: vi.fn(),
   guardarComisionConsola: vi.fn(),

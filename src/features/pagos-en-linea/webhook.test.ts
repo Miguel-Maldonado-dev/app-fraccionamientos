@@ -18,6 +18,7 @@ function adminFalso(opts: { intento?: unknown; rpc?: { data: unknown; error: unk
     llamadas.push(reg)
     const q = {
       select: () => ((reg.op = 'select'), q),
+      delete: () => ((reg.op = 'delete'), q),
       update: (v: unknown) => ((reg.op = 'update'), (reg.valores = v), q),
       eq: (c: string, v: unknown) => (reg.filtros.push([c, v]), q),
       maybeSingle: async () => ({ data: opts.intento === undefined ? INTENTO : opts.intento, error: null }),
@@ -183,5 +184,23 @@ describe('account.updated', () => {
     const p = preparar(evento('account.updated', { id: 'acct_A', charges_enabled: true }))
     expect((await manejarWebhook(p.req, p.deps)).status).toBe(200)
     expect(p.llamadas[0]).toMatchObject({ tabla: 'stripe_cuentas', op: 'update', valores: { cobros_habilitados: true }, filtros: [['cuenta_id', 'acct_A']] })
+  })
+})
+
+describe('account.application.deauthorized', () => {
+  it('borra solo las filas vinculadas de la cuenta', async () => {
+    const p = preparar(evento('account.application.deauthorized', {}, 'acct_X'))
+    expect((await manejarWebhook(p.req, p.deps)).status).toBe(200)
+    expect(p.llamadas[0]).toMatchObject({
+      tabla: 'stripe_cuentas',
+      op: 'delete',
+      filtros: [['cuenta_id', 'acct_X'], ['origen', 'vinculada']],
+    })
+  })
+
+  it('sin account no toca la base', async () => {
+    const p = preparar(evento('account.application.deauthorized', {}, null))
+    expect((await manejarWebhook(p.req, p.deps)).status).toBe(200)
+    expect(p.llamadas).toHaveLength(0)
   })
 })
