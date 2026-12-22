@@ -12,9 +12,10 @@ import { espacio, fuentes, radio, sombraPara, type Esquema, type Paleta } from '
 
 
 export const MENSAJE_NO_ABRIO = 'No se pudo abrir'
+export const MENSAJE_SIN_PRESENCIA = 'Acércate al acceso'
 const DURACION_RESULTADO = 2000
 
-type Fase = { tipo: 'normal' } | { tipo: 'abriendo' } | { tipo: 'abierto' } | { tipo: 'error'; mensaje: string }
+type Fase = { tipo: 'normal' } | { tipo: 'abriendo' } | { tipo: 'abierto' } | { tipo: 'error'; mensaje: string } | { tipo: 'aviso'; mensaje: string }
 
 export function BotonAcceso({
   boton,
@@ -45,11 +46,12 @@ export function BotonAcceso({
     if (temporizador.current) clearTimeout(temporizador.current)
     setFase({ tipo: 'abriendo' })
     try {
-      const { status } = await abrir(domicilioId, boton.id)
+      const { status, motivo } = await abrir(domicilioId, boton.id)
       if (status === 'opened') {
         vibrarApertura()
         mostrar({ tipo: 'abierto' })
-      } else mostrar({ tipo: 'error', mensaje: MENSAJE_NO_ABRIO })
+      } else if (motivo === 'sin_presencia') mostrar({ tipo: 'aviso', mensaje: MENSAJE_SIN_PRESENCIA })
+      else mostrar({ tipo: 'error', mensaje: MENSAJE_NO_ABRIO })
     } catch (e) {
       mostrar({ tipo: 'error', mensaje: e instanceof ApiError ? e.mensaje : MENSAJE_NO_ABRIO })
     } finally {
@@ -73,9 +75,13 @@ export function BotonAcceso({
         ? claro
           ? { colores: ['#DC2626', '#EF4444'], ...blanco }
           : { colores: [colores.errorSuave], titulo: colores.error, icono: colores.error, chip: '#5A2A32', flecha: colores.error }
-        : base
+        : fase.tipo === 'aviso'
+          ? claro
+            ? { colores: ['#D97706', '#F59E0B'], ...blanco }
+            : { colores: ['#3A2A12'], titulo: '#FBBF24', icono: '#FBBF24', chip: '#5A4214', flecha: '#FBBF24' }
+          : base
   const etiqueta =
-    fase.tipo === 'abriendo' ? 'Abriendo…' : fase.tipo === 'abierto' ? 'Abierto ✓' : fase.tipo === 'error' ? fase.mensaje : boton.nombre
+    fase.tipo === 'abriendo' ? 'Abriendo…' : fase.tipo === 'abierto' ? 'Abierto ✓' : fase.tipo === 'error' || fase.tipo === 'aviso' ? fase.mensaje : boton.nombre
   const [c1, c2, ...resto] = e.colores
 
   const titulo = (

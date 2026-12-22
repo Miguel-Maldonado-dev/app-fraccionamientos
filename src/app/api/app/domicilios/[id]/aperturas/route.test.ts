@@ -189,6 +189,16 @@ describe('POST /api/app/domicilios/[id]/aperturas', () => {
     expect(fila.detalle).toBe('motivo 3')
   })
 
+  it('motivo 18 (sin presencia) agrega motivo sin_presencia y audita el detalle', async () => {
+    escenario()
+    llamar.mockResolvedValue({ command_id: 'c', status: 'denied', reason: 18, detail: 'Sin presencia' })
+    const res = await call()
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ status: 'denied', motivo: 'sin_presencia' })
+    const fila = callsOf(aperturas, 'insert').at(-1)?.args[0] as { resultado: string; detalle: string }
+    expect(fila).toMatchObject({ resultado: 'denied', detalle: 'Sin presencia (motivo 18)' })
+  })
+
   it('si falla el registro de auditoría, la respuesta de la apertura no cambia', async () => {
     escenario()
     aperturas.insert = vi.fn(() => {

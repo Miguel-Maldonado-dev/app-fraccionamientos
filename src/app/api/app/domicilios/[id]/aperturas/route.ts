@@ -1,6 +1,6 @@
 import { autenticarResidente, jsonError, respuestaAuth, requestedBy } from '@/lib/app-auth'
 import { AccessCoreError } from '@/lib/access-core/errores'
-import { abrirSalida, describirApertura } from '@/lib/access-core/salidas'
+import { abrirSalida, describirApertura, MOTIVO_SIN_PRESENCIA } from '@/lib/access-core/salidas'
 import { parseRouteId } from '@/lib/route-id'
 import { createAdminClient } from '@/lib/supabase/admin'
 
@@ -131,5 +131,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   // Fuera del try: lo que pase después de que access-core respondió no debe convertirse en 502.
   await auditar(res.status, describirApertura(res))
+  // `motivo` es opcional: las versiones anteriores de la app solo leen `status`.
+  if (res.status !== 'opened' && res.reason === MOTIVO_SIN_PRESENCIA) {
+    return Response.json({ status: res.status, motivo: 'sin_presencia' })
+  }
   return Response.json({ status: res.status })
 }

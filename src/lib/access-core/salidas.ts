@@ -4,11 +4,14 @@ import { llamar } from './http'
 export type ResultadoApertura = {
   command_id: string
   status: 'opened' | 'denied' | 'failed' | 'timeout'
-  /** Código del panel (0–255): 0 abierta, 2 salida inexistente, 3 sin permiso, 4 relevador, 11 titular desconocido. */
+  /** Código del panel (0–255): 0 abierta, 2 salida inexistente, 3 sin permiso, 4 relevador, 11 titular desconocido, 18 sin presencia en el sensor. */
   reason: number | null
   /** Texto del panel en español; nulo en `timeout`. */
   detail: string | null
 }
+
+/** Motivo 18: el sensor de presencia no detectó a nadie frente al acceso. */
+export const MOTIVO_SIN_PRESENCIA = 18
 
 /** Texto para la auditoría: el detalle del panel y su código de motivo, si vienen. */
 export function describirApertura({ reason, detail }: Pick<ResultadoApertura, 'reason' | 'detail'>): string | null {

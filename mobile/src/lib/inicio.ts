@@ -28,11 +28,13 @@ export type EstadoDomicilio = {
   botones: BotonEstado[]
 }
 export type StatusApertura = 'opened' | 'denied' | 'failed' | 'timeout'
+/** `sin_presencia`: el sensor no detectó a nadie frente al acceso. */
+export type MotivoApertura = 'sin_presencia'
 export type ResidenteApp = { id: number; nombre: string; telefono: string; es_principal: boolean; con_acceso: boolean }
 
 export const cargarEstado = (id: number) => api<EstadoDomicilio>(`/api/app/domicilios/${id}/estado`)
 export const abrir = (domicilioId: number, botonId: number) =>
-  api<{ status: StatusApertura }>(`/api/app/domicilios/${domicilioId}/aperturas`, {
+  api<{ status: StatusApertura; motivo?: MotivoApertura }>(`/api/app/domicilios/${domicilioId}/aperturas`, {
     method: 'POST',
     body: JSON.stringify({ botonId }),
   })

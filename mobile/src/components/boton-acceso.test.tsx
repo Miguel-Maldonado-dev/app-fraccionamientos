@@ -54,3 +54,23 @@ test('deshabilitado (moroso) con estilo azul: gris, sin degradado y no llama onP
   await fireEvent.press(screen.getByTestId('boton-7'))
   expect(abrirMock).not.toHaveBeenCalled()
 })
+
+test('sin presencia: mensaje corto en ámbar, no el rojo de error', async () => {
+  jest.useFakeTimers()
+  abrirMock.mockResolvedValue({ status: 'denied', motivo: 'sin_presencia' })
+  await render(<BotonAcceso boton={boton()} domicilioId={1} completo />)
+  await fireEvent.press(screen.getByTestId('boton-7'))
+  expect(screen.getByText('Acércate al acceso')).toBeTruthy()
+  expect(screen.queryByText('No se pudo abrir')).toBeNull()
+  expect(fondo()).toBe('#D97706')
+  await act(async () => void jest.advanceTimersByTime(2000))
+  expect(screen.getByText('Peatonal')).toBeTruthy()
+  jest.useRealTimers()
+})
+
+test('denied sin motivo conocido sigue mostrando "No se pudo abrir"', async () => {
+  abrirMock.mockResolvedValue({ status: 'denied' })
+  await render(<BotonAcceso boton={boton()} domicilioId={1} completo />)
+  await fireEvent.press(screen.getByTestId('boton-7'))
+  expect(screen.getByText('No se pudo abrir')).toBeTruthy()
+})
