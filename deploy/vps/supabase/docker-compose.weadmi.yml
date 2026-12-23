@@ -1,0 +1,43 @@
+# Ajustes de WEADMI sobre el compose oficial de Supabase autoalojado.
+# Se copia al directorio del proyecto de Supabase y se agrega a COMPOSE_FILE (deploy/vps/supabase/instalar.sh).
+#
+# - Solo corre lo que usa WEADMI: Postgres (con pg_cron), Auth, PostgREST, Studio, meta y el gateway.
+#   Realtime, Storage, imgproxy, Edge Functions y Supavisor quedan apagados: ahorran ~1.5 GB de RAM.
+# - Nada se publica a internet. Caddy (deploy/vps/compose.yml) llega al gateway por la red "weadmi".
+#   Studio se publica por Caddy (DOMINIO_STUDIO, con contraseña); Postgres solo escucha en 127.0.0.1 (túnel SSH).
+
+services:
+  api-gw:
+    ports: !override
+      - 127.0.0.1:8000:8000/tcp
+    networks:
+      default:
+        aliases: [envoy, kong]
+      weadmi:
+        aliases: [supabase-gw]
+
+  studio:
+    networks:
+      default:
+      weadmi:
+
+  db:
+    ports:
+      - 127.0.0.1:5433:5432
+    # Postgres y su caché se quedan con la mayor parte de la RAM libre de la VPS.
+    shm_size: 256m
+
+  realtime:
+    profiles: [apagado]
+  storage:
+    profiles: [apagado]
+  imgproxy:
+    profiles: [apagado]
+  functions:
+    profiles: [apagado]
+  supavisor:
+    profiles: [apagado]
+
+networks:
+  weadmi:
+    external: true

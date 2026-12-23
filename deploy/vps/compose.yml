@@ -1,0 +1,76 @@
+# Front de producción: administración (Next.js) + PWA detrás de Caddy (HTTPS automático).
+# En la VPS las imágenes se descargan ya compiladas de GHCR (deploy/vps/desplegar.sh), para no
+# competir por CPU con Supabase. `up --build` sigue sirviendo para compilar localmente.
+name: weadmi
+
+services:
+  admin:
+    image: ${IMAGEN_PREFIJO:-ghcr.io/miguel-maldonado-dev}/weadmi-admin:${IMAGEN_VERSION:-latest}
+    build:
+      context: ../..
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+    env_file: .env
+    restart: unless-stopped
+    # Topes para que la app no le quite recursos a Supabase en la misma VPS.
+    mem_limit: 1g
+    cpus: 1.0
+    expose:
+      - "3000"
+
+  web:
+    image: ${IMAGEN_PREFIJO:-ghcr.io/miguel-maldonado-dev}/weadmi-web:${IMAGEN_VERSION:-latest}
+    build:
+      context: ../../mobile
+      dockerfile: ../deploy/vps/Dockerfile.web
+      args:
+        EXPO_PUBLIC_API_URL: https://${DOMINIO_ADMIN}
+        EXPO_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+    environment:
+      DOMINIO_ADMIN: ${DOMINIO_ADMIN}
+      DOMINIO_PWA: ${DOMINIO_PWA}
+      DOMINIO_API: ${DOMINIO_API}
+      DOMINIO_STUDIO: ${DOMINIO_STUDIO}
+      DOMINIO_PORTAINER: ${DOMINIO_PORTAINER}
+      STUDIO_USUARIO: ${STUDIO_USUARIO}
+      STUDIO_HASH: ${STUDIO_HASH}
+      IPS_PANELES: ${IPS_PANELES:-0.0.0.0/0 ::/0}
+      CORREO_ACME: ${CORREO_ACME}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    depends_on:
+      - admin
+    restart: unless-stopped
+    mem_limit: 256m
+    networks: [default, weadmi]
+
+  # Administración de contenedores. Con el socket de Docker equivale a root en la VPS: contraseña fuerte
+  # y, de preferencia, IPS_PANELES. Solo se llega por Caddy (DOMINIO_PORTAINER).
+  portainer:
+    image: portainer/portainer-ce:lts
+    command: -H unix:///var/run/docker.sock
+    restart: unless-stopped
+    mem_limit: 256m
+    expose:
+      - "9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+
+networks:
+  # Red compartida con Supabase (la crea deploy/vps/supabase/instalar.sh): Caddy llega al gateway sin publicar puertos.
+  weadmi:
+    external: true
+
+volumes:
+  caddy_data:
+  caddy_config:
+  portainer_data:

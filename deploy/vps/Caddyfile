@@ -1,0 +1,65 @@
+# Caddy obtiene y renueva solo los certificados HTTPS de ambos dominios (Let's Encrypt).
+{
+	email {$CORREO_ACME}
+}
+
+{$DOMINIO_ADMIN} {
+	encode zstd gzip
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy admin:3000
+}
+
+# Supabase autoalojado (deploy/vps/supabase): solo las APIs que usa WEADMI; el resto responde 404.
+{$DOMINIO_API} {
+	encode zstd gzip
+	@api path /auth/v1/* /rest/v1/*
+	handle @api {
+		reverse_proxy supabase-gw:8000
+	}
+	handle {
+		respond 404
+	}
+}
+
+{$DOMINIO_PWA} {
+	encode zstd gzip
+	root * /srv/pwa
+
+	# Igual que mobile/vercel.json: el service worker no se cachea y el manifiesto lleva su tipo.
+	header /sw.js Cache-Control "no-cache"
+	header /manifest.json Content-Type "application/manifest+json"
+	header /_expo/* Cache-Control "public, max-age=31536000, immutable"
+
+	# Rutas de la app (sin extensión) caen en index.html.
+	try_files {path} /index.html
+	file_server
+}
+
+# Paneles de administración: dan control total (base de datos y Docker).
+# IPS_PANELES limita quién llega (p. ej. "201.0.0.10/32"); por omisión, cualquiera.
+(solo_ips_paneles) {
+	@fuera not remote_ip {$IPS_PANELES:0.0.0.0/0 ::/0}
+	respond @fuera 403
+}
+
+# Supabase Studio: directo al contenedor (no por el gateway), protegido con usuario y contraseña de Caddy.
+{$DOMINIO_STUDIO} {
+	# route fija el orden: primero la IP, luego la contraseña.
+	route {
+		import solo_ips_paneles
+		basic_auth {
+			{$STUDIO_USUARIO} {$STUDIO_HASH}
+		}
+		reverse_proxy supabase-studio:3000
+	}
+}
+
+# Portainer: su propio login (no admite basic_auth delante porque usa el encabezado Authorization).
+{$DOMINIO_PORTAINER} {
+	route {
+		import solo_ips_paneles
+		reverse_proxy portainer:9000
+	}
+}

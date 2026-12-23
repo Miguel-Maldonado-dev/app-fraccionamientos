@@ -1,0 +1,7 @@
+node_modules
+dist
+dist-web-verificacion
+.expo
+.env*
+ios
+android

@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Servidor propio (deploy/vps): .next/standalone trae solo lo necesario para correr con `node server.js`.
+  output: "standalone",
   // Solo en desarrollo: abrir el servidor desde el celular por la IP de la red local
   // (p. ej. http://192.168.1.222:3000). Sin esto Next.js bloquea sus scripts y la página no es interactiva.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],

@@ -1,0 +1,12 @@
+.git
+node_modules
+.next
+mobile
+supabase
+docs
+deploy
+.superpowers
+.env*
+!.env.example
+*.tsbuildinfo
+coverage

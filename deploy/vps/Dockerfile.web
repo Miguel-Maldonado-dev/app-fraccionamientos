@@ -1,0 +1,16 @@
+# Caddy con la PWA ya compilada. Contexto de build: mobile/. Ver docs/integraciones/despliegue-vps.md.
+FROM node:24-slim AS pwa
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+ARG EXPO_PUBLIC_API_URL
+ARG EXPO_PUBLIC_SUPABASE_URL
+ARG EXPO_PUBLIC_SUPABASE_ANON_KEY
+ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL \
+    EXPO_PUBLIC_SUPABASE_URL=$EXPO_PUBLIC_SUPABASE_URL \
+    EXPO_PUBLIC_SUPABASE_ANON_KEY=$EXPO_PUBLIC_SUPABASE_ANON_KEY
+COPY . .
+RUN npx expo export -p web --output-dir dist
+
+FROM caddy:2
+COPY --from=pwa /app/dist /srv/pwa
