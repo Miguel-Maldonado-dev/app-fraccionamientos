@@ -1,0 +1,44 @@
+---
+import '@fontsource-variable/inter'
+import '../styles/global.css'
+
+interface Props { titulo?: string; descripcion?: string; ruta?: string }
+const {
+  titulo = 'WEADMI — Administración y control de acceso para fraccionamientos',
+  descripcion = 'Cobranza, pagos en línea, recibos automáticos y control de acceso conectados en una sola plataforma para fraccionamientos y privadas. Pide una demo.',
+  ruta = '/',
+} = Astro.props
+const url = new URL(ruta, Astro.site)
+const og = new URL('/og.png', Astro.site)
+---
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descripcion} />
+    <link rel="canonical" href={url} />
+    <meta name="theme-color" content="#071F49" />
+    <link rel="icon" type="image/png" href="/isotipo.png" />
+    <link rel="apple-touch-icon" href="/isotipo.png" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_MX" />
+    <meta property="og:site_name" content="WEADMI" />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={og} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={titulo} />
+    <meta name="twitter:description" content={descripcion} />
+    <meta name="twitter:image" content={og} />
+  </head>
+  <body>
+    <a class="saltar" href="#contenido">Saltar al contenido</a>
+    <slot />
+  </body>
+</html>

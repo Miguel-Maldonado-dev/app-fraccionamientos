@@ -1,0 +1,14 @@
+---
+/** Ícono de lucide-static incrustado como SVG (sin JavaScript). */
+interface Props { nombre: string; tam?: number; clase?: string }
+const { nombre, tam = 24, clase = '' } = Astro.props
+const iconos = import.meta.glob<string>('/node_modules/lucide-static/icons/*.svg', { query: '?raw', import: 'default', eager: true })
+const crudo = iconos[`/node_modules/lucide-static/icons/${nombre}.svg`]
+if (!crudo) throw new Error(`Ícono inexistente: ${nombre}`)
+const svg = crudo
+  .replace(/<!--.*?-->/s, '')
+  .replace(/width="24"/, `width="${tam}"`)
+  .replace(/height="24"/, `height="${tam}"`)
+  .replace(/class="[^"]*"/, `class="icono ${clase}" aria-hidden="true" focusable="false"`)
+---
+<Fragment set:html={svg} />

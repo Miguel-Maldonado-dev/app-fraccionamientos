@@ -1,0 +1,5 @@
+---
+import Icono from './Icono.astro'
+import { enlaceWhatsApp } from '../lib/whatsapp'
+---
+<a class="flotante" href={enlaceWhatsApp()} target="_blank" rel="noopener" aria-label="Pedir demo por WhatsApp"><Icono nombre="message-circle" tam={20} />Pedir demo</a>

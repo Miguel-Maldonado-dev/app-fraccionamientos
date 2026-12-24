@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Sitio web público: proyecto Astro aparte (sitio/).
+    "sitio/**",
     // Código de herramientas y temporales de Supabase: fuera del lint de la app.
     ".agents/**",
     ".claude/**",

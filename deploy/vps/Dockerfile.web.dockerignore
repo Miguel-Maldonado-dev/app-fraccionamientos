@@ -1,0 +1,14 @@
+# Solo lo que necesita la imagen web: la PWA (mobile/) y el sitio (sitio/).
+*
+!mobile/
+!sitio/
+mobile/node_modules
+mobile/dist
+mobile/dist-web-verificacion
+mobile/.expo
+mobile/.env*
+mobile/ios
+mobile/android
+sitio/node_modules
+sitio/dist
+sitio/.astro

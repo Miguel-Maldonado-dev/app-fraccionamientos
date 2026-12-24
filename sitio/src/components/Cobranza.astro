@@ -1,0 +1,35 @@
+---
+import Icono from './Icono.astro'
+const puntos = [
+  { icono: 'calendar-clock', titulo: 'Cuotas y recargos automáticos', texto: 'Mensualidades, cuotas extraordinarias y recargos por atraso con las reglas de tu fraccionamiento.' },
+  { icono: 'credit-card', titulo: 'Pago con tarjeta en línea', texto: 'Los residentes pagan desde la app con Stripe. El dinero se deposita en la cuenta de Stripe conectada.' },
+  { icono: 'banknote', titulo: 'Efectivo y transferencia', texto: 'La administración registra los pagos en ventanilla y el saldo se actualiza al momento.' },
+  { icono: 'receipt', titulo: 'Recibos automáticos', texto: 'Cada pago genera su comprobante, que el residente descarga cuando lo necesite.' },
+]
+---
+<section class="seccion seccion--suave" id="cobranza" aria-labelledby="titulo-cobranza">
+  <div class="contenedor dos">
+    <div>
+      <h2 class="titulo-seccion" id="titulo-cobranza">Cobranza clara, sin hojas de cálculo.</h2>
+      <p class="intro">Cada domicilio con su estado de cuenta al día, sin importar cómo pague.</p>
+      <ul class="lista">
+        {puntos.map((p) => (
+          <li><span class="icono-caja"><Icono nombre={p.icono} tam={20} /></span><div><h3>{p.titulo}</h3><p>{p.texto}</p></div></li>
+        ))}
+      </ul>
+    </div>
+    <div class="recibo" role="img" aria-label="Ejemplo de recibo de pago generado por WEADMI">
+      <div class="recibo__cabeza"><img src="/logotipo.png" alt="" width="114" height="20" /><span>Recibo 000482</span></div>
+      <dl>
+        <dt>Fraccionamiento</dt><dd>Residencial Las Palmas</dd>
+        <dt>Domicilio</dt><dd>Casa 22</dd>
+        <dt>Concepto</dt><dd>Mensualidad diciembre</dd>
+        <dt>Forma de pago</dt><dd>Tarjeta en línea</dd>
+        <dt>Fecha</dt><dd>10 dic 2026</dd>
+      </dl>
+      <div class="recibo__total"><span>Total pagado</span><b>$950.00</b></div>
+      <span class="recibo__sello"><Icono nombre="shield-check" tam={16} />Pagado</span>
+      <p class="recibo__pie">Ejemplo ilustrativo.</p>
+    </div>
+  </div>
+</section>

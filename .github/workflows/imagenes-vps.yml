@@ -49,10 +49,10 @@ jobs:
           cache-from: type=gha,scope=admin
           cache-to: type=gha,mode=max,scope=admin
 
-      - name: PWA + Caddy
+      - name: PWA + sitio + Caddy
         uses: docker/build-push-action@v6
         with:
-          context: mobile
+          context: .
           file: deploy/vps/Dockerfile.web
           push: true
           platforms: linux/amd64

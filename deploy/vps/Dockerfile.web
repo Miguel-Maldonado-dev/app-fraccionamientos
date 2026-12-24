@@ -1,7 +1,8 @@
-# Caddy con la PWA ya compilada. Contexto de build: mobile/. Ver docs/integraciones/despliegue-vps.md.
+# Caddy con la PWA y el sitio web ya compilados. Contexto de build: raíz del repo
+# (con deploy/vps/Dockerfile.web.dockerignore). Ver docs/integraciones/despliegue-vps.md.
 FROM node:24-slim AS pwa
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY mobile/package.json mobile/package-lock.json ./
 RUN npm ci
 ARG EXPO_PUBLIC_API_URL
 ARG EXPO_PUBLIC_SUPABASE_URL
@@ -9,8 +10,16 @@ ARG EXPO_PUBLIC_SUPABASE_ANON_KEY
 ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL \
     EXPO_PUBLIC_SUPABASE_URL=$EXPO_PUBLIC_SUPABASE_URL \
     EXPO_PUBLIC_SUPABASE_ANON_KEY=$EXPO_PUBLIC_SUPABASE_ANON_KEY
-COPY . .
+COPY mobile/ .
 RUN npx expo export -p web --output-dir dist
+
+FROM node:24-slim AS sitio
+WORKDIR /app
+COPY sitio/package.json sitio/package-lock.json ./
+RUN npm ci
+COPY sitio/ .
+RUN npm run build
 
 FROM caddy:2
 COPY --from=pwa /app/dist /srv/pwa
+COPY --from=sitio /app/dist /srv/sitio

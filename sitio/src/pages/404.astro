@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro'
+import Encabezado from '../components/Encabezado.astro'
+import Pie from '../components/Pie.astro'
+---
+<Base titulo="Página no encontrada — WEADMI" ruta="/404">
+  <Encabezado />
+  <main id="contenido" class="seccion">
+    <div class="contenedor texto-legal">
+      <h1>No encontramos esta página.</h1>
+      <p>Puede que la dirección haya cambiado.</p>
+      <p><a class="boton boton--primario" href="/">Ir al inicio</a></p>
+    </div>
+  </main>
+  <Pie />
+</Base>

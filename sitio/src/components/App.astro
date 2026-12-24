@@ -1,0 +1,37 @@
+---
+import { Image } from 'astro:assets'
+import Icono from './Icono.astro'
+// Capturas reales de la app (modo oscuro) con datos ficticios de un fraccionamiento de demostración.
+import inicio from '../assets/capturas/app-inicio.png'
+import accesos from '../assets/capturas/app-accesos.png'
+const funciones = [
+  { icono: 'door-open', texto: 'Abrir los accesos de su privada' },
+  { icono: 'rectangle-ellipsis', texto: 'Ver y renovar su PIN' },
+  { icono: 'qr-code', texto: 'Crear QR para sus visitas' },
+  { icono: 'wallet', texto: 'Consultar cuotas y saldo' },
+  { icono: 'credit-card', texto: 'Pagar con tarjeta' },
+  { icono: 'file-text', texto: 'Descargar sus recibos' },
+  { icono: 'history', texto: 'Revisar su historial de accesos' },
+  { icono: 'users', texto: 'Administrar a los residentes de su casa' },
+]
+---
+<section class="seccion" id="app" aria-labelledby="titulo-app">
+  <div class="contenedor dos dos--invertido">
+    <div>
+      <h2 class="titulo-seccion" id="titulo-app">La app de residentes que sí van a usar.</h2>
+      <p class="intro">Todo lo de su casa en el celular. Menos llamadas a la caseta y menos visitas a la administración.</p>
+      <ul class="funciones-app">
+        {funciones.map((f) => (<li><Icono nombre={f.icono} tam={20} />{f.texto}</li>))}
+      </ul>
+      <p class="plataformas">Disponible para iPhone, Android y desde el navegador.</p>
+    </div>
+    <div class="telefonos">
+      <div class="telefono telefono--atras">
+        <Image class="telefono__pantalla" src={accesos} widths={[260, 520]} sizes="260px" alt="Pantalla Accesos de la app: PIN del domicilio, tarjetas y teléfonos registrados." loading="lazy" />
+      </div>
+      <div class="telefono">
+        <Image class="telefono__pantalla" src={inicio} widths={[320, 640, 960]} sizes="(max-width: 420px) 78vw, 320px" alt="Pantalla de inicio de la app de residentes en modo oscuro: botones de Entrada, Salida, Peatonal y Alberca, y el PIN de acceso." loading="lazy" />
+      </div>
+    </div>
+  </div>
+</section>

@@ -22,8 +22,8 @@ services:
   web:
     image: ${IMAGEN_PREFIJO:-ghcr.io/miguel-maldonado-dev}/weadmi-web:${IMAGEN_VERSION:-latest}
     build:
-      context: ../../mobile
-      dockerfile: ../deploy/vps/Dockerfile.web
+      context: ../..
+      dockerfile: deploy/vps/Dockerfile.web
       args:
         EXPO_PUBLIC_API_URL: https://${DOMINIO_ADMIN}
         EXPO_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
@@ -32,6 +32,7 @@ services:
       DOMINIO_ADMIN: ${DOMINIO_ADMIN}
       DOMINIO_PWA: ${DOMINIO_PWA}
       DOMINIO_API: ${DOMINIO_API}
+      DOMINIO_SITIO: ${DOMINIO_SITIO:?Falta DOMINIO_SITIO en deploy/vps/.env (p. ej. weadmi.com)}
       DOMINIO_STUDIO: ${DOMINIO_STUDIO}
       DOMINIO_PORTAINER: ${DOMINIO_PORTAINER}
       STUDIO_USUARIO: ${STUDIO_USUARIO}

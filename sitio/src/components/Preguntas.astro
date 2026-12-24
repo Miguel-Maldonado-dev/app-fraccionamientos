@@ -1,0 +1,19 @@
+---
+import Icono from './Icono.astro'
+const preguntas = [
+  { p: '¿Cuánto cuesta?', r: 'Cotizamos según el tamaño y las necesidades de tu fraccionamiento: número de domicilios, accesos y servicios. Escríbenos por WhatsApp y te preparamos una propuesta.' },
+  { p: '¿Funciona con el control de acceso que ya tenemos?', r: 'WEADMI se conecta con equipos de control de acceso compatibles para administrar tarjetas, controles, PIN, llamadas y QR desde la plataforma. En la demo revisamos tu equipo actual y te decimos si es compatible o qué se necesita.' },
+  { p: '¿Cómo reciben el dinero de los pagos con tarjeta?', r: 'Los pagos en línea se procesan con Stripe y se depositan en la cuenta conectada. Los pagos en efectivo o transferencia los registra la administración.' },
+  { p: '¿Qué pasa si un residente no paga?', r: 'Según las reglas que definas, sus accesos se pausan automáticamente al vencer la cuota y se reactivan en cuanto se registra el pago.' },
+  { p: '¿Los residentes tienen que instalar algo?', r: 'Pueden usar la app en iPhone o Android, o entrar desde el navegador del celular sin instalar nada.' },
+  { p: '¿Quién puede ver la información?', r: 'Cada usuario ve solo lo que le corresponde según su rol: los residentes solo su domicilio, y la administración solo sus fraccionamientos.' },
+]
+---
+<section class="seccion seccion--suave" id="preguntas" aria-labelledby="titulo-preguntas">
+  <div class="contenedor">
+    <h2 class="titulo-seccion" id="titulo-preguntas">Preguntas frecuentes.</h2>
+    <div class="preguntas">
+      {preguntas.map((q) => (<details><summary>{q.p}<Icono nombre="chevron-down" tam={20} /></summary><p>{q.r}</p></details>))}
+    </div>
+  </div>
+</section>

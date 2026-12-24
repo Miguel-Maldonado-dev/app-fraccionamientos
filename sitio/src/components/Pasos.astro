@@ -1,0 +1,15 @@
+---
+const pasos = [
+  { titulo: 'Demo', texto: 'Te mostramos la plataforma con un fraccionamiento de ejemplo y resolvemos tus dudas.' },
+  { titulo: 'Configuración', texto: 'Cargamos tus domicilios, cuotas y medios de acceso, y conectamos tu caseta.' },
+  { titulo: 'Arranque', texto: 'Invitamos a los residentes a la app y acompañamos a tu equipo las primeras semanas.' },
+]
+---
+<section class="seccion" aria-labelledby="titulo-pasos">
+  <div class="contenedor">
+    <h2 class="titulo-seccion" id="titulo-pasos">Cómo empezamos.</h2>
+    <ol class="pasos">
+      {pasos.map((p) => (<li><h3>{p.titulo}</h3><p>{p.texto}</p></li>))}
+    </ol>
+  </div>
+</section>

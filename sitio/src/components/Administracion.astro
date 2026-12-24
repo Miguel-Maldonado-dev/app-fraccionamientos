@@ -1,0 +1,38 @@
+---
+import { Image } from 'astro:assets'
+import Icono from './Icono.astro'
+// Capturas reales del panel (modo claro) con datos ficticios.
+import inicio from '../assets/capturas/admin-inicio.png'
+import domicilios from '../assets/capturas/admin-domicilios.png'
+import cuotas from '../assets/capturas/admin-cuotas.png'
+import pagos from '../assets/capturas/admin-pagos.png'
+const vistas = [
+  { src: domicilios, titulo: 'Domicilios', alt: 'Lista de domicilios con su residente, tipo de cuota, estatus de pago y estado del acceso.' },
+  { src: cuotas, titulo: 'Cuotas', alt: 'Cuotas del mes con importe, vencimiento y estatus de cada domicilio.' },
+  { src: pagos, titulo: 'Pagos', alt: 'Pagos registrados con su concepto, domicilio, importe y recibo.' },
+]
+const funciones = [
+  { icono: 'shield-check', titulo: 'Modo caseta', texto: 'Una vista para vigilancia: buscar domicilios, abrir accesos y consultar la bitácora.' },
+  { icono: 'bar-chart-3', titulo: 'Reportes', texto: 'Cobranza y pagos en línea por periodo, exportables para la asamblea.' },
+  { icono: 'upload', titulo: 'Carga masiva', texto: 'Arranca rápido importando domicilios y residentes desde un archivo.' },
+  { icono: 'history', titulo: 'Registros de acceso', texto: 'Consulta quién entró, cuándo, por qué acceso y con qué medio.' },
+]
+---
+<section class="seccion seccion--marino" aria-labelledby="titulo-admin">
+  <div class="contenedor">
+    <h2 class="titulo-seccion" id="titulo-admin">Hecho para quien administra.</h2>
+    <p class="intro">Roles para administración, tesorería, comité y vigilancia, cada uno con lo que necesita ver.</p>
+    <figure class="navegador">
+      <div class="navegador__barra" aria-hidden="true"><i></i><i></i><i></i><span>admin.weadmi.com</span></div>
+      <Image src={inicio} widths={[720, 1100, 1440, 2160]} sizes="(max-width: 1180px) 92vw, 1100px" alt="Inicio del panel de administración: saldo, ingresos del mes, últimos movimientos y estado de cuotas con 40 domicilios al corriente y 8 morosos." loading="lazy" />
+    </figure>
+    <ul class="vistas">
+      {vistas.map((v) => (
+        <li><Image src={v.src} widths={[360, 720]} sizes="(max-width: 760px) 92vw, 360px" alt={v.alt} loading="lazy" /><span>{v.titulo}</span></li>
+      ))}
+    </ul>
+    <div class="admin">
+      {funciones.map((f) => (<div><Icono nombre={f.icono} tam={28} /><h3>{f.titulo}</h3><p>{f.texto}</p></div>))}
+    </div>
+  </div>
+</section>

@@ -1,0 +1,27 @@
+---
+import Icono from './Icono.astro'
+const medios = [
+  { icono: 'credit-card', nombre: 'Tarjeta', texto: 'Alta por lector o por Facility y Card ID, ligada a cada domicilio.' },
+  { icono: 'radio', nombre: 'Control remoto', texto: 'Controles vehiculares registrados y asignados por casa.' },
+  { icono: 'phone', nombre: 'Llamada', texto: 'El residente abre marcando desde su teléfono registrado.' },
+  { icono: 'rectangle-ellipsis', nombre: 'PIN', texto: 'Código personal que el residente consulta o renueva en la app.' },
+  { icono: 'qr-code', nombre: 'QR para visitas', texto: 'Pases con vigencia que el residente comparte por WhatsApp.' },
+  { icono: 'smartphone', nombre: 'Apertura desde la app', texto: 'Botones de cada acceso en el celular, con confirmación al instante.' },
+]
+---
+<section class="seccion" id="accesos" aria-labelledby="titulo-accesos">
+  <div class="contenedor">
+    <h2 class="titulo-seccion" id="titulo-accesos">Todos los medios de acceso, administrados desde un panel.</h2>
+    <p class="intro">Da de alta, cambia o desactiva cualquier medio por domicilio. Con equipos de acceso compatibles, los cambios llegan solos a la caseta.</p>
+    <div class="medios">
+      {medios.map((m) => (
+        <div class="medio-item">
+          <Icono nombre={m.icono} tam={28} />
+          <h3>{m.nombre}</h3>
+          <p>{m.texto}</p>
+        </div>
+      ))}
+    </div>
+    <p class="nota-integracion"><Icono nombre="shield-check" tam={20} />Con equipos compatibles, si un domicilio se atrasa en sus cuotas, sus accesos se pausan automáticamente y se reactivan en cuanto paga. La administración también puede pausarlos a mano.</p>
+  </div>
+</section>

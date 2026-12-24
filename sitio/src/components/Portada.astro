@@ -1,0 +1,38 @@
+---
+import Icono from './Icono.astro'
+import { enlaceWhatsApp } from '../lib/whatsapp'
+// Bitácora ilustrativa: domicilios y nombres ficticios.
+const eventos = [
+  { hora: '07:42', icono: 'radio', quien: 'Casa 14 · Control vehicular', detalle: 'Acceso principal', estado: 'Abierto', tono: 'ok' },
+  { hora: '07:45', icono: 'smartphone', quien: 'Casa 31 · Desde la app', detalle: 'Peatonal', estado: 'Abierto', tono: 'ok' },
+  { hora: '07:51', icono: 'qr-code', quien: 'Visita de Casa 8 · QR', detalle: 'Válido hasta las 20:00', estado: 'Abierto', tono: 'ok' },
+  { hora: '08:03', icono: 'credit-card', quien: 'Casa 22 · Tarjeta', detalle: 'Cuota de diciembre vencida', estado: 'Sin acceso', tono: 'no' },
+  { hora: '08:10', icono: 'receipt', quien: 'Casa 22 · Pago en línea', detalle: 'Recibo generado · acceso reactivado', estado: 'Pagado', tono: 'pago' },
+]
+---
+<section class="portada" aria-labelledby="titulo-portada">
+  <div class="contenedor portada__rejilla">
+    <div class="portada__texto">
+      <h1 id="titulo-portada">De la caseta a la cobranza, tu fraccionamiento en <span class="marca">un solo lugar</span>.</h1>
+      <p>WEADMI conecta el control de acceso con las cuotas y los pagos: los residentes pagan desde su celular, reciben su recibo y abren la pluma con la app. La administración ve todo en tiempo real.</p>
+      <div class="portada__acciones">
+        <a class="boton boton--primario" href={enlaceWhatsApp()} target="_blank" rel="noopener"><Icono nombre="message-circle" tam={20} />Pedir demo por WhatsApp</a>
+        <a class="boton boton--fantasma" href="#accesos">Ver cómo funciona</a>
+      </div>
+      <p class="portada__nota">Para administradoras, comités y mesas directivas. Cotización según tu fraccionamiento.</p>
+    </div>
+    <div class="bitacora" role="img" aria-label="Ejemplo de bitácora: aperturas con control, app y QR, un acceso pausado por adeudo y su reactivación tras pagar en línea.">
+      <div class="bitacora__barra"><strong>Residencial Las Palmas · Caseta</strong><span class="bitacora__vivo">En vivo</span></div>
+      <ol>
+        {eventos.map((e) => (
+          <li>
+            <time>{e.hora}</time>
+            <span class="medio"><Icono nombre={e.icono} tam={18} /></span>
+            <span class="quien"><b>{e.quien}</b><small>{e.detalle}</small></span>
+            <span class={`estado estado--${e.tono}`}>{e.estado}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+</section>

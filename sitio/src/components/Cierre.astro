@@ -1,0 +1,13 @@
+---
+import Icono from './Icono.astro'
+import { enlaceWhatsApp } from '../lib/whatsapp'
+---
+<section class="cierre" aria-labelledby="titulo-cierre">
+  <div class="contenedor cierre__fila">
+    <div>
+      <h2 id="titulo-cierre">Agenda una demo para tu fraccionamiento.</h2>
+      <p>Escríbenos por WhatsApp y te mostramos WEADMI con un caso parecido al tuyo.</p>
+    </div>
+    <a class="boton boton--claro" href={enlaceWhatsApp()} target="_blank" rel="noopener"><Icono nombre="message-circle" tam={20} />Pedir demo por WhatsApp</a>
+  </div>
+</section>

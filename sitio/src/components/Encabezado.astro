@@ -1,0 +1,16 @@
+---
+import Icono from './Icono.astro'
+import { enlaceWhatsApp } from '../lib/whatsapp'
+---
+<header class="encabezado">
+  <div class="contenedor encabezado__fila">
+    <a class="encabezado__logo" href="/" aria-label="WEADMI, inicio"><img src="/logotipo-blanco.png" alt="WEADMI" width="150" height="26" /></a>
+    <nav aria-label="Principal">
+      <a class="enlace" href="#accesos">Accesos</a>
+      <a class="enlace" href="#cobranza">Cobranza</a>
+      <a class="enlace" href="#app">App</a>
+      <a class="enlace" href="#preguntas">Preguntas</a>
+      <a class="boton boton--primario" href={enlaceWhatsApp()} target="_blank" rel="noopener"><Icono nombre="message-circle" tam={18} /><span>Pedir demo</span></a>
+    </nav>
+  </div>
+</header>

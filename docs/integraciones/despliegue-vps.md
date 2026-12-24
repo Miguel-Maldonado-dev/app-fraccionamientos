@@ -4,6 +4,7 @@ Toda la producción corre en una sola VPS con Docker: la plataforma de administr
 
 ```
 Internet ──443──▶ Caddy (contenedor "web", HTTPS automático)
+                   ├─ weadmi.com (+www) ──▶ sitio web de ventas (Astro estático, sitio/)
                    ├─ admin.weadmi.com ──▶ Next.js ("admin", 1 GB / 1 vCPU máx.)
                    ├─ app.weadmi.com   ──▶ PWA estática (dentro de Caddy)
                    ├─ api.weadmi.com       ──▶ gateway de Supabase (solo /auth/v1 y /rest/v1)
@@ -26,7 +27,7 @@ crontab: sincronización diaria (06:15 UTC) y respaldo diario a Backblaze B2 (07
 
 ## 1. Antes de empezar
 - **VPS:** Hostinger KVM 2 con la plantilla "Ubuntu 24.04 con Docker".
-- **DNS:** cinco registros **A** hacia la IP de la VPS: `admin`, `app`, `api`, `supabase` y `portainer` de `weadmi.com`. Caddy no puede emitir certificados hasta que resuelvan.
+- **DNS:** siete registros **A** hacia la IP de la VPS: `@`, `www`, `admin`, `app`, `api`, `supabase` y `portainer` de `weadmi.com`. Caddy no puede emitir certificados hasta que resuelvan.
 - **Backblaze B2:** una cuenta, para los respaldos (paso 7).
 
 ## 2. Preparar la VPS (una sola vez, como root)
@@ -158,6 +159,7 @@ Para regresar a una versión anterior: `IMAGEN_VERSION=<sha del commit> ~/weadmi
 - **Memoria:** `docker stats --no-stream`. Si Postgres y el front ya se acercan al total, es momento de pasar a KVM 4 y subir los topes de `compose.yml`.
 
 ## Notas
+- El sitio web (`sitio/`) se compila en la misma imagen que la PWA. Para cambiar textos, edita `sitio/src/components/`, haz push a `main` y corre `desplegar.sh`. El número de WhatsApp está en `sitio/src/lib/whatsapp.ts`.
 - Las variables `NEXT_PUBLIC_*` y `EXPO_PUBLIC_*` se incrustan al compilar. Si cambias alguna, vuelve a correr el workflow; reiniciar no basta.
 - `APP_WEB_ORIGIN` debe ser exactamente `https://app.weadmi.com` para que la PWA pase CORS.
 - `next.config.ts` usa `output: "standalone"`. Vercel lo ignora.
