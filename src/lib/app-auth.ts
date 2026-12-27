@@ -33,10 +33,26 @@ export const MENSAJE_OTRO_DISPOSITIVO =
 const limpiar = (valor: string | null) =>
   (valor ?? '').replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ').replace(/\s+/g, ' ').trim()
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/**
+ * Cuentas exentas del ligado a un dispositivo (p. ej. las de prueba para la revisión de las
+ * tiendas): `APP_CUENTAS_SIN_LIGADO`, variable del servidor con user_id separados por coma.
+ * Solo cuentan UUID completos; vacía o ausente ⇒ nadie queda exento.
+ */
+function exentaDeLigado(userId: string): boolean {
+  const lista = (process.env.APP_CUENTAS_SIN_LIGADO ?? '')
+    .split(',')
+    .map((v) => v.trim().toLowerCase())
+    .filter((v) => UUID.test(v))
+  return lista.includes(userId.toLowerCase())
+}
+
 /**
  * Autentica a un residente de la app móvil por `Authorization: Bearer <token>`. Devuelve un
  * cliente que actúa con el token (RLS del residente). Exige cuenta de residente activa y el header
  * `X-Device-Id`: el primer dispositivo que llega queda ligado a la cuenta (service-role); otro ⇒ 403.
+ * Las cuentas de `APP_CUENTAS_SIN_LIGADO` no se ligan ni se verifican.
  * Sin domicilio en un fraccionamiento activo ⇒ 401 (la app cierra la sesión).
  * Si la cuenta tiene `debe_cambiar_password` ⇒ 403 `cambiar_password`, salvo en `POST /api/app/password`.
  */
@@ -68,9 +84,11 @@ export async function autenticarResidente(request: Request): Promise<ResultadoAu
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
     if (errDom || !domicilios) return NO_AUTORIZADO
-    const nombre = limpiar(request.headers.get('x-device-name')).slice(0, 80).trim() || null
-    const ligado = await verificarDispositivo(userId, deviceId, nombre)
-    if (ligado !== true) return ligado
+    if (!exentaDeLigado(userId)) {
+      const nombre = limpiar(request.headers.get('x-device-name')).slice(0, 80).trim() || null
+      const ligado = await verificarDispositivo(userId, deviceId, nombre)
+      if (ligado !== true) return ligado
+    }
     if (cuenta.debe_cambiar_password && !esCambioPassword(request)) return CAMBIAR_PASSWORD
     return { ok: true, userId, supabase }
   } catch {

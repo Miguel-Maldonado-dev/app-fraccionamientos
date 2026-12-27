@@ -103,6 +103,45 @@ describe('autenticarResidente', () => {
   })
 })
 
+describe('autenticarResidente con APP_CUENTAS_SIN_LIGADO', () => {
+  const EXENTA = '181352fa-89ee-4d2e-acf0-8defe065e75f'
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it('cuenta exenta entra desde cualquier dispositivo sin ligarse', async () => {
+    vi.stubEnv('APP_CUENTAS_SIN_LIGADO', ` ${EXENTA.toUpperCase()} , fa0633a6-32fa-4b79-91c3-be2daca77257`)
+    createClient.mockReturnValue(cliente({ id: EXENTA }, { activo: true }))
+    expect(await autenticarResidente(req('Bearer t', 'dispositivo-a'))).toMatchObject({ ok: true, userId: EXENTA })
+    expect(await autenticarResidente(req('Bearer t', 'dispositivo-b'))).toMatchObject({ ok: true, userId: EXENTA })
+    expect(admin).not.toHaveBeenCalled()
+  })
+
+  it('cuenta exenta sigue exigiendo X-Device-Id y el cambio de contraseña', async () => {
+    vi.stubEnv('APP_CUENTAS_SIN_LIGADO', EXENTA)
+    expect(await autenticarResidente(req('Bearer t', null))).toEqual({ ok: false, status: 400 })
+    createClient.mockReturnValue(cliente({ id: EXENTA }, { activo: true, debe_cambiar_password: true }))
+    expect(await autenticarResidente(req('Bearer t'))).toEqual({ ok: false, status: 403, codigo: 'cambiar_password' })
+  })
+
+  it('cuenta no listada sigue bloqueada en otro dispositivo', async () => {
+    vi.stubEnv('APP_CUENTAS_SIN_LIGADO', EXENTA)
+    createClient.mockReturnValue(cliente({ id: 'u1' }, { activo: true }))
+    dispositivos(fakeQuery({ data: { device_id: 'otro-dispositivo' } }))
+    expect(await autenticarResidente(req('Bearer t'))).toEqual({ ok: false, status: 403, codigo: 'otro_dispositivo' })
+  })
+
+  it('variable vacía o con basura no exenta a nadie', async () => {
+    for (const valor of ['', ' , ', '*', '181352fa']) {
+      vi.stubEnv('APP_CUENTAS_SIN_LIGADO', valor)
+      createClient.mockReturnValue(cliente({ id: EXENTA }, { activo: true }))
+      dispositivos(fakeQuery({ data: { device_id: 'otro-dispositivo' } }))
+      expect(await autenticarResidente(req('Bearer t'))).toMatchObject({ status: 403 })
+    }
+  })
+})
+
 describe('autenticarResidente con debe_cambiar_password', () => {
   beforeEach(() => vi.clearAllMocks())
   const marcada = () => {

@@ -162,5 +162,6 @@ Para regresar a una versión anterior: `IMAGEN_VERSION=<sha del commit> ~/weadmi
 - El sitio web (`sitio/`) se compila en la misma imagen que la PWA. Para cambiar textos, edita `sitio/src/components/`, haz push a `main` y corre `desplegar.sh`. El número de WhatsApp está en `sitio/src/lib/whatsapp.ts`.
 - Las variables `NEXT_PUBLIC_*` y `EXPO_PUBLIC_*` se incrustan al compilar. Si cambias alguna, vuelve a correr el workflow; reiniciar no basta.
 - `APP_WEB_ORIGIN` debe ser exactamente `https://app.weadmi.com` para que la PWA pase CORS.
+- `APP_CUENTAS_SIN_LIGADO` (opcional) lista los `user_id` de las cuentas de prueba que entran desde cualquier dispositivo, para la revisión de las tiendas. Se cambia en `~/weadmi/deploy/vps/.env` y se aplica con `desplegar.sh`; vacía, nadie queda exento.
 - `next.config.ts` usa `output: "standalone"`. Vercel lo ignora.
 - La app móvil de las tiendas apuntará a `https://admin.weadmi.com` (API) y a `https://api.weadmi.com` (Supabase).
