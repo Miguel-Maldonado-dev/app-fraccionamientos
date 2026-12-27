@@ -264,5 +264,8 @@ p { margin: 0; text-wrap: pretty; }
 .texto-legal { max-width: 760px; }
 .texto-legal h1 { font-size: clamp(2rem, 4vw, 2.6rem); font-weight: 750; }
 .texto-legal h2 { font-size: 1.25rem; font-weight: 650; margin-top: 36px; }
+.texto-legal h3 { font-size: 1.05rem; font-weight: 650; margin-top: 24px; }
 .texto-legal p, .texto-legal ul { margin-top: 12px; color: #33475E; }
+.texto-legal ul { padding-left: 1.25rem; }
+.texto-legal li + li { margin-top: 8px; }
 .texto-legal .fecha { color: var(--tenue); margin-top: 10px; font-size: .95rem; }

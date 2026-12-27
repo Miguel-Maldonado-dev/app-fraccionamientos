@@ -3,30 +3,78 @@ import Base from '../layouts/Base.astro'
 import Encabezado from '../components/Encabezado.astro'
 import Pie from '../components/Pie.astro'
 ---
-<Base titulo="Aviso de privacidad — WEADMI" descripcion="Aviso de privacidad del sitio web de WEADMI." ruta="/privacidad">
+<Base titulo="Aviso de privacidad — WEADMI" descripcion="Aviso de privacidad de WEADMI: sitio web, panel de administración y app de residentes." ruta="/privacidad">
   <Encabezado />
   <main id="contenido" class="seccion">
     <div class="contenedor texto-legal">
       <h1>Aviso de privacidad</h1>
       <p class="fecha">Última actualización: diciembre de 2026</p>
 
-      <h2>Responsable</h2>
-      <p>WEADMI es responsable del tratamiento de los datos personales que nos compartas a través de este sitio y de nuestros canales de contacto.</p>
+      <p>Este aviso explica qué datos personales tratamos, para qué y cómo puedes ejercer tus derechos, conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares. Aplica al sitio weadmi.com, al panel de administración (admin.weadmi.com) y a la app WEADMI Residentes (iOS, Android y app.weadmi.com).</p>
 
-      <h2>Este sitio</h2>
-      <p>weadmi.com es un sitio informativo. No tiene formularios, no crea cuentas y no usa cookies de seguimiento ni herramientas de analítica.</p>
+      <h2>Quién es responsable</h2>
+      <p>WEADMI es responsable de los datos que nos compartes a través de este sitio y de nuestros canales de contacto.</p>
+      <p>Dentro de la plataforma, cada fraccionamiento, o la administradora que lo gestiona, decide qué datos de sus residentes registra y para qué; es el responsable de esos datos. WEADMI los trata por cuenta del fraccionamiento, como proveedor de la plataforma, y solo para prestar el servicio.</p>
 
-      <h2>Datos que compartes por WhatsApp</h2>
-      <p>Si nos escribes por WhatsApp para pedir una demo, recibimos tu nombre, número de teléfono y lo que decidas contarnos sobre tu fraccionamiento. Usamos esos datos únicamente para atender tu solicitud, preparar una demo o cotización y darle seguimiento. No los vendemos ni los compartimos con terceros con fines comerciales.</p>
+      <h2>Datos que tratamos</h2>
+      <h3>En el sitio web</h3>
+      <p>weadmi.com es un sitio informativo. No tiene formularios, no crea cuentas y no usa cookies de seguimiento ni herramientas de analítica. Si nos escribes por WhatsApp para pedir una demo, recibimos tu nombre, tu número de teléfono y lo que decidas contarnos sobre tu fraccionamiento.</p>
+
+      <h3>En la app de residentes</h3>
+      <ul>
+        <li><strong>Identificación y cuenta:</strong> nombre, número de celular y contraseña. La contraseña se guarda cifrada y nadie, ni WEADMI ni la administración, puede verla.</li>
+        <li><strong>Domicilio:</strong> el domicilio al que perteneces dentro del fraccionamiento y, si eres titular, los demás residentes que agregues a él.</li>
+        <li><strong>Accesos:</strong> el PIN de acceso del domicilio y las tarjetas, controles y teléfonos registrados por la administración.</li>
+        <li><strong>Registro de aperturas:</strong> cada vez que abres un acceso desde la app guardamos la fecha y hora, el acceso que usaste y el resultado (por ejemplo, abierto o denegado).</li>
+        <li><strong>Dispositivo:</strong> un identificador y el nombre de tu teléfono, para ligar tu cuenta a un solo dispositivo y evitar que alguien más la use.</li>
+        <li><strong>Cuotas y pagos:</strong> tus cuotas de mantenimiento, su estado, los pagos realizados y sus recibos.</li>
+      </ul>
+      <p>La app no accede a tu ubicación, cámara, contactos, fotos ni micrófono, no envía notificaciones de publicidad y no incluye herramientas de analítica ni de publicidad de terceros.</p>
+
+      <h3>En el panel de administración</h3>
+      <p>Nombre, correo electrónico y rol de las personas que administran el fraccionamiento, así como los registros de las acciones que realizan en el panel.</p>
+
+      <h2>Para qué usamos tus datos</h2>
+      <p>Usamos tus datos únicamente para prestar el servicio:</p>
+      <ul>
+        <li>Crear y proteger tu cuenta, y verificar que eres tú quien inicia sesión.</li>
+        <li>Abrir los accesos del fraccionamiento desde la app y llevar el registro de aperturas que la administración usa para la seguridad de la comunidad.</li>
+        <li>Mostrarte el estado de tus cuotas, procesar tus pagos y emitir tus recibos.</li>
+        <li>Permitir que la administración gestione domicilios, residentes, cuotas y accesos.</li>
+        <li>Atender tus dudas y solicitudes de soporte.</li>
+        <li>Si nos escribes por WhatsApp, atender tu solicitud de demo o cotización y darle seguimiento.</li>
+      </ul>
+      <p>No usamos tus datos para publicidad, no los vendemos y no creamos perfiles con fines comerciales.</p>
+
+      <h2>Con quién se comparten</h2>
+      <p>Solo con quienes necesitamos para que el servicio funcione:</p>
+      <ul>
+        <li><strong>La administración de tu fraccionamiento</strong>, que ve los datos de su comunidad.</li>
+        <li><strong>Stripe</strong>, que procesa los pagos con tarjeta. Los datos de tu tarjeta los recibe y guarda Stripe; WEADMI no los conoce ni los almacena.</li>
+        <li><strong>El proveedor del sistema de control de acceso</strong> del fraccionamiento, que recibe la orden de apertura y los datos de tarjetas y PIN necesarios para operar las plumas y puertas.</li>
+        <li><strong>Nuestro proveedor de servidores</strong>, donde se alojan la plataforma y su base de datos.</li>
+      </ul>
+      <p>Estas transferencias son necesarias para prestar el servicio que solicitaste, por lo que no requieren tu consentimiento adicional. También podemos compartir datos cuando una autoridad competente lo requiera conforme a la ley.</p>
+
+      <h2>Cuánto tiempo los conservamos</h2>
+      <p>Conservamos tus datos mientras tengas una cuenta activa o el fraccionamiento use WEADMI. Cuando se da de baja tu cuenta, eliminamos tus datos de identificación y de dispositivo; los registros de pagos y de accesos se conservan solo el tiempo que exigen las obligaciones fiscales y de seguridad del fraccionamiento, y después se eliminan.</p>
+
+      <h2>Seguridad</h2>
+      <p>La información viaja cifrada (HTTPS), las contraseñas se guardan cifradas y cada fraccionamiento solo puede ver los datos de su propia comunidad.</p>
 
       <h2>Tus derechos</h2>
-      <p>Puedes solicitar el acceso, rectificación, cancelación u oposición al uso de tus datos (derechos ARCO), o revocar tu consentimiento, escribiéndonos por el mismo canal de WhatsApp.</p>
+      <p>Puedes solicitar el acceso, rectificación, cancelación u oposición al uso de tus datos (derechos ARCO), revocar tu consentimiento o pedir que eliminemos tu cuenta.</p>
+      <ul>
+        <li>Si eres residente, puedes hacerlo con la administración de tu fraccionamiento o directamente con nosotros.</li>
+        <li>Para escribirnos, usa el WhatsApp que aparece en este sitio e indica tu nombre, tu número de celular, tu fraccionamiento y lo que solicitas.</li>
+      </ul>
+      <p>Te responderemos en un plazo máximo de 20 días hábiles.</p>
 
-      <h2>La plataforma WEADMI</h2>
-      <p>El tratamiento de datos dentro de la plataforma (administración y app de residentes) se rige por los acuerdos con cada fraccionamiento y por el aviso de privacidad que se presenta al usarla.</p>
+      <h2>Menores de edad</h2>
+      <p>La app está dirigida a residentes mayores de edad. Si un titular agrega a un menor como residente de su domicilio, lo hace bajo su responsabilidad.</p>
 
       <h2>Cambios</h2>
-      <p>Si este aviso cambia, publicaremos la versión actualizada en esta página.</p>
+      <p>Si este aviso cambia, publicaremos la versión actualizada en esta página con su nueva fecha.</p>
     </div>
   </main>
   <Pie />
