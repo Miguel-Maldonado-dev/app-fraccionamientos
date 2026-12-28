@@ -68,3 +68,39 @@ test('error del servidor tal cual', async () => {
   expect(await screen.findByText(msg)).toBeTruthy()
   expect(screen.getByTestId('agregar')).toBeTruthy()
 })
+
+describe('compartir la cuenta nueva', () => {
+  const RESUMEN = 'Teléfono: 3311112222\nContraseña: secreta123'
+
+  test('cuenta creada ⇒ muestra el resumen con teléfono y contraseña', async () => {
+    fetchMock.mockResolvedValue(respuesta(201, { id: 9, cuentaCreada: true }))
+    await llenar('secreta123')
+    expect(await screen.findByText(RESUMEN)).toBeTruthy()
+  })
+
+  test('Compartir abre la hoja nativa con el resumen', async () => {
+    const { Share } = require('react-native')
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' })
+    fetchMock.mockResolvedValue(respuesta(201, { id: 9, cuentaCreada: true }))
+    await llenar('secreta123')
+    await fireEvent.press(await screen.findByTestId('compartir-cuenta'))
+    expect(share).toHaveBeenCalledWith({ message: RESUMEN })
+  })
+
+  test('Copiar pone el resumen en el portapapeles y lo confirma', async () => {
+    const Clipboard = require('expo-clipboard')
+    fetchMock.mockResolvedValue(respuesta(201, { id: 9, cuentaCreada: true }))
+    await llenar('secreta123')
+    await fireEvent.press(await screen.findByTestId('copiar-cuenta'))
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(RESUMEN)
+    expect(await screen.findByText('Copiado')).toBeTruthy()
+  })
+
+  test('cuenta vinculada ⇒ sin resumen ni botones (no hay contraseña nueva)', async () => {
+    fetchMock.mockResolvedValue(respuesta(201, { id: 9, cuentaCreada: false }))
+    await llenar()
+    await screen.findByText('Se vinculó la cuenta existente')
+    expect(screen.queryByTestId('compartir-cuenta')).toBeNull()
+    expect(screen.queryByTestId('copiar-cuenta')).toBeNull()
+  })
+})

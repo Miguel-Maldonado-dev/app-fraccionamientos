@@ -1,10 +1,10 @@
-# Textos para App Store Connect — WEADMI Residentes
+# Textos para App Store Connect — WEADMI
 
 Idioma principal: Español (México). Entre paréntesis, el límite de caracteres de Apple.
 
 ## Nombre (30)
 
-WEADMI Residentes
+WEADMI
 
 ## Subtítulo (30)
 

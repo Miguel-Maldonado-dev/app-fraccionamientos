@@ -17,6 +17,13 @@
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_aYdqNhVW9_xC3s7Lsl7LUv_RwJLoeo-",
         "EXPO_PUBLIC_API_URL": "https://admin.weadmi.com"
       }
+    },
+    "apk": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {
