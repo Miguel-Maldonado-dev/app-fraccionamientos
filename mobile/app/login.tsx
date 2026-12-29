@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router'
 import { LockKeyhole, Smartphone } from 'lucide-react-native'
 import { useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { BotonPrimario } from '../src/components/boton-primario'
 import { Campo } from '../src/components/campo'
@@ -39,7 +39,7 @@ export default function Login() {
   return (
     <SafeAreaView style={styles.pantalla}>
       <FondoOndas />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
           <Logotipo style={styles.logo} contenedor={styles.logoCaja} />
           <Text style={styles.titulo} accessibilityRole="header">

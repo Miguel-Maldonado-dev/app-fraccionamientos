@@ -2,7 +2,7 @@
   "expo": {
     "name": "WEADMI",
     "slug": "weadmi-residentes",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -11,6 +11,10 @@
       "bundleIdentifier": "com.weadmi.residentes",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "es",
+        "CFBundleLocalizations": ["es"]
       }
     },
     "android": {
