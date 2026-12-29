@@ -51,6 +51,19 @@ describe('EditDomicilioDialog', () => {
     expect(actualizarDomicilio).not.toHaveBeenCalled()
   })
 
+  it('en una cuenta de servicio no ofrece tipo de cuota y guarda sin conceptoId', async () => {
+    const actualizar = vi.fn().mockResolvedValue({ ok: true, data: undefined })
+    const user = await abrir({
+      domicilio: { ...domicilio, es_servicio: true, perfil_servicio_nombre: 'Servicios' },
+      conceptoActual: null,
+      actualizar,
+    })
+    expect(screen.queryByLabelText('Tipo de Cuota Mensual')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(actualizar).toHaveBeenCalledTimes(1)
+    expect(actualizar.mock.calls[0][1]).not.toHaveProperty('conceptoId')
+  })
+
   describe('aviso al quitar medios', () => {
     const tipos = [
       { id: 3, nombre: 'Completo', importe: 100 },

@@ -1,7 +1,9 @@
 import { PageHeader } from '@/components/page-header'
+import { listarPerfilesDe } from '@/features/catalogos/access-core'
+import { CrearCuentaServicioDialog } from '@/features/domicilios/components/crear-cuenta-servicio-dialog'
 import { AddDomicilioDialog } from '@/features/domicilios/components/add-domicilio-dialog'
 import { DomiciliosGestionView } from '@/features/domicilios/components/domicilios-gestion-view'
-import { ACCESO_OPTIONS, SIN_TIPO_CUOTA } from '@/features/domicilios/components/domicilios-filters'
+import { ACCESO_OPTIONS, CUENTAS_SERVICIO, SIN_TIPO_CUOTA } from '@/features/domicilios/components/domicilios-filters'
 import { DomiciliosVigilanciaView } from '@/features/domicilios/components/domicilios-vigilancia-view'
 import { listDomiciliosVigilancia } from '@/features/domicilios/vigilancia'
 import { verTelefonoVigilancia } from '@/features/domicilios/vigilancia-actions'
@@ -56,6 +58,7 @@ export default async function DomiciliosPage({ searchParams }: { searchParams: P
       .sort((a, b) => a.localeCompare(b, 'es'))
       .map((n) => ({ value: n, label: n })),
     { value: SIN_TIPO_CUOTA, label: 'Sin asignar' },
+    { value: CUENTAS_SERVICIO, label: 'Cuentas de servicio' },
   ]
   // Valores fuera de las opciones se ignoran (la URL puede venir editada a mano).
   const estatus = first(sp.estatus) ?? null
@@ -73,6 +76,8 @@ export default async function DomiciliosPage({ searchParams }: { searchParams: P
   ])
   // Solo el administrador da de alta y elimina domicilios (el servidor tampoco lo permite a otros roles).
   const esAdministrador = hasRole(user, [ROLES.ADMINISTRADOR])
+  const perfilesServicio =
+    esAdministrador && fracc?.instalacion_id ? await listarPerfilesDe(fracc.instalacion_id) : null
   const acciones = esAdministrador ? { eliminar: eliminarDomicilio, cargarResumen: resumenEliminarDomicilio } : undefined
 
   return (
@@ -81,7 +86,14 @@ export default async function DomiciliosPage({ searchParams }: { searchParams: P
         title="Domicilios"
         description="Gestiona los domicilios del fraccionamiento."
         breadcrumbs={[{ label: 'Domicilios' }]}
-        actions={esAdministrador ? <AddDomicilioDialog conceptos={conceptos} /> : undefined}
+        actions={
+          esAdministrador ? (
+            <div className="flex flex-wrap items-start gap-2">
+              <CrearCuentaServicioDialog perfiles={perfilesServicio} />
+              <AddDomicilioDialog conceptos={conceptos} />
+            </div>
+          ) : undefined
+        }
       />
       <DomiciliosGestionView
         pagina={pagina}

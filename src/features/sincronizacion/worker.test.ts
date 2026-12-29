@@ -56,7 +56,7 @@ describe('procesarSincronizaciones', () => {
   it('toma el lease antes de leer las tareas y lo libera al terminar', async () => {
     const db = montar([crearDomOk(), crearTj(10)])
     await procesarSincronizaciones({ ahora })
-    const llamadas = db.client.rpc.mock.calls
+    const llamadas = db.client.rpc.mock.calls.filter(([n]) => n !== 'medios_domicilio')
     expect(llamadas.map(([n]) => n)).toEqual(['adquirir_sincronizacion', 'liberar_sincronizacion'])
     const adquirir = llamadas[0][1] as { p_fraccionamiento_id: number; p_token: string }
     expect(adquirir.p_fraccionamiento_id).toBe(7)
@@ -79,7 +79,7 @@ describe('procesarSincronizaciones', () => {
     expect(fila(db, primera.id).estado).toBe('ok')
     expect(fila(db, nueva.id).estado).toBe('ok')
     expect(r.procesadas).toBe(2)
-    expect(db.client.rpc.mock.calls.map(([n]) => n)).toEqual([
+    expect(db.client.rpc.mock.calls.map(([n]) => n).filter((n) => n !== 'medios_domicilio')).toEqual([
       'adquirir_sincronizacion',
       'liberar_sincronizacion',
       'adquirir_sincronizacion',

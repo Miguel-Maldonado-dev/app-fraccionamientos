@@ -12,6 +12,8 @@ export type DomicilioVigilancia = {
   telefonoMascara: string | null
   tieneTelefono: boolean
   accesoActivo: boolean
+  /** Cuenta de servicio (basura, gas, personal): aparece al buscar un acceso, con la etiqueta "Servicio". */
+  esServicio: boolean
 }
 
 type FilaRpc = Database['public']['Functions']['domicilios_vigilancia']['Returns'][number]
@@ -23,6 +25,7 @@ const aDomicilio = (r: FilaRpc): DomicilioVigilancia => ({
   telefonoMascara: r.telefono_mascara,
   tieneTelefono: r.tiene_telefono,
   accesoActivo: r.acceso_activo,
+  esServicio: r.es_servicio,
 })
 
 async function leerPagina(supabase: SupabaseClient<Database>, busqueda: string | null | undefined, desde: number, limite: number) {

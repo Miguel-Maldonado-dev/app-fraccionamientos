@@ -63,4 +63,15 @@ describe('AperturasCaseta', () => {
     await user.click(screen.getByRole('button', { name: 'Abrir' }))
     await waitFor(() => expect(screen.getByText('Demasiados intentos, espera un momento')).toBeInTheDocument())
   })
+
+  test('una cuenta de servicio aparece en el selector de domicilio con la etiqueta "Servicio"', async () => {
+    const user = userEvent.setup()
+    const conServicio = [...domicilios, { id: 10, direccion: 'Basura', residente: null, esServicio: true }]
+    render(<AperturasCaseta salidas={salidas} domicilios={conServicio} abrir={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'Pluma visitas' }))
+    await user.click(screen.getByRole('combobox', { name: /domicilio/i }))
+    expect(screen.getByRole('option', { name: /Basura/ })).toHaveTextContent('Servicio')
+    expect(screen.getByRole('option', { name: /Lago 1/ })).not.toHaveTextContent('Servicio')
+  })
 })
+

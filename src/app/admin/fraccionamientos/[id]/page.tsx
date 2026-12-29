@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/page-header'
 import { SectionCard } from '@/components/section-card'
 import { Button } from '@/components/ui/button'
 import { TabsContent } from '@/components/ui/tabs'
+import { CrearCuentaServicioDialog } from '@/features/domicilios/components/crear-cuenta-servicio-dialog'
 import { AddDomicilioDialog } from '@/features/domicilios/components/add-domicilio-dialog'
 import { msgTopeDomicilios } from '@/features/fraccionamientos/limites'
 import { DomiciliosView } from '@/features/domicilios/components/domicilios-view'
@@ -46,6 +47,7 @@ import { listSalidasVigilancia } from '@/features/fraccionamientos/vigilancia-sa
 import { getFraccionamiento, getLimitesDomicilio, listBotones, listMedios } from '@/features/fraccionamientos/queries'
 import { TABS_FRACCIONAMIENTO } from '@/features/fraccionamientos/tabs'
 import {
+  crearCuentaServicioEnFraccionamiento,
   crearDomicilioEnFraccionamiento,
   eliminarDomicilioEnFraccionamiento,
   resumenEliminarDomicilioEnFraccionamiento,
@@ -112,12 +114,15 @@ export default async function FraccionamientoPage({
   const aviso = avisoOAuth(sp)
   let contenido: React.ReactNode
   let conceptos: Awaited<ReturnType<typeof listTiposCuotaConsola>> = []
+  let perfilesServicio: Awaited<ReturnType<typeof listarPerfilesDe>> = null
   if (tab === 'domicilios') {
-    const [domicilios, tiposCuota] = await Promise.all([
+    const [domicilios, tiposCuota, perfiles] = await Promise.all([
       listDomiciliosConsola(supabase, id),
       listTiposCuotaConsola(supabase, id),
+      fraccionamiento.instalacionId ? listarPerfilesDe(fraccionamiento.instalacionId) : Promise.resolve(null),
     ])
     conceptos = tiposCuota
+    perfilesServicio = perfiles
     contenido = (
       <div className="space-y-4">
         {fraccionamiento.domicilios >= fraccionamiento.maxDomicilios && (
@@ -397,6 +402,12 @@ export default async function FraccionamientoPage({
               instalaciones={instalaciones}
               trigger={<Button variant="secondary">Editar fraccionamiento</Button>}
             />
+            {tab === 'domicilios' && (
+              <CrearCuentaServicioDialog
+                perfiles={perfilesServicio}
+                crear={crearCuentaServicioEnFraccionamiento.bind(null, id)}
+              />
+            )}
             {tab === 'domicilios' &&
               (fraccionamiento.domicilios >= fraccionamiento.maxDomicilios ? (
                 <Button disabled title={msgTopeDomicilios(fraccionamiento.maxDomicilios)}>

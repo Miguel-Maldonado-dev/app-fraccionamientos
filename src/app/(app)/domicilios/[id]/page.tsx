@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { AccesosSection } from '@/features/accesos/components/accesos-section'
 import { listTarjetas, listTelefonos } from '@/features/accesos/queries'
 import { SyncEstado } from '@/features/accesos/components/sync-estado'
+import { listarPerfilesDe } from '@/features/catalogos/access-core'
 import { listTiposCuota } from '@/features/catalogos/queries'
 import { listBotonesConfigurados, listControles } from '@/features/controles/queries'
 import { CuotasSection } from '@/features/cuotas/components/cuotas-section'
@@ -17,12 +18,14 @@ import {
   listMeses,
 } from '@/features/cuotas/queries'
 import { AccesoForzado } from '@/features/domicilios/components/acceso-forzado'
+import { CambiarPerfilServicioDialog } from '@/features/domicilios/components/cambiar-perfil-servicio-dialog'
 import { DomicilioInfoCard } from '@/features/domicilios/components/domicilio-info-card'
 import { EditDomicilioDialog } from '@/features/domicilios/components/edit-domicilio-dialog'
 import {
   getDomicilioConcepto,
   getDomicilioInfo,
   getEstadoAccesoDomicilio,
+  getInstalacionDomicilio,
   getPermisoDomicilio,
   listConceptosRecurrentes,
   listDomiciliosOptions,
@@ -52,6 +55,8 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
   const supabase = await createClient()
   const domicilio = await getDomicilioInfo(supabase, domicilioId)
   if (!domicilio) notFound()
+  // Cuenta de servicio: sin cuotas ni pagos (la base no los permite); muestra y cambia su perfil de acceso.
+  const servicio = domicilio.es_servicio === true
 
   const [
     concepto,
@@ -82,13 +87,13 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
     listTelefonos(supabase, domicilioId),
     listTarjetas(supabase, domicilioId),
     listResidentesDomicilio(supabase, domicilioId),
-    listCuotasDomicilio(supabase, domicilioId),
+    servicio ? Promise.resolve([]) : listCuotasDomicilio(supabase, domicilioId),
     listConceptosDescuento(supabase),
     listConceptosRecargo(supabase),
     listAnios(supabase),
     listMeses(supabase),
     listMetodosPago(supabase),
-    listPagosExtraDomicilio(supabase, domicilioId),
+    servicio ? Promise.resolve([]) : listPagosExtraDomicilio(supabase, domicilioId),
     listDomiciliosOptions(supabase),
     listConceptosExtra(supabase),
     listTiposCuota(supabase),
@@ -133,6 +138,21 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
       )
     : undefined
 
+  // Solo el administrador cambia el perfil (la acción tampoco lo permite a otros roles).
+  const esAdministrador = hasRole(user, [ROLES.ADMINISTRADOR])
+  let accionPerfil: React.ReactNode = undefined
+  if (servicio && esAdministrador) {
+    const instalacion = await getInstalacionDomicilio(supabase, domicilioId)
+    const perfiles = instalacion ? await listarPerfilesDe(instalacion) : null
+    accionPerfil = (
+      <CambiarPerfilServicioDialog
+        domicilioId={domicilioId}
+        perfiles={perfiles}
+        perfilActualNombre={domicilio.perfil_servicio_nombre}
+      />
+    )
+  }
+
   const mediosPorConcepto = Object.fromEntries(tiposCuota.map((t) => [t.id, t.medios]))
 
   return (
@@ -149,6 +169,7 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
       <DomicilioInfoCard
         domicilio={domicilio}
         permiso={permiso}
+        accionPerfil={accionPerfil}
         sincronizacion={
           // Con el permiso pendiente no se muestra "Sincronizado" de la última tarea: confundiría.
           estadoDom && !(permiso?.pendiente && estadoDom.estado === 'ok') ? (
@@ -196,30 +217,34 @@ export default async function DomicilioDetallePage({ params }: { params: Promise
         puedeDesligar={hasRole(user, [ROLES.ADMINISTRADOR])}
         max={limites.maxResidentes}
       />
-      <CuotasSection
-        domicilioId={domicilioId}
-        cuotas={cuotas}
-        puedeCancelar={hasRole(user, [ROLES.ADMINISTRADOR])}
-        puedeGestionar={puedeGestionar}
-        anios={anios}
-        meses={meses}
-        conceptosDescuento={conceptosDescuento}
-        conceptosRecargo={conceptosRecargo}
-        renderPagar={(c) => (
-          <RegistrarPagoCuotaDialog cuota={c} metodos={metodos} trigger={<Button variant="secondary" size="sm">
-                Pagar
-              </Button>} />
-        )}
-        renderRecibo={(c) => <ReciboPorCuota cuotaId={c.id!} />}
-      />
-      <PagosExtraSection
-        domicilioId={domicilioId}
-        pagos={pagosExtra}
-        puedeGestionar={puedeGestionar}
-        domicilios={domicilios}
-        conceptos={conceptosExtra}
-        metodos={metodos}
-      />
+      {servicio ? null : (
+        <>
+          <CuotasSection
+            domicilioId={domicilioId}
+            cuotas={cuotas}
+            puedeCancelar={hasRole(user, [ROLES.ADMINISTRADOR])}
+            puedeGestionar={puedeGestionar}
+            anios={anios}
+            meses={meses}
+            conceptosDescuento={conceptosDescuento}
+            conceptosRecargo={conceptosRecargo}
+            renderPagar={(c) => (
+              <RegistrarPagoCuotaDialog cuota={c} metodos={metodos} trigger={<Button variant="secondary" size="sm">
+                    Pagar
+                  </Button>} />
+            )}
+            renderRecibo={(c) => <ReciboPorCuota cuotaId={c.id!} />}
+          />
+          <PagosExtraSection
+            domicilioId={domicilioId}
+            pagos={pagosExtra}
+            puedeGestionar={puedeGestionar}
+            domicilios={domicilios}
+            conceptos={conceptosExtra}
+            metodos={metodos}
+          />
+        </>
+      )}
     </div>
   )
 }

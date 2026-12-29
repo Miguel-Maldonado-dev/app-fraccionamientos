@@ -85,6 +85,31 @@ describe('validar domicilios', () => {
     expect(r[3].motivo).toBe('Excede el máximo de domicilios del fraccionamiento (3)')
   })
 
+  test('las cuentas de servicio no ocupan lugar del tope (98 domicilios + 2 servicio, tope 100)', () => {
+    const direcciones = new Map<string, number>()
+    for (let i = 1; i <= 98; i++) direcciones.set(`CASA ${i}`, i)
+    direcciones.set('BASURA', 99)
+    direcciones.set('GAS', 100)
+    const r = validar(
+      'domicilios',
+      [dom({ direccion: 'NUEVA 1' }), dom({ direccion: 'NUEVA 2' }), dom({ direccion: 'NUEVA 3' })],
+      snap({ direcciones, domiciliosOcupados: 98, maxDomicilios: 100 }),
+      HOY,
+    )
+    expect(r.map((x) => x.estado)).toEqual(['crear', 'crear', 'error'])
+    expect(r[2].motivo).toBe('Excede el máximo de domicilios del fraccionamiento (100)')
+  })
+
+  test('el nombre de una cuenta de servicio existente sigue contando como dirección ya registrada', () => {
+    const r = validar(
+      'domicilios',
+      [dom({ direccion: 'basura' })],
+      snap({ direcciones: new Map([['BASURA', 99]]), domiciliosOcupados: 0, maxDomicilios: 1 }),
+      HOY,
+    )
+    expect(r[0].estado).toBe('omitir')
+  })
+
   test('duplicado en el archivo ⇒ error en la segunda', () => {
     const r = validar('domicilios', [dom({ direccion: 'pino 2' }), dom({ direccion: 'PINO 2 ' })], snap(), HOY)
     expect(r.map((x) => x.estado)).toEqual(['crear', 'error'])

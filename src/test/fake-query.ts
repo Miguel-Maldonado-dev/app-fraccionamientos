@@ -49,6 +49,7 @@ export function fakeSupabase(
   extra: Partial<{ rpc: Mock; auth: unknown }> = {},
 ) {
   const usados: Record<string, number> = {}
+  const primera = (t: string) => (Array.isArray(tables[t]) ? (tables[t] as FakeQuery[])[0] : (tables[t] as FakeQuery | undefined))
   return {
     from: vi.fn((table: string) => {
       const entry = tables[table]
@@ -58,7 +59,15 @@ export function fakeSupabase(
       usados[table] = i + 1
       return entry[Math.min(i, entry.length - 1)]
     }),
-    rpc: vi.fn(),
+    // `medios_domicilio` se deriva de las tablas de tipo de cuota configuradas (domicilio_concepto →
+    // concepto_pago_acceso.medios), igual que la función SQL para un domicilio normal.
+    rpc: vi.fn(async (nombre: string) => {
+      if (nombre !== 'medios_domicilio') return undefined
+      const dc = await primera('domicilio_concepto')
+      const acc = await primera('concepto_pago_acceso')
+      const medios = dc?.data ? ((acc?.data as { medios?: string[] } | null)?.medios ?? []) : []
+      return { data: medios, error: null }
+    }),
     auth: {} as unknown,
     ...extra,
   }

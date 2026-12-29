@@ -24,7 +24,7 @@ export async function construirSnapshot(
     leerTodo((a, b) =>
       supabase
         .from('domicilios')
-        .select('id, direccion')
+        .select('id, direccion, es_servicio')
         .eq('fraccionamiento_id', fraccionamientoId)
         .order('id')
         .range(a, b),
@@ -71,7 +71,10 @@ export async function construirSnapshot(
   for (const t of tarjetas) tarjetasPorDomicilio.set(t.domicilio_id, (tarjetasPorDomicilio.get(t.domicilio_id) ?? 0) + 1)
 
   return {
+    // Completo (incluye cuentas de servicio): sirve para detectar direcciones ya registradas y ligar medios.
     direcciones: new Map(domicilios.map((d) => [normalizarDireccion(d.direccion), d.id])),
+    // Las cuentas de servicio no ocupan lugar del tope `max_domicilios` (igual que en la base).
+    domiciliosOcupados: domicilios.filter((d) => !d.es_servicio).length,
     tiposCuota: new Map(tipos.map((t) => [normalizarClave(t.nombre), t.id])),
     tarjetas: new Set(tarjetas.map((t) => String(Number(t.numero)))),
     controles: mapaControles,

@@ -4,7 +4,7 @@ import { registrarTelefonosDomicilio } from '@/features/residentes/telefono-acce
 import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import { callsOf, fakeQuery, fakeSupabase, type FakeQuery } from '@/test/fake-query'
-import { actualizarDomicilioEn, crearDomicilioEn } from './mutaciones'
+import { actualizarDomicilioEn, cambiarPerfilServicioEn, crearDomicilioEn } from './mutaciones'
 
 vi.mock('@/features/residentes/cuentas', () => ({ eliminarCuentaSiSinDomicilios: vi.fn() }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: vi.fn() }))
@@ -169,3 +169,66 @@ describe('actualizarDomicilioEn', () => {
     expect(encolar).not.toHaveBeenCalled()
   })
 })
+
+describe('cambiarPerfilServicioEn', () => {
+  const NUEVO = '3f2b1c0e-8a4d-4c1b-9d5e-6a7b8c9d0e1f'
+  const VIEJO = '11111111-2222-4333-8444-555555555555'
+
+  test('rechaza un domicilio normal sin escribir ni encolar', async () => {
+    const update = fakeQuery()
+    usar({ domicilios: [fakeQuery({ data: { es_servicio: false, perfil_servicio_id: null } }), update] })
+    const r = await cambiarPerfilServicioEn(null, 5, NUEVO, 'Servicios')
+    expect(r).toEqual({ ok: false, error: 'Solo las cuentas de servicio tienen perfil de acceso propio.' })
+    expect(callsOf(update, 'update')).toHaveLength(0)
+    expect(encolar).not.toHaveBeenCalled()
+  })
+
+  test('cuenta de servicio: encola reconciliar y asignar antes de escribir, actualiza y dispara', async () => {
+    const lectura = fakeQuery({ data: { es_servicio: true, perfil_servicio_id: VIEJO } })
+    const update = fakeQuery({ data: [{ id: 5 }] })
+    usar({ domicilios: [lectura, update] })
+    const r = await cambiarPerfilServicioEn(null, 5, NUEVO, 'Servicios')
+    expect(r).toEqual({ ok: true, data: undefined })
+    // Mismo mecanismo que el cambio de tipo de cuota de un domicilio.
+    expect(tareas()).toEqual([
+      { fraccionamientoId: 7, domicilioId: 5, entidad: 'domicilio', entidadId: null, operacion: 'reconciliar' },
+      { fraccionamientoId: 7, domicilioId: 5, entidad: 'domicilio', entidadId: null, operacion: 'asignar' },
+    ])
+    expect(callsOf(update, 'update')[0].args).toEqual([{ perfil_servicio_id: NUEVO, perfil_servicio_nombre: 'Servicios' }])
+    expect(callsOf(update, 'eq').map((c) => c.args)).toEqual([['id', 5], ['es_servicio', true]])
+    expect(vi.mocked(encolar).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(dispararSincronizacion).mock.invocationCallOrder[0])
+    expect(dispararSincronizacion).toHaveBeenCalledWith(7)
+  })
+
+  test('el mismo perfil solo actualiza el nombre, sin encolar', async () => {
+    const update = fakeQuery({ data: [{ id: 5 }] })
+    usar({ domicilios: [fakeQuery({ data: { es_servicio: true, perfil_servicio_id: NUEVO } }), update] })
+    expect((await cambiarPerfilServicioEn(null, 5, NUEVO, 'Renombrado')).ok).toBe(true)
+    expect(encolar).not.toHaveBeenCalled()
+    expect(callsOf(update, 'update')).toHaveLength(1)
+  })
+
+  test('la consola filtra lectura y escritura por su fraccionamiento', async () => {
+    const lectura = fakeQuery({ data: { es_servicio: true, perfil_servicio_id: VIEJO } })
+    const update = fakeQuery({ data: [{ id: 5 }] })
+    usar({ domicilios: [lectura, update] })
+    await cambiarPerfilServicioEn(3, 5, NUEVO, 'Servicios')
+    expect(callsOf(lectura, 'eq').map((c) => c.args)).toContainEqual(['fraccionamiento_id', 3])
+    expect(callsOf(update, 'eq').map((c) => c.args)).toContainEqual(['fraccionamiento_id', 3])
+    expect(instalacionDe).toHaveBeenCalledWith(expect.anything(), 3)
+  })
+
+  test('domicilio inexistente', async () => {
+    usar({ domicilios: fakeQuery({ data: null }) })
+    expect(await cambiarPerfilServicioEn(null, 5, NUEVO, 'Servicios')).toEqual({
+      ok: false,
+      error: 'El domicilio ya no existe. Recarga la página.',
+    })
+  })
+
+  test('valida el perfil', async () => {
+    expect((await cambiarPerfilServicioEn(null, 5, 'no-uuid', 'Servicios')).ok).toBe(false)
+    expect(createClient).not.toHaveBeenCalled()
+  })
+})
+

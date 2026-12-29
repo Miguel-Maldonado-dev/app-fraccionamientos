@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database.types'
+import { mediosDeDomicilio } from '@/features/domicilios/medios-domicilio'
 import { topeDelError } from '@/features/fraccionamientos/limites'
 import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
@@ -153,23 +154,9 @@ export async function registrarTelefonosDomicilio(
   }
 }
 
-/** Si el tipo de cuota del domicilio habilita el medio `telefono` (sin tipo de cuota, no). */
+/** Si el domicilio tiene habilitado el medio `telefono` (tipo de cuota, o cuenta de servicio). */
 async function telefonoHabilitado(client: SupabaseClient<Database>, domicilioId: number): Promise<boolean> {
-  const { data: asignacion, error: asignacionError } = await client
-    .from('domicilio_concepto')
-    .select('concepto_id')
-    .eq('domicilio_id', domicilioId)
-    .maybeSingle()
-  if (asignacionError) throw new Error(asignacionError.message)
-  if (!asignacion) return false
-
-  const { data: acceso, error: accesoError } = await client
-    .from('concepto_pago_acceso')
-    .select('medios')
-    .eq('concepto_pago_id', asignacion.concepto_id)
-    .maybeSingle()
-  if (accesoError) throw new Error(accesoError.message)
-  return !!acceso?.medios.includes('telefono')
+  return (await mediosDeDomicilio(client, domicilioId)).includes('telefono')
 }
 
 type Registro = { residenteId: number; domicilioId: number; fraccionamientoId: number; nuevo: string }

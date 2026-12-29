@@ -11,6 +11,13 @@ import type { DomicilioOpcion } from './components/aperturas-caseta'
 export async function buscarDomiciliosApertura(busqueda: string): Promise<ActionResult<DomicilioOpcion[]>> {
   return runAction([ROLES.VIGILANCIA], async () => {
     const filas = await buscarDomiciliosVigilancia(await createClient(), String(busqueda ?? '').slice(0, 200))
-    return ok(filas.map((d) => ({ id: d.domicilioId, direccion: d.direccion, residente: d.residentePrincipal })))
+    return ok(
+      filas.map((d) => ({
+        id: d.domicilioId,
+        direccion: d.direccion,
+        residente: d.residentePrincipal,
+        esServicio: d.esServicio,
+      })),
+    )
   })
 }

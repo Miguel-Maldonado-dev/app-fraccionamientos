@@ -5,6 +5,7 @@ import { jsonError } from '@/lib/app-auth'
 import { AccessCoreError, AccessCoreNoConfigurado } from '@/lib/access-core/errores'
 import { crearQr, listarQr, obtenerQr, revocarQr } from '@/lib/access-core/qr'
 import type { Database } from '@/lib/supabase/types'
+import { mediosDeDomicilio } from '@/features/domicilios/medios-domicilio'
 import { borrarEnlace, obtenerOCrearEnlace, urlEnlace } from './enlaces'
 
 type Cliente = SupabaseClient<Database>
@@ -57,25 +58,7 @@ export async function estadoQr(residente: Cliente, admin: Cliente, domicilioId: 
     (dom.fraccionamientos as { instalacion_id: string | null } | null)?.instalacion_id ?? null
   const titularId = (dom.titular_id as string | null) ?? null
 
-  // `domicilio_concepto` y `concepto_pago_acceso` no tienen FK directa (ambas apuntan a
-  // `conceptos_pago`), así que PostgREST no puede embeberlas: dos consultas.
-  const { data: conc, error: errConc } = await admin
-    .from('domicilio_concepto')
-    .select('concepto_id')
-    .eq('domicilio_id', domicilioId)
-    .limit(1)
-    .maybeSingle()
-  if (errConc) throw new Error(errConc.message)
-  let medios: string[] = []
-  if (conc) {
-    const { data: acceso, error: errAcceso } = await admin
-      .from('concepto_pago_acceso')
-      .select('medios')
-      .eq('concepto_pago_id', conc.concepto_id)
-      .maybeSingle()
-    if (errAcceso) throw new Error(errAcceso.message)
-    medios = (acceso?.medios as string[] | null) ?? []
-  }
+  const medios = await mediosDeDomicilio(admin, domicilioId)
   const tieneMedio = medios.includes('qr')
 
   const motivo: MotivoQr | undefined = !instalacionId

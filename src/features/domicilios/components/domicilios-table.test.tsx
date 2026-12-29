@@ -19,6 +19,8 @@ const row = (id: number, direccion: string, estatus: string): DomicilioInfo => (
   estatus,
   acceso: null,
   acceso_manual: false,
+  es_servicio: false,
+  perfil_servicio_nombre: null,
 })
 const rows = [row(1, 'LAGO UNO', 'Al corriente'), row(2, 'LAGO DOS', 'Moroso'), row(3, 'BOSQUE 3', 'Al corriente')]
 
@@ -93,6 +95,18 @@ describe('DomiciliosTable', () => {
     render(<DomiciliosTable rows={[{ ...rows[0], tipo_cuota: 'Completa' }]} mostrarEstatus={false} mostrarTipoCuota />)
     expect(screen.getByRole('columnheader', { name: 'Tipo de cuota' })).toBeInTheDocument()
     expect(screen.getByText('Completa')).toBeInTheDocument()
+  })
+
+  test('una cuenta de servicio muestra la etiqueta "Servicio" y no su estatus ni "Sin asignar"', () => {
+    const servicio = { ...rows[0], id: 9, direccion: 'BASURA', es_servicio: true, perfil_servicio_nombre: 'Servicios' }
+    render(<DomiciliosTable rows={[servicio, rows[1]]} mostrarTipoCuota />)
+    const fila = screen.getByRole('row', { name: /BASURA/ })
+    expect(within(fila).getByText('Servicio')).toBeInTheDocument()
+    expect(within(fila).queryByText('Al corriente')).not.toBeInTheDocument()
+    expect(within(fila).queryByText('Sin asignar')).not.toBeInTheDocument()
+    expect(within(fila).getByRole('link', { name: 'BASURA' })).toHaveAttribute('href', '/domicilios/9')
+    // Un domicilio normal no lleva la etiqueta.
+    expect(within(screen.getByRole('row', { name: /LAGO DOS/ })).queryByText('Servicio')).not.toBeInTheDocument()
   })
 
   test('el menú de acciones no tiene "Eliminar" sin acciones', async () => {

@@ -41,6 +41,8 @@ const domicilio = (over: Partial<DomicilioInfo> = {}): DomicilioInfo => ({
   estatus: 'Al corriente',
   acceso: null,
   acceso_manual: false,
+  es_servicio: false,
+  perfil_servicio_nombre: null,
   ...over,
 })
 

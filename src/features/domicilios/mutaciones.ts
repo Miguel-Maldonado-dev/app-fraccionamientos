@@ -9,9 +9,21 @@ import type { TablesInsert } from '@/lib/supabase/types'
 import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import type { TareaNueva } from '@/features/sincronizacion/tipos'
-import { MSG_DOMICILIO_CON_PAGOS, MSG_DOMICILIO_DUPLICADO, MSG_DOMICILIO_NO_ENCONTRADO } from './messages'
+import {
+  MSG_CUENTA_SERVICIO_DUPLICADA,
+  MSG_DOMICILIO_CON_PAGOS,
+  MSG_DOMICILIO_DUPLICADO, MSG_DOMICILIO_NO_ENCONTRADO,
+  MSG_SOLO_CUENTAS_SERVICIO,
+} from './messages'
 import { getDomicilioConcepto } from './queries'
-import { domicilioSchema, type DomicilioInput } from './schemas'
+import {
+  cuentaServicioSchema,
+  domicilioSchema,
+  perfilServicioSchema,
+  type CuentaServicioInput,
+  type DomicilioInput,
+} from './schemas'
+import { todayISO } from '@/lib/dates'
 
 /*
  * Lógica de escritura compartida por las acciones del fraccionamiento (`./actions`) y las de la
@@ -116,6 +128,58 @@ export async function crearDomicilioEn(
 }
 
 /**
+ * Cuenta de servicio: un domicilio marcado `es_servicio` con el perfil de acceso de su panel, sin
+ * tipo de cuota (no entra en cobranza). El nombre va en `direccion`; el alta es hoy.
+ */
+export async function crearCuentaServicioEn(
+  fraccionamientoId: Fraccionamiento,
+  createdBy: string,
+  input: CuentaServicioInput,
+): Promise<ActionResult<{ id: number }>> {
+  const parsed = cuentaServicioSchema.safeParse(input)
+  if (!parsed.success) return fail(parsed.error.issues[0].message)
+  const { nombre, perfilId, perfilNombre } = parsed.data
+
+  const supabase = await createClient()
+  const { data: existentes, error: dupError } =
+    fraccionamientoId === null
+      ? await supabase.from('domicilios_info').select('id').eq('direccion', nombre).limit(1)
+      : await supabase
+          .from('domicilios')
+          .select('id')
+          .eq('direccion', nombre)
+          .eq('fraccionamiento_id', fraccionamientoId)
+          .limit(1)
+  if (dupError) throw new Error(dupError.message)
+  if (existentes && existentes.length > 0) return fail(MSG_CUENTA_SERVICIO_DUPLICADA)
+
+  const fila: TablesInsert<'domicilios'> = {
+    direccion: nombre,
+    fecha_alta: todayISO(),
+    es_servicio: true,
+    perfil_servicio_id: perfilId,
+    perfil_servicio_nombre: perfilNombre,
+    created_by: createdBy,
+  }
+  if (fraccionamientoId !== null) fila.fraccionamiento_id = fraccionamientoId
+  const { data: creado, error } = await supabase.from('domicilios').insert(fila).select('id').single()
+  if (error) throw new Error(error.message)
+
+  const inst = await instalacionDe(supabase, fraccionamientoId)
+  if (inst) {
+    const base = { fraccionamientoId: inst.fid, domicilioId: creado.id, entidad: 'domicilio' } as const
+    await encolar(supabase, [
+      { ...base, entidadId: creado.id, operacion: 'crear', carga: cargaTitular(nombre, null) },
+      { ...base, entidadId: null, operacion: 'asignar' },
+    ])
+    dispararSincronizacion(inst.fid)
+  }
+
+  revalidar(fraccionamientoId)
+  return ok({ id: creado.id })
+}
+
+/**
  * Con `conceptoId` presente el fraccionamiento también asigna el tipo de cuota. La consola nunca lo
  * cambia (el super admin no puede actualizar `domicilio_concepto`): con un id se ignora.
  */
@@ -189,6 +253,57 @@ export async function actualizarDomicilioEn(
       { disparar: false },
     )
   }
+
+  if (fidSync !== null) dispararSincronizacion(fidSync)
+  revalidar(fraccionamientoId, id)
+  return ok(undefined)
+}
+
+/**
+ * Cambia el perfil de acceso de una cuenta de servicio. Si el perfil cambia, encola `reconciliar` y
+ * `asignar` antes de escribir, igual que el cambio de tipo de cuota de un domicilio (`actualizarDomicilioEn`):
+ * el trabajador lee `perfil_deseado` (que para la cuenta es `perfil_servicio_id`) al procesar. Los medios no
+ * dependen del perfil (salen del catálogo del fraccionamiento), así que no hay números que registrar.
+ */
+export async function cambiarPerfilServicioEn(
+  fraccionamientoId: Fraccionamiento,
+  id: number,
+  perfilId: string,
+  perfilNombre: string,
+): Promise<ActionResult> {
+  const parsed = perfilServicioSchema.safeParse({ perfilId, perfilNombre })
+  if (!parsed.success) return fail(parsed.error.issues[0].message)
+
+  const supabase = await createClient()
+  let lectura = supabase.from('domicilios').select('es_servicio, perfil_servicio_id').eq('id', id)
+  if (fraccionamientoId !== null) lectura = lectura.eq('fraccionamiento_id', fraccionamientoId)
+  const { data: actual, error: errActual } = await lectura.maybeSingle()
+  if (errActual) throw new Error(errActual.message)
+  if (!actual) return fail(MSG_DOMICILIO_NO_ENCONTRADO)
+  if (!actual.es_servicio) return fail(MSG_SOLO_CUENTAS_SERVICIO)
+
+  let fidSync: number | null = null
+  if (actual.perfil_servicio_id !== parsed.data.perfilId) {
+    const inst = await instalacionDe(supabase, fraccionamientoId)
+    if (inst) {
+      const base = { fraccionamientoId: inst.fid, domicilioId: id, entidad: 'domicilio' } as const
+      await encolar(supabase, [
+        { ...base, entidadId: null, operacion: 'reconciliar' },
+        { ...base, entidadId: null, operacion: 'asignar' },
+      ])
+      fidSync = inst.fid
+    }
+  }
+
+  let escritura = supabase
+    .from('domicilios')
+    .update({ perfil_servicio_id: parsed.data.perfilId, perfil_servicio_nombre: parsed.data.perfilNombre })
+    .eq('id', id)
+    .eq('es_servicio', true)
+  if (fraccionamientoId !== null) escritura = escritura.eq('fraccionamiento_id', fraccionamientoId)
+  const { data, error } = await escritura.select('id')
+  if (error) throw new Error(error.message)
+  if ((data ?? []).length === 0) return fail(MSG_DOMICILIO_NO_ENCONTRADO)
 
   if (fidSync !== null) dispararSincronizacion(fidSync)
   revalidar(fraccionamientoId, id)

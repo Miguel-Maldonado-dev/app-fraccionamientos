@@ -1,19 +1,48 @@
 'use server'
 
 import { fail, ok, type ActionResult } from '@/lib/action-result'
-import { runAction } from '@/lib/auth/run-action'
+import { runAction, runSuperAdminAction } from '@/lib/auth/run-action'
 import { createClient } from '@/lib/supabase/server'
 import { instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
 import { revalidar } from '@/features/accesos/revalidar'
 import { ROLES } from '@/lib/constants'
 import { MSG_ACCESO_YA_EN_ESTADO } from './messages'
-import { actualizarDomicilioEn, crearDomicilioEn, eliminarDomicilioEn } from './mutaciones'
+import {
+  actualizarDomicilioEn,
+  cambiarPerfilServicioEn,
+  crearCuentaServicioEn,
+  crearDomicilioEn,
+  eliminarDomicilioEn,
+} from './mutaciones'
 import { getResumenEliminar, type ResumenEliminar } from './queries'
-import type { DomicilioInput } from './schemas'
+import type { CuentaServicioInput, DomicilioInput } from './schemas'
 
 export async function crearDomicilio(input: DomicilioInput): Promise<ActionResult<{ id: number }>> {
   return runAction([ROLES.ADMINISTRADOR], (user) => crearDomicilioEn(null, user.id, input))
+}
+
+/**
+ * Crea una cuenta de servicio. Sin `fraccionamientoId` la crea el administrador en su fraccionamiento;
+ * con él, el super admin en ese fraccionamiento (la consola lo liga con `bind`).
+ */
+export async function crearCuentaServicio(
+  input: CuentaServicioInput,
+  fraccionamientoId?: number,
+): Promise<ActionResult<{ id: number }>> {
+  if (fraccionamientoId !== undefined) {
+    return runSuperAdminAction((admin) => crearCuentaServicioEn(fraccionamientoId, admin.id, input))
+  }
+  return runAction([ROLES.ADMINISTRADOR], (user) => crearCuentaServicioEn(null, user.id, input))
+}
+
+/** Cambia el perfil de acceso de una cuenta de servicio de su fraccionamiento. Solo administrador. */
+export async function cambiarPerfilServicio(
+  domicilioId: number,
+  perfilId: string,
+  perfilNombre: string,
+): Promise<ActionResult> {
+  return runAction([ROLES.ADMINISTRADOR], () => cambiarPerfilServicioEn(null, domicilioId, perfilId, perfilNombre))
 }
 
 export async function actualizarDomicilio(id: number, input: DomicilioInput): Promise<ActionResult> {

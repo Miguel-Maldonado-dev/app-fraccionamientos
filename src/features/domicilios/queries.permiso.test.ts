@@ -49,4 +49,48 @@ describe('getPermisoDomicilio', () => {
     expect(await getPermisoDomicilio(sb, 5)).toBeNull()
     expect(rpc).not.toHaveBeenCalled()
   })
+
+  it('cuenta de servicio: nombra el perfil de servicio sin leer el tipo de cuota', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: 'p-serv', error: null })
+    const dc = fakeQuery({ data: null })
+    const sb = fakeSupabase(
+      {
+        domicilios: fakeQuery({
+          data: {
+            perfil_asignado_id: 'p-serv',
+            fraccionamiento_id: 7,
+            es_servicio: true,
+            perfil_servicio_id: 'p-serv',
+            perfil_servicio_nombre: 'Servicios',
+          },
+        }),
+        fraccionamientos: fakeQuery({ data: { instalacion_id: 'inst-1' } }),
+        domicilio_concepto: dc,
+        concepto_pago_acceso: fakeQuery({ data: ACCESO }),
+      },
+      { rpc },
+    )
+    expect(await getPermisoDomicilio(sb as never, 5)).toEqual({ nombre: 'Servicios', pendiente: false })
+  })
+
+  it('cuenta de servicio con otro perfil asignado (cambio pendiente): sin nombre y pendiente', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: 'p-nuevo', error: null })
+    const sb = fakeSupabase(
+      {
+        domicilios: fakeQuery({
+          data: {
+            perfil_asignado_id: 'p-viejo',
+            fraccionamiento_id: 7,
+            es_servicio: true,
+            perfil_servicio_id: 'p-nuevo',
+            perfil_servicio_nombre: 'Nuevo',
+          },
+        }),
+        fraccionamientos: fakeQuery({ data: { instalacion_id: 'inst-1' } }),
+        domicilio_concepto: fakeQuery({ data: null }),
+      },
+      { rpc },
+    )
+    expect(await getPermisoDomicilio(sb as never, 5)).toEqual({ nombre: null, pendiente: true })
+  })
 })

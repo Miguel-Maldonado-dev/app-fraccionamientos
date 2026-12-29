@@ -62,6 +62,7 @@ vi.mock('@/features/domicilios/queries', () => ({
 }))
 vi.mock('@/features/fraccionamientos/operacion-actions', () => ({
   crearDomicilioEnFraccionamiento: vi.fn(),
+  crearCuentaServicioEnFraccionamiento: vi.fn(),
   eliminarDomicilioEnFraccionamiento: vi.fn(),
   resumenEliminarDomicilioEnFraccionamiento: vi.fn(),
 }))
@@ -260,6 +261,20 @@ describe('detalle de fraccionamiento', () => {
     expect(encontrados).toHaveLength(1)
     expect(Object.values(encontrados[0]).filter((v) => typeof v === 'function')).toEqual([])
     expect(encontrados[0].hrefBase).toBe('/admin/fraccionamientos/5/domicilios')
+  })
+
+  it('Crear cuenta de servicio: sin panel queda deshabilitado con el motivo; con perfiles se habilita', async () => {
+    render(await FraccionamientoPage(props('5')))
+    expect(screen.getByRole('button', { name: /Crear cuenta de servicio/ })).toBeDisabled()
+    expect(screen.getByText('Configura el panel de acceso para crear cuentas de servicio')).toBeInTheDocument()
+  })
+
+  it('Crear cuenta de servicio con instalación y perfiles: habilitado', async () => {
+    getFraccionamiento.mockResolvedValue({ ...fracc, instalacionId: 'i-1', instalacionNombre: 'Norte' })
+    listarPerfilesDe.mockResolvedValue([{ id: 'p1', nombre: 'Servicios' }])
+    render(await FraccionamientoPage(props('5')))
+    expect(listarPerfilesDe).toHaveBeenCalledWith('i-1')
+    expect(screen.getByRole('button', { name: /Crear cuenta de servicio/ })).toBeEnabled()
   })
 
   it('sin tipos de cuota: botón deshabilitado y aviso', async () => {

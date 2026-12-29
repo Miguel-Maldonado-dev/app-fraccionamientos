@@ -37,6 +37,8 @@ export type Snapshot = {
   tarjetasPorDomicilio: Map<number, number>
   /** topes por domicilio del fraccionamiento */
   limites: LimitesDomicilio
+  /** domicilios que ocupan lugar del tope (sin cuentas de servicio); ausente ⇒ `direcciones.size` */
+  domiciliosOcupados?: number
   /** tope de domicilios del fraccionamiento; ausente ⇒ sin tope en la validación (la base lo exige igual) */
   maxDomicilios?: number
 }

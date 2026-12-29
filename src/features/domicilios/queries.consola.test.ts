@@ -6,6 +6,7 @@ type Call = { table: string; select?: string; eq: [string, unknown][] }
 /** Cliente falso: registra tabla, select y filtros y responde con `data[tabla]`. */
 function fake(data: Record<string, unknown>) {
   const calls: Call[] = []
+  const rpcs: [string, unknown][] = []
   const client = {
     from(table: string) {
       const call: Call = { table, eq: [] }
@@ -27,8 +28,12 @@ function fake(data: Record<string, unknown>) {
       }
       return q
     },
+    rpc: (nombre: string, args: unknown) => {
+      rpcs.push([nombre, args])
+      return Promise.resolve({ data: data.medios_domicilio ?? [], error: null })
+    },
   }
-  return { client: client as never, calls }
+  return { client: client as never, calls, rpcs }
 }
 
 describe('consultas de la consola', () => {
@@ -59,8 +64,29 @@ describe('consultas de la consola', () => {
     expect(calls.map((c) => c.table)).not.toContain('domicilios_info')
   })
 
-  it('getDomicilioConsola devuelve el fraccionamiento del domicilio y nunca estatus', async () => {
+  it('listDomiciliosConsola: el acceso de una cuenta de servicio sale de su perfil de servicio', async () => {
     const { client, calls } = fake({
+      domicilios: [
+        { id: 1, direccion: 'BASURA', es_servicio: true, perfil_servicio_id: 'p-serv', perfil_asignado_id: 'p-serv', acceso_forzado: null, perfil_servicio_nombre: 'Servicios' },
+        { id: 2, direccion: 'GAS', es_servicio: true, perfil_servicio_id: 'p-serv', perfil_asignado_id: null, acceso_forzado: null, perfil_servicio_nombre: 'Servicios' },
+        { id: 3, direccion: 'PERSONAL', es_servicio: true, perfil_servicio_id: 'p-serv', perfil_asignado_id: 'p-serv', acceso_forzado: 'inactivo', perfil_servicio_nombre: 'Servicios' },
+        { id: 4, direccion: 'A 1', es_servicio: false, perfil_servicio_id: null, perfil_asignado_id: 'p-corr', acceso_forzado: null, perfil_servicio_nombre: null },
+      ],
+      domicilio_concepto: [{ domicilio_id: 4, concepto_id: 7 }],
+      concepto_pago_acceso: [{ concepto_pago_id: 7, perfil_corriente_id: 'p-corr', perfil_moroso_id: 'p-mor' }],
+    })
+    const rows = await listDomiciliosConsola(client, 5)
+    expect(rows.map((r) => [r.direccion, r.acceso])).toEqual([
+      ['BASURA', 'Activo'],
+      ['GAS', 'Sin sincronizar'],
+      ['PERSONAL', 'Inactivo'],
+      ['A 1', 'Activo'],
+    ])
+    expect(calls.find((c) => c.table === 'domicilios')!.select).toContain('perfil_servicio_id')
+  })
+
+  it('getDomicilioConsola devuelve el fraccionamiento del domicilio y nunca estatus', async () => {
+    const { client, calls, rpcs } = fake({
       domicilios: {
         id: 3,
         direccion: 'B 2',
@@ -70,7 +96,7 @@ describe('consultas de la consola', () => {
       },
       domicilio_concepto: { concepto_id: 4 },
       conceptos_pago: { nombre: 'Completa' },
-      concepto_pago_acceso: { medios: ['telefono'] },
+      medios_domicilio: ['telefono'],
     })
     const d = await getDomicilioConsola(client, 3)
     expect(d).toMatchObject({
@@ -82,6 +108,16 @@ describe('consultas de la consola', () => {
       estatus: null,
     })
     expect(calls.map((c) => c.table)).not.toContain('domicilios_info')
+    expect(rpcs).toEqual([['medios_domicilio', { p_domicilio_id: 3 }]])
+    expect(calls.map((c) => c.table)).not.toContain('concepto_pago_acceso')
+  })
+
+  it('getDomicilioConsola de una cuenta de servicio (sin tipo de cuota) trae los medios del rpc', async () => {
+    const { client } = fake({
+      domicilios: { id: 4, direccion: 'Basura', fecha_alta: '2026-01-01', observaciones: null, fraccionamiento_id: 9, es_servicio: true, perfil_servicio_nombre: 'Perfil S' },
+      medios_domicilio: ['tarjeta', 'qr'],
+    })
+    expect(await getDomicilioConsola(client, 4)).toMatchObject({ id_concepto: null, tipo_cuota: null, medios: ['tarjeta', 'qr'], es_servicio: true, perfil_servicio_nombre: 'Perfil S' })
   })
 
   it('getDomicilioConsola devuelve null si no existe', async () => {

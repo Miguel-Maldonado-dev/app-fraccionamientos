@@ -26,6 +26,8 @@ describe('listMetricasFraccionamientos', () => {
     const rows = await listMetricasFraccionamientos(sb)
     expect(callsOf(q, 'select')[0].args).toEqual([SELECT])
     expect(callsOf(q, 'eq')[0].args).toEqual(['usuarios_activos.activo', true])
+    // Las cuentas de servicio no cuentan como domicilios.
+    expect(callsOf(q, 'eq')[1].args).toEqual(['domicilios.es_servicio', false])
     expect(callsOf(q, 'order')[0].args[0]).toBe('nombre')
     expect(rows).toEqual([
       { id: 1, nombre: 'Lago', activo: true, domicilios: 10, residentes: 20, usuariosActivos: 2, tarjetas: 5, controles: 7 },

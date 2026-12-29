@@ -9,8 +9,16 @@ export type Operacion = { tabla: string; tipo: 'update' | 'insert' | 'delete'; v
  * `update`, `delete`, `eq`, `neq`, `in`, `is`, `gte`, `lte`, `order`, `limit`, `maybeSingle` y `single`.
  * `select` ignora las columnas y devuelve filas completas. Registra cada escritura en `ops`.
  */
-export function fakeDb(tablas: Record<string, Fila[]>, rpc: Mock = vi.fn(async () => ({ data: null, error: null }))) {
+export function fakeDb(tablas: Record<string, Fila[]>, rpcExterno: Mock = vi.fn(async () => ({ data: null, error: null }))) {
   const ops: Operacion[] = []
+  // `medios_domicilio` se deriva de las tablas (tipo de cuota → medios) sin pasar por el mock del llamador,
+  // para que sus conteos de rpc no cambien; el resto de rpc va al mock.
+  const rpc = vi.fn(async (nombre: string, args?: Record<string, unknown>) => {
+    if (nombre !== 'medios_domicilio') return rpcExterno(nombre, args)
+    const dc = tablas.domicilio_concepto?.find((f) => f.domicilio_id === args?.p_domicilio_id)
+    const acc = dc ? tablas.concepto_pago_acceso?.find((f) => f.concepto_pago_id === dc.concepto_id) : undefined
+    return { data: (acc?.medios as string[] | undefined) ?? [], error: null }
+  }) as unknown as Mock
 
   function from(tabla: string) {
     tablas[tabla] ??= []
@@ -70,5 +78,5 @@ export function fakeDb(tablas: Record<string, Fila[]>, rpc: Mock = vi.fn(async (
     return builder
   }
 
-  return { client: { from: vi.fn(from), rpc }, tablas, ops }
+  return { client: { from: vi.fn(from), rpc }, tablas, ops, rpcExterno }
 }

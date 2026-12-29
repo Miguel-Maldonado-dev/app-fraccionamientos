@@ -12,8 +12,19 @@ import type { TarjetaInput } from '@/features/accesos/schemas'
 import { actualizarControlEn, crearControlEn, eliminarControlEn } from '@/features/controles/mutaciones'
 import type { ControlInput } from '@/features/controles/schemas'
 import { fijarPinEn, generarPinEn, quitarPinEn } from '@/features/pin/mutaciones'
-import { actualizarDomicilioEn, crearDomicilioEn, eliminarDomicilioEn } from '@/features/domicilios/mutaciones'
-import { domicilioDatosSchema, type DomicilioDatosInput, type DomicilioInput } from '@/features/domicilios/schemas'
+import {
+  actualizarDomicilioEn,
+  cambiarPerfilServicioEn,
+  crearCuentaServicioEn,
+  crearDomicilioEn,
+  eliminarDomicilioEn,
+} from '@/features/domicilios/mutaciones'
+import {
+  domicilioDatosSchema,
+  type CuentaServicioInput,
+  type DomicilioDatosInput,
+  type DomicilioInput,
+} from '@/features/domicilios/schemas'
 import {
   actualizarResidenteEn,
   crearResidenteEn,
@@ -35,6 +46,24 @@ export async function crearDomicilioEnFraccionamiento(
   input: DomicilioInput,
 ): Promise<ActionResult<{ id: number }>> {
   return runSuperAdminAction((admin) => crearDomicilioEn(fraccionamientoId, admin.id, input))
+}
+
+/** Cuenta de servicio en el fraccionamiento indicado (ligable con `bind` desde la consola). */
+export async function crearCuentaServicioEnFraccionamiento(
+  fraccionamientoId: number,
+  input: CuentaServicioInput,
+): Promise<ActionResult<{ id: number }>> {
+  return runSuperAdminAction((admin) => crearCuentaServicioEn(fraccionamientoId, admin.id, input))
+}
+
+/** Perfil de acceso de una cuenta de servicio del fraccionamiento indicado (ligable con `bind`). */
+export async function cambiarPerfilServicioEnFraccionamiento(
+  fraccionamientoId: number,
+  domicilioId: number,
+  perfilId: string,
+  perfilNombre: string,
+): Promise<ActionResult> {
+  return runSuperAdminAction(() => cambiarPerfilServicioEn(fraccionamientoId, domicilioId, perfilId, perfilNombre))
 }
 
 /** Solo dirección, fecha de alta y observaciones: el tipo de cuota no se cambia desde la consola. */

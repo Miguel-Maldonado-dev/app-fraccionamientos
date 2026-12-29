@@ -73,7 +73,10 @@ vi.mock('@/features/fraccionamientos/operacion-actions', () => ({
   generarPinDomicilioEnFraccionamiento: vi.fn(),
   quitarPinDomicilioEnFraccionamiento: vi.fn(),
   eliminarDomicilioEnFraccionamiento: vi.fn(),
+  cambiarPerfilServicioEnFraccionamiento: vi.fn(),
 }))
+const listarPerfilesDe = vi.fn()
+vi.mock('@/features/catalogos/access-core', () => ({ listarPerfilesDe: (...a: unknown[]) => listarPerfilesDe(...a) }))
 vi.mock('next/navigation', () => ({
   notFound: () => notFound(),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -108,6 +111,7 @@ describe('detalle de domicilio en la consola', () => {
     getPinDomicilio.mockReset().mockResolvedValue(null)
     domicilioSincronizado.mockReset().mockResolvedValue(false)
     notFound.mockClear()
+    listarPerfilesDe.mockReset().mockResolvedValue([{ id: 'p1', nombre: 'Servicios' }])
   })
 
   it('exige super admin (un tesorero recibe notFound) antes de leer', async () => {
@@ -196,5 +200,30 @@ describe('detalle de domicilio en la consola', () => {
     expect(screen.getByText('Portón')).toBeInTheDocument()
     expect(screen.getByText('4821')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Generar' })).toBeEnabled()
+  })
+
+  it('cuenta de servicio: etiqueta, perfil y "Cambiar perfil" con los perfiles de la instalación', async () => {
+    getFraccionamiento.mockResolvedValue({ id: 5, nombre: 'Los Pinos', instalacionId: 'inst-1' })
+    getDomicilioConsola.mockResolvedValue({
+      ...domicilio,
+      direccion: 'BASURA',
+      id_concepto: null,
+      tipo_cuota: null,
+      es_servicio: true,
+      perfil_servicio_nombre: 'Servicios',
+    })
+    render(await DomicilioConsolaPage(props('5', '8')))
+    expect(listarPerfilesDe).toHaveBeenCalledWith('inst-1')
+    expect(screen.getByText('Servicio')).toBeInTheDocument()
+    expect(screen.getByText('Perfil de acceso')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Cambiar perfil/ })).toBeEnabled()
+    expect(screen.queryByText('Tipo de cuota mensual')).not.toBeInTheDocument()
+    expect(screen.getByText('Residentes')).toBeInTheDocument()
+  })
+
+  it('un domicilio normal no consulta perfiles ni ofrece cambiar perfil', async () => {
+    render(await DomicilioConsolaPage(props('5', '8')))
+    expect(listarPerfilesDe).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Cambiar perfil/ })).not.toBeInTheDocument()
   })
 })

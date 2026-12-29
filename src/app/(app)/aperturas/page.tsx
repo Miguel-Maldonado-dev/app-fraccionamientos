@@ -38,7 +38,12 @@ export default async function AperturasPage() {
       {configurado ? (
         <AperturasCaseta
           salidas={salidas}
-          domicilios={domicilios.map((d) => ({ id: d.domicilioId, direccion: d.direccion, residente: d.residentePrincipal }))}
+          domicilios={domicilios.map((d) => ({
+            id: d.domicilioId,
+            direccion: d.direccion,
+            residente: d.residentePrincipal,
+            esServicio: d.esServicio,
+          }))}
           abrir={abrirDesdeCaseta}
           buscarDomicilios={buscarDomiciliosApertura}
         />

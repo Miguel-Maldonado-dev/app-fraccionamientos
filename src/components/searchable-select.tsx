@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ChevronsUpDown, X } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -23,7 +24,8 @@ export function SearchableSelect({
   'aria-labelledby': ariaLabelledby,
   onSearch,
 }: {
-  options: { value: string; label: string }[]
+  /** `badge`: etiqueta opcional junto al texto (p. ej. "Servicio"); no participa en la búsqueda. */
+  options: { value: string; label: string; badge?: string }[]
   value: string | null
   onChange: (v: string | null) => void
   placeholder: string
@@ -51,8 +53,11 @@ export function SearchableSelect({
             disabled={disabled}
             className="h-10 w-full flex-1 justify-between font-normal"
           >
-            <span className={selected ? 'truncate' : 'truncate text-muted-foreground'}>
-              {selected?.label ?? placeholder}
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className={selected ? 'truncate' : 'truncate text-muted-foreground'}>
+                {selected?.label ?? placeholder}
+              </span>
+              {selected?.badge ? <Badge variant="primary">{selected.badge}</Badge> : null}
             </span>
             <ChevronsUpDown className="opacity-50" />
           </Button>
@@ -88,6 +93,7 @@ export function SearchableSelect({
                   }}
                 >
                   {o.label}
+                  {o.badge ? <Badge variant="primary">{o.badge}</Badge> : null}
                 </CommandItem>
               ))}
             </CommandList>

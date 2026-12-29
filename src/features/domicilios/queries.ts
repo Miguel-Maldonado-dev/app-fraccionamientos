@@ -5,16 +5,22 @@ import { leerTodo } from '@/lib/supabase/leer-todo'
 import { paginar, type Pagina } from '@/lib/supabase/paginar'
 import type { Tables, Views } from '@/lib/supabase/types'
 import { accesoAplicado } from './acceso-aplicado'
+import { CUENTAS_SERVICIO, SIN_TIPO_CUOTA } from './components/domicilios-filters'
+import { mediosDeDomicilio } from './medios-domicilio'
 
 export type DomicilioInfo = Views<'domicilios_info'>
 
-/** Filtros de la vista de gestión; `tipoCuota = '__sin_tipo__'` = sin tipo, `acceso = 'manual'` = ajuste manual. */
+/**
+ * Filtros de la vista de gestión; `tipoCuota = '__sin_tipo__'` = sin tipo (sin cuentas de servicio),
+ * `tipoCuota = '__servicio__'` = solo cuentas de servicio, `acceso = 'manual'` = ajuste manual.
+ */
 export type FiltrosDomicilios = { q: string; estatus: string | null; tipoCuota: string | null; acceso: string | null }
 
 const argsDomicilios = (f: FiltrosDomicilios) => ({
   p_q: f.q || undefined,
   p_estatus: f.estatus ?? undefined,
-  p_tipo_cuota: f.tipoCuota ?? undefined,
+  // `buscar_domicilios` no filtra por cuenta de servicio: se filtra sobre su resultado (`es_servicio`).
+  p_tipo_cuota: f.tipoCuota === CUENTAS_SERVICIO ? undefined : (f.tipoCuota ?? undefined),
   p_acceso: f.acceso ?? undefined,
 })
 
@@ -25,15 +31,14 @@ export async function listDomiciliosPagina(
   pagina: number,
 ): Promise<Pagina<DomicilioInfo>> {
   try {
-    return await paginar(
-      (a, b) =>
-        supabase
-          .rpc('buscar_domicilios', argsDomicilios(filtros), { count: 'exact' })
-          // `orden`: row_number por dirección natural (collation natural_es) e id, calculado en la RPC.
-          .order('orden', { ascending: true })
-          .range(a, b),
-      pagina,
-    )
+    return await paginar((a, b) => {
+      let q = supabase.rpc('buscar_domicilios', argsDomicilios(filtros), { count: 'exact' })
+      // Una cuenta de servicio no tiene tipo de cuota, pero no es un domicilio "Sin asignar".
+      if (filtros.tipoCuota === CUENTAS_SERVICIO) q = q.eq('es_servicio', true)
+      else if (filtros.tipoCuota === SIN_TIPO_CUOTA) q = q.eq('es_servicio', false)
+      // `orden`: row_number por dirección natural (collation natural_es) e id, calculado en la RPC.
+      return q.order('orden', { ascending: true }).range(a, b)
+    }, pagina)
   } catch (e) {
     throw new Error(`No se pudieron leer los domicilios: ${(e as Error).message}`)
   }
@@ -41,11 +46,13 @@ export async function listDomiciliosPagina(
 
 export type ResumenDomicilios = { total: number; alCorriente: number; morosos: number }
 
-/** Conteos de todas las páginas con los mismos filtros. */
+/** Conteos de todas las páginas con los mismos filtros (`resumen_domicilios` excluye las cuentas de servicio). */
 export async function resumenDomicilios(
   supabase: SupabaseClient<Database>,
   filtros: FiltrosDomicilios,
 ): Promise<ResumenDomicilios> {
+  // Solo cuentas de servicio: no son unidades, no hay nada que contar.
+  if (filtros.tipoCuota === CUENTAS_SERVICIO) return { total: 0, alCorriente: 0, morosos: 0 }
   const { data, error } = await supabase.rpc('resumen_domicilios', argsDomicilios(filtros))
   if (error) throw new Error(`No se pudo leer el resumen de domicilios: ${error.message}`)
   const r = data?.[0]
@@ -124,7 +131,9 @@ export async function listDomiciliosConsola(
     leerTodo((a, b) =>
       supabase
         .from('domicilios')
-        .select('id, direccion, fecha_alta, observaciones, perfil_asignado_id, acceso_forzado')
+        .select(
+          'id, direccion, fecha_alta, observaciones, perfil_asignado_id, acceso_forzado, es_servicio, perfil_servicio_id, perfil_servicio_nombre',
+        )
         .eq('fraccionamiento_id', fraccionamientoId)
         .order('direccion', { ascending: true })
         .order('id')
@@ -175,8 +184,15 @@ export async function listDomiciliosConsola(
     tipo_cuota: nombreConcepto.get(conceptoDe.get(d.id) ?? -1) ?? null,
     medios: null,
     estatus: null,
-    acceso: accesoAplicado(d.perfil_asignado_id, perfilesDe.get(conceptoDe.get(d.id) ?? -1)),
+    acceso: d.es_servicio
+      ? // Misma regla que `domicilios_info.acceso` para cuentas de servicio.
+        d.acceso_forzado === 'inactivo'
+        ? 'Inactivo'
+        : accesoAplicado(d.perfil_asignado_id, { corriente: d.perfil_servicio_id, moroso: null })
+      : accesoAplicado(d.perfil_asignado_id, perfilesDe.get(conceptoDe.get(d.id) ?? -1)),
     acceso_manual: d.acceso_forzado !== null,
+    es_servicio: d.es_servicio,
+    perfil_servicio_nombre: d.perfil_servicio_nombre,
   }))
 }
 
@@ -189,7 +205,7 @@ export async function getDomicilioConsola(
 ): Promise<DomicilioConsola | null> {
   const { data: d, error } = await supabase
     .from('domicilios')
-    .select('id, direccion, fecha_alta, observaciones, fraccionamiento_id')
+    .select('id, direccion, fecha_alta, observaciones, fraccionamiento_id, es_servicio, perfil_servicio_nombre')
     .eq('id', id)
     .maybeSingle()
   if (error) throw new Error(`No se pudo leer el domicilio: ${error.message}`)
@@ -217,22 +233,12 @@ export async function getDomicilioConsola(
 
   const conceptoId = dc.data?.concepto_id ?? null
   let tipoCuota: string | null = null
-  // Igual que `domicilios_info`: sin concepto (o sin fila de accesos) no hay medios.
-  let medios: MedioAcceso[] = []
+  // Igual que `domicilios_info`: los medios salen de `medios_domicilio` (tipo de cuota o cuenta de servicio).
+  const medios: MedioAcceso[] = await mediosDeDomicilio(supabase, id)
   if (conceptoId !== null) {
-    const [cp, acc] = await Promise.all([
-      supabase.from('conceptos_pago').select('nombre').eq('fraccionamiento_id', fid).eq('id', conceptoId).maybeSingle(),
-      supabase
-        .from('concepto_pago_acceso')
-        .select('medios')
-        .eq('fraccionamiento_id', fid)
-        .eq('concepto_pago_id', conceptoId)
-        .maybeSingle(),
-    ])
+    const cp = await supabase.from('conceptos_pago').select('nombre').eq('fraccionamiento_id', fid).eq('id', conceptoId).maybeSingle()
     if (cp.error) throw new Error(`No se pudo leer el tipo de cuota: ${cp.error.message}`)
-    if (acc.error) throw new Error(`No se pudo leer el acceso del concepto: ${acc.error.message}`)
     tipoCuota = cp.data?.nombre ?? null
-    medios = acc.data?.medios ?? []
   }
 
   return {
@@ -248,6 +254,8 @@ export async function getDomicilioConsola(
     // El detalle muestra el permiso con su propia consulta; la tabla no usa este registro.
     acceso: null,
     acceso_manual: false,
+    es_servicio: d.es_servicio,
+    perfil_servicio_nombre: d.perfil_servicio_nombre,
     fraccionamientoId: fid,
   }
 }
@@ -257,7 +265,8 @@ export type PermisoDomicilio = { nombre: string | null; pendiente: boolean }
 
 /**
  * `null` si el fraccionamiento no tiene instalación de access-core. El nombre sale de los perfiles del
- * tipo de cuota (`perfil_corriente_*` / `perfil_moroso_*`) que coinciden con `perfil_asignado_id`.
+ * tipo de cuota (`perfil_corriente_*` / `perfil_moroso_*`) que coinciden con `perfil_asignado_id`; en una
+ * cuenta de servicio, de su `perfil_servicio_*`.
  * Solo para el fraccionamiento: el nombre del permiso (y `perfil_deseado`) revela el estado de pago,
  * así que la consola del super admin nunca lo muestra.
  */
@@ -267,7 +276,7 @@ export async function getPermisoDomicilio(
 ): Promise<PermisoDomicilio | null> {
   const { data: dom, error } = await supabase
     .from('domicilios')
-    .select('perfil_asignado_id, fraccionamiento_id')
+    .select('perfil_asignado_id, fraccionamiento_id, es_servicio, perfil_servicio_id, perfil_servicio_nombre')
     .eq('id', domicilioId)
     .maybeSingle()
   if (error) throw new Error(`No se pudo leer el domicilio: ${error.message}`)
@@ -275,7 +284,9 @@ export async function getPermisoDomicilio(
 
   const [fracc, dc] = await Promise.all([
     supabase.from('fraccionamientos').select('instalacion_id').eq('id', dom.fraccionamiento_id).maybeSingle(),
-    supabase.from('domicilio_concepto').select('concepto_id').eq('domicilio_id', domicilioId).maybeSingle(),
+    dom.es_servicio
+      ? Promise.resolve({ data: null, error: null })
+      : supabase.from('domicilio_concepto').select('concepto_id').eq('domicilio_id', domicilioId).maybeSingle(),
   ])
   if (fracc.error) throw new Error(`No se pudo leer el fraccionamiento: ${fracc.error.message}`)
   if (!fracc.data?.instalacion_id) return null
@@ -283,7 +294,9 @@ export async function getPermisoDomicilio(
 
   const asignado = dom.perfil_asignado_id
   let nombre: string | null = null
-  if (dc.data && asignado) {
+  if (dom.es_servicio) {
+    if (asignado && asignado === dom.perfil_servicio_id) nombre = dom.perfil_servicio_nombre
+  } else if (dc.data && asignado) {
     const { data: acc, error: errAcc } = await supabase
       .from('concepto_pago_acceso')
       .select('perfil_corriente_id, perfil_corriente_nombre, perfil_moroso_id, perfil_moroso_nombre')
@@ -297,6 +310,27 @@ export async function getPermisoDomicilio(
   const { data: deseado, error: errDeseado } = await supabase.rpc('perfil_deseado', { p_domicilio_id: domicilioId })
   if (errDeseado) throw new Error(`No se pudo calcular el permiso del domicilio: ${errDeseado.message}`)
   return { nombre, pendiente: (deseado ?? null) !== (asignado ?? null) }
+}
+
+/** Instalación de access-core del fraccionamiento del domicilio (`null` si no tiene o no se ve el domicilio). */
+export async function getInstalacionDomicilio(
+  supabase: SupabaseClient<Database>,
+  domicilioId: number,
+): Promise<string | null> {
+  const { data: dom, error } = await supabase
+    .from('domicilios')
+    .select('fraccionamiento_id')
+    .eq('id', domicilioId)
+    .maybeSingle()
+  if (error) throw new Error(`No se pudo leer el domicilio: ${error.message}`)
+  if (!dom) return null
+  const { data, error: errFracc } = await supabase
+    .from('fraccionamientos')
+    .select('instalacion_id')
+    .eq('id', dom.fraccionamiento_id)
+    .maybeSingle()
+  if (errFracc) throw new Error(`No se pudo leer el fraccionamiento: ${errFracc.message}`)
+  return data?.instalacion_id ?? null
 }
 
 export type EstadoAccesoDomicilio = {

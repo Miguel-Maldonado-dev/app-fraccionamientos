@@ -17,6 +17,8 @@ const row: DomicilioInfo = {
   estatus: null,
   acceso: null,
   acceso_manual: false,
+  es_servicio: false,
+  perfil_servicio_nombre: null,
 }
 
 describe('DomiciliosView', () => {
@@ -61,5 +63,26 @@ describe('DomiciliosView', () => {
       'href',
       '/admin/fraccionamientos/5/domicilios/7',
     )
+  })
+
+  it('el total "N de M" de la consola no cuenta cuentas de servicio', () => {
+    render(
+      <DomiciliosView
+        rows={[row, { ...row, id: 8, direccion: 'BASURA', es_servicio: true, perfil_servicio_nombre: 'Servicios' }]}
+        mostrarEstatus={false}
+        maxDomicilios={1}
+      />,
+    )
+    expect(screen.getByText('1 de 1')).toBeInTheDocument()
+  })
+
+  it('ofrece el filtro "Cuentas de servicio" en el tipo de cuota', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event')
+    const user = userEvent.setup()
+    render(<DomiciliosView rows={[row, { ...row, id: 8, direccion: 'BASURA', es_servicio: true, perfil_servicio_nombre: 'Servicios' }]} />)
+    await user.click(screen.getByLabelText('Tipo de cuota'))
+    await user.click(await screen.findByRole('option', { name: 'Cuentas de servicio' }))
+    expect(screen.queryByRole('link', { name: 'LAGO UNO' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'BASURA' })).toBeInTheDocument()
   })
 })

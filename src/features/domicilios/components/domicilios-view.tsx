@@ -62,7 +62,8 @@ export function DomiciliosView({
   // Con tope (consola) se cuenta sobre todos los domicilios, no solo los filtrados.
   const total: MetricCardProps = {
     label: 'Total de unidades',
-    value: maxDomicilios === undefined ? String(m.total) : `${rows.length} de ${maxDomicilios}`,
+    // Las cuentas de servicio no cuentan para el tope (igual que en la base).
+    value: maxDomicilios === undefined ? String(m.total) : `${rows.filter((r) => !r.es_servicio).length} de ${maxDomicilios}`,
     icon: Building2,
     tone: 'primary',
   }

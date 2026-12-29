@@ -15,6 +15,8 @@ const domicilio = (over: Partial<DomicilioInfo> = {}): DomicilioInfo => ({
   estatus: 'Al corriente',
   acceso: null,
   acceso_manual: false,
+  es_servicio: false,
+  perfil_servicio_nombre: null,
   ...over,
 })
 
@@ -96,6 +98,39 @@ describe('DomicilioInfoCard', () => {
       render(<DomicilioInfoCard domicilio={domicilio()} sincronizacion={<span>Sincronizado</span>} />)
       expect(screen.getByText('Sincronizado')).toBeInTheDocument()
       expect(screen.queryByText(/Permiso/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('cuenta de servicio', () => {
+    const servicio = domicilio({
+      direccion: 'BASURA',
+      es_servicio: true,
+      perfil_servicio_nombre: 'Servicios',
+      tipo_cuota: null,
+      id_concepto: null,
+    })
+
+    it('muestra la etiqueta y el perfil, sin tipo de cuota ni estatus', () => {
+      render(<DomicilioInfoCard domicilio={servicio} />)
+      expect(screen.getByText('Servicio')).toBeInTheDocument()
+      expect(screen.getByText('Cuenta de servicio del fraccionamiento.')).toBeInTheDocument()
+      expect(screen.getByText('Perfil de acceso')).toBeInTheDocument()
+      expect(screen.getByText('Servicios')).toBeInTheDocument()
+      for (const t of ['Tipo de cuota mensual', 'Sin asignar', 'Estatus', 'Al corriente']) {
+        expect(screen.queryByText(t)).not.toBeInTheDocument()
+      }
+    })
+
+    it('muestra la acción para cambiar el perfil', () => {
+      render(<DomicilioInfoCard domicilio={servicio} accionPerfil={<button type="button">Cambiar perfil</button>} />)
+      expect(screen.getByRole('button', { name: 'Cambiar perfil' })).toBeInTheDocument()
+    })
+
+    it('un domicilio normal ignora accionPerfil y no lleva la etiqueta', () => {
+      render(<DomicilioInfoCard domicilio={domicilio()} accionPerfil={<button type="button">Cambiar perfil</button>} />)
+      expect(screen.queryByRole('button', { name: 'Cambiar perfil' })).not.toBeInTheDocument()
+      expect(screen.queryByText('Servicio')).not.toBeInTheDocument()
+      expect(screen.queryByText('Perfil de acceso')).not.toBeInTheDocument()
     })
   })
 })

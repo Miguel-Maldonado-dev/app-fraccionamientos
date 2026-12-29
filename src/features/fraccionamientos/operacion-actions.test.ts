@@ -13,7 +13,9 @@ import {
   actualizarDomicilioEnFraccionamiento,
   actualizarResidenteEnFraccionamiento,
   actualizarTarjetaEnFraccionamiento,
+  cambiarPerfilServicioEnFraccionamiento,
   crearControlEnFraccionamiento,
+  crearCuentaServicioEnFraccionamiento,
   crearDomicilioEnFraccionamiento,
   crearResidenteEnFraccionamiento,
   crearTarjetaEnFraccionamiento,
@@ -122,6 +124,48 @@ describe('crearDomicilioEnFraccionamiento', () => {
     expect(await crearDomicilioEnFraccionamiento(7, domicilio)).toEqual({ ok: false, error: MSG_DOMICILIO_DUPLICADO })
     expect(callsOf(creado, 'insert')).toHaveLength(0)
     expect(revalidatePath).not.toHaveBeenCalled()
+  })
+})
+
+describe('crearCuentaServicioEnFraccionamiento', () => {
+  const cuenta = { nombre: 'Gas', perfilId: '3f2b1c0e-8a4d-4c1b-9d5e-6a7b8c9d0e1f', perfilNombre: 'Servicios' }
+
+  test('inserta la cuenta de servicio con fraccionamiento_id y created_by del super admin', async () => {
+    const creado = fakeQuery({ data: { id: 41 } })
+    usar({ domicilios: [fakeQuery({ data: [] }), creado] })
+    expect(await crearCuentaServicioEnFraccionamiento(7, cuenta)).toEqual({ ok: true, data: { id: 41 } })
+    expect(callsOf(creado, 'insert')[0].args[0]).toMatchObject({
+      direccion: 'Gas',
+      es_servicio: true,
+      perfil_servicio_id: cuenta.perfilId,
+      perfil_servicio_nombre: 'Servicios',
+      fraccionamiento_id: 7,
+      created_by: 'u0',
+    })
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/fraccionamientos/7')
+  })
+
+  test('un administrador recibe MSG_NO_PERMISO', async () => {
+    vi.mocked(getTenantContext).mockResolvedValue(ADMIN)
+    expect(await crearCuentaServicioEnFraccionamiento(7, cuenta)).toEqual({ ok: false, error: MSG_NO_PERMISO })
+  })
+})
+
+describe('cambiarPerfilServicioEnFraccionamiento', () => {
+  const PERFIL = '3f2b1c0e-8a4d-4c1b-9d5e-6a7b8c9d0e1f'
+
+  test('el super admin cambia el perfil filtrando por el fraccionamiento', async () => {
+    const lectura = fakeQuery({ data: { es_servicio: true, perfil_servicio_id: null } })
+    const update = fakeQuery({ data: [{ id: 5 }] })
+    usar({ domicilios: [lectura, update] })
+    expect(await cambiarPerfilServicioEnFraccionamiento(7, 5, PERFIL, 'Servicios')).toEqual({ ok: true, data: undefined })
+    expect(eqs(update)).toContainEqual(['fraccionamiento_id', 7])
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/fraccionamientos/7/domicilios/5')
+  })
+
+  test('un administrador recibe MSG_NO_PERMISO', async () => {
+    vi.mocked(getTenantContext).mockResolvedValue(ADMIN)
+    expect(await cambiarPerfilServicioEnFraccionamiento(7, 5, PERFIL, 'Servicios')).toEqual({ ok: false, error: MSG_NO_PERMISO })
   })
 })
 

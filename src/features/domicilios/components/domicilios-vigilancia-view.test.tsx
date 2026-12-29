@@ -13,8 +13,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 const rows = [
-  { domicilioId: 1, direccion: 'Lago 1', residentePrincipal: 'Ana Pérez', telefonoMascara: '614 *** **67', tieneTelefono: true, accesoActivo: true },
-  { domicilioId: 2, direccion: 'Lago 2', residentePrincipal: null, telefonoMascara: null, tieneTelefono: false, accesoActivo: false },
+  { domicilioId: 1, direccion: 'Lago 1', residentePrincipal: 'Ana Pérez', telefonoMascara: '614 *** **67', tieneTelefono: true, accesoActivo: true, esServicio: false },
+  { domicilioId: 2, direccion: 'Lago 2', residentePrincipal: null, telefonoMascara: null, tieneTelefono: false, accesoActivo: false, esServicio: false },
 ]
 const pagina = { filas: rows, total: 2, pagina: 1, paginas: 1 }
 
@@ -26,6 +26,13 @@ describe('DomiciliosVigilanciaView', () => {
     expect(screen.getAllByText('Acceso restringido').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Sin teléfono registrado').length).toBeGreaterThan(0)
     expect(document.querySelector('a[href*="/domicilios/"]')).toBeNull()
+  })
+
+  test('una cuenta de servicio lleva la etiqueta "Servicio"; un domicilio no', () => {
+    const servicio = { ...rows[1], domicilioId: 3, direccion: 'Basura', esServicio: true }
+    render(<DomiciliosVigilanciaView pagina={{ ...pagina, filas: [rows[0], servicio] }} verTelefono={vi.fn()} />)
+    expect(screen.getAllByText('Servicio').length).toBeGreaterThan(0)
+    for (const el of screen.getAllByText('Servicio')) expect(el.closest('tr')?.textContent).toContain('Basura')
   })
 
   test('"Ver teléfono" muestra el número completo', async () => {

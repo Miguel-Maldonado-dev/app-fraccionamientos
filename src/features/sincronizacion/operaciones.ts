@@ -4,6 +4,7 @@ import type * as AccessCore from '@/lib/access-core'
 import { AccessCoreError } from '@/lib/access-core'
 import type { BotonCuerpo, Control, LoteElemento, LoteResultado } from '@/lib/access-core'
 import type { Database, Json } from '@/lib/supabase/database.types'
+import { mediosDeDomicilio } from '@/features/domicilios/medios-domicilio'
 import type { Tarea } from './tipos'
 
 export type Contexto = {
@@ -59,14 +60,7 @@ async function titularDe(ctx: Contexto, tarea: Tarea): Promise<string> {
 }
 
 async function mediosPermitidos(ctx: Contexto, tarea: Tarea): Promise<string[]> {
-  const dc = revisar(
-    await ctx.admin.from('domicilio_concepto').select('concepto_id').eq('domicilio_id', domicilioId(tarea)).maybeSingle(),
-  )
-  if (!dc) return []
-  const cpa = revisar(
-    await ctx.admin.from('concepto_pago_acceso').select('medios').eq('concepto_pago_id', dc.concepto_id).maybeSingle(),
-  )
-  return cpa?.medios ?? []
+  return mediosDeDomicilio(ctx.admin, domicilioId(tarea))
 }
 
 async function salidasDeBotones(ctx: Contexto, tarea: Tarea): Promise<Map<number, { panel_id: string; salida: number }>> {

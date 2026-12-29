@@ -10,6 +10,11 @@ const getDomicilioInfo = vi.fn()
 const getEstadoAccesoDomicilio = vi.fn()
 const AccesoForzado = vi.fn<(props: Record<string, unknown>) => null>(() => null)
 const AccesosSection = vi.fn<(props: Record<string, unknown>) => null>(() => null)
+const CuotasSection = vi.fn<(props: Record<string, unknown>) => null>(() => null)
+const PagosExtraSection = vi.fn<(props: Record<string, unknown>) => null>(() => null)
+const ResidentesSection = vi.fn<(props: Record<string, unknown>) => null>(() => null)
+const listarPerfilesDe = vi.fn()
+const getInstalacionDomicilio = vi.fn()
 const { vacio, nada } = vi.hoisted(() => ({
   vacio: () => vi.fn().mockResolvedValue([]),
   nada: () => null,
@@ -36,7 +41,7 @@ vi.mock('@/features/pin/queries', () => ({
   domicilioSincronizado: (...a: unknown[]) => domicilioSincronizado(...a),
 }))
 vi.mock('@/features/catalogos/queries', () => ({ listTiposCuota: vacio() }))
-vi.mock('@/features/cuotas/components/cuotas-section', () => ({ CuotasSection: nada }))
+vi.mock('@/features/cuotas/components/cuotas-section', () => ({ CuotasSection: (p: Record<string, unknown>) => CuotasSection(p) }))
 vi.mock('@/features/cuotas/queries', () => ({
   listAnios: vacio(),
   listConceptosDescuento: vacio(),
@@ -58,10 +63,11 @@ vi.mock('@/features/domicilios/queries', () => ({
   getDomicilioInfo: (...a: unknown[]) => getDomicilioInfo(...a),
   getEstadoAccesoDomicilio: (...a: unknown[]) => getEstadoAccesoDomicilio(...a),
   getPermisoDomicilio: vi.fn().mockResolvedValue(null),
+  getInstalacionDomicilio: (...a: unknown[]) => getInstalacionDomicilio(...a),
   listConceptosRecurrentes: vacio(),
   listDomiciliosOptions: vacio(),
 }))
-vi.mock('@/features/pagos/components/pagos-extra-section', () => ({ PagosExtraSection: nada }))
+vi.mock('@/features/pagos/components/pagos-extra-section', () => ({ PagosExtraSection: (p: Record<string, unknown>) => PagosExtraSection(p) }))
 vi.mock('@/features/pagos/components/recibo-por-cuota', () => ({ ReciboPorCuota: nada }))
 vi.mock('@/features/pagos/components/registrar-pago-cuota-dialog', () => ({ RegistrarPagoCuotaDialog: nada }))
 vi.mock('@/features/pagos/queries', () => ({
@@ -69,7 +75,9 @@ vi.mock('@/features/pagos/queries', () => ({
   listMetodosPago: vacio(),
   listPagosExtraDomicilio: vacio(),
 }))
-vi.mock('@/features/residentes/components/residentes-section', () => ({ ResidentesSection: nada }))
+vi.mock('@/features/residentes/components/residentes-section', () => ({ ResidentesSection: (p: Record<string, unknown>) => ResidentesSection(p) }))
+vi.mock('@/features/catalogos/access-core', () => ({ listarPerfilesDe: (...a: unknown[]) => listarPerfilesDe(...a) }))
+vi.mock('@/features/domicilios/components/cambiar-perfil-servicio-dialog', () => ({ CambiarPerfilServicioDialog: () => 'CAMBIAR_PERFIL' }))
 vi.mock('@/features/fraccionamientos/queries', () => ({
   getLimitesDeDomicilio: vi.fn().mockResolvedValue({ maxResidentes: 5, maxTarjetas: 5, maxControles: 2 }),
 }))
@@ -161,3 +169,55 @@ describe('detalle de domicilio · controles y PIN', () => {
     expect(getPinDomicilio).not.toHaveBeenCalled()
   })
 })
+
+describe('detalle de una cuenta de servicio', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getDomicilioInfo.mockResolvedValue({
+      id: 8, direccion: 'BASURA', medios: ['tarjeta'], id_concepto: null, es_servicio: true, perfil_servicio_nombre: 'Servicios',
+    })
+    listControles.mockResolvedValue([])
+    listBotonesConfigurados.mockResolvedValue([])
+    domicilioSincronizado.mockResolvedValue(true)
+    estadoDeEntidades.mockResolvedValue(new Map())
+    getEstadoAccesoDomicilio.mockResolvedValue({ es_moroso: false, acceso_forzado: null, forzado_por_nombre: null, forzado_en: null })
+    getInstalacionDomicilio.mockResolvedValue('inst-1')
+    listarPerfilesDe.mockResolvedValue([{ id: 'p1', nombre: 'Servicios' }])
+  })
+
+  it('sin cuotas ni pagos; conserva accesos, residentes y acceso forzado', async () => {
+    getCurrentUser.mockResolvedValue(usuario('administrador'))
+    render(await DomicilioDetallePage(props))
+    expect(CuotasSection).not.toHaveBeenCalled()
+    expect(PagosExtraSection).not.toHaveBeenCalled()
+    expect(AccesosSection).toHaveBeenCalled()
+    expect(ResidentesSection).toHaveBeenCalled()
+    expect(AccesoForzado).toHaveBeenCalledWith(expect.objectContaining({ domicilioId: 8, puedeAjustar: true }))
+  })
+
+  it('el administrador recibe la acción para cambiar el perfil con los perfiles de su panel', async () => {
+    getCurrentUser.mockResolvedValue(usuario('administrador'))
+    render(await DomicilioDetallePage(props))
+    expect(getInstalacionDomicilio).toHaveBeenCalledWith(expect.anything(), 8)
+    expect(listarPerfilesDe).toHaveBeenCalledWith('inst-1')
+    expect(infoCard.mock.calls.at(-1)![0].accionPerfil).toBeTruthy()
+  })
+
+  it('tesorero ve la cuenta pero no puede cambiar el perfil', async () => {
+    getCurrentUser.mockResolvedValue(usuario('tesorero'))
+    render(await DomicilioDetallePage(props))
+    expect(listarPerfilesDe).not.toHaveBeenCalled()
+    expect(infoCard.mock.calls.at(-1)![0].accionPerfil).toBeUndefined()
+  })
+
+  it('un domicilio normal sigue mostrando cuotas y pagos, sin acción de perfil', async () => {
+    getCurrentUser.mockResolvedValue(usuario('administrador'))
+    getDomicilioInfo.mockResolvedValue({ id: 8, direccion: 'LAGO 1', medios: [], id_concepto: 1, es_servicio: false })
+    render(await DomicilioDetallePage(props))
+    expect(CuotasSection).toHaveBeenCalled()
+    expect(PagosExtraSection).toHaveBeenCalled()
+    expect(getInstalacionDomicilio).not.toHaveBeenCalled()
+    expect(infoCard.mock.calls.at(-1)![0].accionPerfil).toBeUndefined()
+  })
+})
+

@@ -30,6 +30,20 @@ describe('listFraccionamientos', () => {
   })
 })
 
+describe('conteo de domicilios sin cuentas de servicio', () => {
+  test('listFraccionamientos filtra el conteo embebido por es_servicio = false', async () => {
+    const q = fakeQuery({ data: [] })
+    await listFraccionamientos(sb(q))
+    expect(callsOf(q, 'eq').map((c) => c.args)).toContainEqual(['domicilios.es_servicio', false])
+  })
+
+  test('getFraccionamiento filtra el conteo embebido por es_servicio = false', async () => {
+    const q = fakeQuery({ data: null })
+    await getFraccionamiento(sb(q), 2)
+    expect(callsOf(q, 'eq').map((c) => c.args)).toContainEqual(['domicilios.es_servicio', false])
+  })
+})
+
 describe('getFraccionamiento', () => {
   test('lee uno por id', async () => {
     const q = fakeQuery({

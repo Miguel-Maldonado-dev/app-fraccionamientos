@@ -25,7 +25,7 @@ export function EditDomicilioDialog({
   conceptoActual,
   trigger,
   actualizar = actualizarDomicilio,
-  editarTipoCuota = true,
+  editarTipoCuota: editarTipoCuotaProp = true,
   mediosPorConcepto = {},
   registros = { tarjeta: 0, control: 0 },
 }: {
@@ -35,7 +35,7 @@ export function EditDomicilioDialog({
   trigger?: ReactNode
   /** Por defecto, la acción del fraccionamiento; la consola pasa la suya ligada al fraccionamiento. */
   actualizar?: (id: number, input: DomicilioDatosInput & Pick<DomicilioInput, 'conceptoId'>) => Promise<ActionResult>
-  /** Con `false` se oculta el tipo de cuota y se llama a `actualizar` sin `conceptoId`. */
+  /** Con `false` se oculta el tipo de cuota y se llama a `actualizar` sin `conceptoId` (siempre en cuentas de servicio). */
   editarTipoCuota?: boolean
   /** Medios de acceso de cada tipo de cuota, para avisar qué registros se ocultan al cambiarlo. */
   mediosPorConcepto?: Record<number, MedioAcceso[]>
@@ -43,6 +43,8 @@ export function EditDomicilioDialog({
   registros?: RegistrosPorMedio
 }) {
   const router = useRouter()
+  // Una cuenta de servicio nunca tiene tipo de cuota (la base lo rechaza).
+  const editarTipoCuota = editarTipoCuotaProp && !domicilio.es_servicio
   const [open, setOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [conceptoElegido, setConceptoElegido] = useState<number | null>(conceptoActual)

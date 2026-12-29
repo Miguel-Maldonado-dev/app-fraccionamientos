@@ -769,11 +769,14 @@ export type Database = {
           created_at: string
           created_by: string
           direccion: string
+          es_servicio: boolean
           fecha_alta: string
           fraccionamiento_id: number
           id: number
           observaciones: string | null
           perfil_asignado_id: string | null
+          perfil_servicio_id: string | null
+          perfil_servicio_nombre: string | null
           titular_id: string | null
         }
         Insert: {
@@ -783,11 +786,14 @@ export type Database = {
           created_at?: string
           created_by: string
           direccion: string
+          es_servicio?: boolean
           fecha_alta: string
           fraccionamiento_id?: number
           id?: number
           observaciones?: string | null
           perfil_asignado_id?: string | null
+          perfil_servicio_id?: string | null
+          perfil_servicio_nombre?: string | null
           titular_id?: string | null
         }
         Update: {
@@ -797,11 +803,14 @@ export type Database = {
           created_at?: string
           created_by?: string
           direccion?: string
+          es_servicio?: boolean
           fecha_alta?: string
           fraccionamiento_id?: number
           id?: number
           observaciones?: string | null
           perfil_asignado_id?: string | null
+          perfil_servicio_id?: string | null
+          perfil_servicio_nombre?: string | null
           titular_id?: string | null
         }
         Relationships: [
@@ -2048,12 +2057,14 @@ export type Database = {
           acceso: string | null
           acceso_manual: boolean | null
           direccion: string | null
+          es_servicio: boolean | null
           estatus: string | null
           fecha_alta: string | null
           id: number | null
           id_concepto: number | null
           medios: Database["public"]["Enums"]["medio_acceso"][] | null
           observaciones: string | null
+          perfil_servicio_nombre: string | null
           residente_principal: string | null
           tipo_cuota: string | null
         }
@@ -2340,6 +2351,7 @@ export type Database = {
           acceso: string
           acceso_manual: boolean
           direccion: string
+          es_servicio: boolean
           estatus: string
           fecha_alta: string
           id: number
@@ -2347,6 +2359,7 @@ export type Database = {
           medios: Database["public"]["Enums"]["medio_acceso"][]
           observaciones: string
           orden: number
+          perfil_servicio_nombre: string
           residente_principal: string
           tipo_cuota: string
         }[]
@@ -2532,6 +2545,7 @@ export type Database = {
           acceso_activo: boolean
           direccion: string
           domicilio_id: number
+          es_servicio: boolean
           residente_principal: string
           telefono_mascara: string
           tiene_telefono: boolean
@@ -2571,6 +2585,10 @@ export type Database = {
       liberar_sincronizacion: {
         Args: { p_fraccionamiento_id: number; p_token: string }
         Returns: undefined
+      }
+      medios_domicilio: {
+        Args: { p_domicilio_id: number }
+        Returns: Database["public"]["Enums"]["medio_acceso"][]
       }
       opciones_pagos: {
         Args: never

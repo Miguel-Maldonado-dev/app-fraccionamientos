@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Building2, CalendarDays, FileText, House, KeyRound, type LucideIcon } from 'lucide-react'
+import { Building2, CalendarDays, ConciergeBell, FileText, House, KeyRound, ShieldCheck, type LucideIcon } from 'lucide-react'
 import { StatusBadge } from '@/components/status-badge'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -38,6 +38,7 @@ export function DomicilioInfoCard({
   mostrarEstatus = true,
   permiso = null,
   sincronizacion,
+  accionPerfil,
 }: {
   domicilio: DomicilioInfo
   action?: ReactNode
@@ -50,20 +51,31 @@ export function DomicilioInfoCard({
   permiso?: PermisoDomicilio | null
   /** Estado de sincronización del domicilio (un `SyncBadge`); se muestra aunque no haya permiso. */
   sincronizacion?: ReactNode
+  /** Solo cuentas de servicio: acción para cambiar su perfil de acceso (p. ej. `CambiarPerfilServicioDialog`). */
+  accionPerfil?: ReactNode
 }) {
+  // Una cuenta de servicio no tiene tipo de cuota ni estatus de pago: muestra su perfil de acceso.
+  const servicio = domicilio.es_servicio === true
+  const conEstatus = mostrarEstatus && !servicio
   const mostrarAcceso = permiso != null || sincronizacion != null
-  const columnas = 2 + (mostrarEstatus ? 1 : 0) + (mostrarAcceso ? 1 : 0)
+  const columnas = 2 + (conEstatus ? 1 : 0) + (mostrarAcceso ? 1 : 0)
+  const Icono = servicio ? ConciergeBell : House
   return (
     <Card className="gap-6 p-5 md:p-6">
       <div className="flex items-start gap-4 sm:items-center sm:gap-5">
         <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary sm:size-16">
-          <House className="size-6 sm:size-8" aria-hidden="true" />
+          <Icono className="size-6 sm:size-8" aria-hidden="true" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="text-2xl font-bold tracking-tight break-words md:text-[28px] md:leading-9">
-            {domicilio.direccion ?? 'Domicilio'}
-          </h1>
-          <p className="text-sm text-secondary-foreground">Domicilio del fraccionamiento.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight break-words md:text-[28px] md:leading-9">
+              {domicilio.direccion ?? 'Domicilio'}
+            </h1>
+            {servicio ? <Badge variant="primary">Servicio</Badge> : null}
+          </div>
+          <p className="text-sm text-secondary-foreground">
+            {servicio ? 'Cuenta de servicio del fraccionamiento.' : 'Domicilio del fraccionamiento.'}
+          </p>
         </div>
         {action ? <div className="shrink-0 self-start">{action}</div> : null}
       </div>
@@ -76,10 +88,19 @@ export function DomicilioInfoCard({
         <Field icon={CalendarDays} label="Fecha de registro">
           {formatDate(domicilio.fecha_alta)}
         </Field>
-        <Field icon={FileText} label="Tipo de cuota mensual" muted={!domicilio.tipo_cuota}>
-          {domicilio.tipo_cuota ?? 'Sin asignar'}
-        </Field>
-        {mostrarEstatus && (
+        {servicio ? (
+          <Field icon={ShieldCheck} label="Perfil de acceso" muted={!domicilio.perfil_servicio_nombre}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span>{domicilio.perfil_servicio_nombre ?? 'Sin asignar'}</span>
+              {accionPerfil}
+            </div>
+          </Field>
+        ) : (
+          <Field icon={FileText} label="Tipo de cuota mensual" muted={!domicilio.tipo_cuota}>
+            {domicilio.tipo_cuota ?? 'Sin asignar'}
+          </Field>
+        )}
+        {conEstatus && (
           <Field icon={Building2} label="Estatus">
             <StatusBadge status={domicilio.estatus} />
           </Field>

@@ -42,6 +42,8 @@ export async function listMetricasFraccionamientos(
     .select(SELECT)
     // El filtro sobre el alias limita solo el conteo embebido de perfiles.
     .eq('usuarios_activos.activo' as never, true)
+    // Las cuentas de servicio no son domicilios para los conteos.
+    .eq('domicilios.es_servicio' as never, false)
     .order('nombre', { ascending: true })
   if (error) throw new Error(`No se pudieron leer las métricas: ${error.message}`)
   return ((data ?? []) as unknown as Fila[]).map((r) => ({

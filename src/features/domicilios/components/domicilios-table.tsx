@@ -29,17 +29,28 @@ function columnas(
     {
       key: 'direccion',
       header: 'Dirección',
-      cell: (r) =>
-        r.id == null ? (
-          <span className="font-medium">{r.direccion}</span>
-        ) : (
-          <Link
-            href={detalleHref(r.id)}
-            className="rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            {r.direccion}
-          </Link>
-        ),
+      cell: (r) => {
+        const direccion =
+          r.id == null ? (
+            <span className="font-medium">{r.direccion}</span>
+          ) : (
+            <Link
+              href={detalleHref(r.id)}
+              className="rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              {r.direccion}
+            </Link>
+          )
+        if (!r.es_servicio) return direccion
+        return (
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            {direccion}
+            <Badge variant="primary" title="Cuenta de servicio: sin cuotas ni cobranza">
+              Servicio
+            </Badge>
+          </span>
+        )
+      },
       sortValue: (r) => r.direccion ?? '',
     },
     {
@@ -62,7 +73,8 @@ function columnas(
           {
             key: 'tipo_cuota',
             header: 'Tipo de cuota',
-            cell: (r: DomicilioInfo) => r.tipo_cuota ?? 'Sin asignar',
+            // Una cuenta de servicio no tiene tipo de cuota: se muestra su perfil de acceso.
+            cell: (r: DomicilioInfo) => (r.es_servicio ? (r.perfil_servicio_nombre ?? '—') : (r.tipo_cuota ?? 'Sin asignar')),
             sortValue: (r: DomicilioInfo) => r.tipo_cuota ?? '',
             hideBelow: 'md' as const,
           },
@@ -73,7 +85,8 @@ function columnas(
           {
             key: 'estatus',
             header: 'Estatus',
-            cell: (r: DomicilioInfo) => <StatusBadge status={r.estatus} />,
+            // Sin cobranza no hay estatus de pago.
+            cell: (r: DomicilioInfo) => (r.es_servicio ? <span className="text-muted-foreground">—</span> : <StatusBadge status={r.estatus} />),
             sortValue: (r: DomicilioInfo) => r.estatus ?? '',
           },
         ]

@@ -58,7 +58,18 @@ export function DomiciliosVigilanciaView({
   const { texto, setTexto } = useBusquedaUrl()
 
   const columns: Column<DomicilioVigilancia>[] = [
-    { key: 'direccion', header: 'Dirección', cell: (r) => <span className="font-medium">{r.direccion}</span>, sortValue: (r) => r.direccion, tarjeta: 'titulo' },
+    {
+      key: 'direccion',
+      header: 'Dirección',
+      cell: (r) => (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <span className="font-medium">{r.direccion}</span>
+          {r.esServicio ? <Badge variant="primary">Servicio</Badge> : null}
+        </span>
+      ),
+      sortValue: (r) => r.direccion,
+      tarjeta: 'titulo',
+    },
     { key: 'residente', header: 'Residente principal', cell: (r) => r.residentePrincipal ?? '—', sortValue: (r) => r.residentePrincipal ?? '' },
     { key: 'telefono', header: 'Teléfono', cell: (r) => <CeldaTelefono row={r} verTelefono={verTelefono} /> },
     {

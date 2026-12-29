@@ -61,8 +61,10 @@ export const msgExcedeTopeDomicilios = (max: number) =>
 function validarDomicilios(filas: Record<string, string>[], snap: Snapshot, hoy: string): FilaPrevia[] {
   const enArchivo = new Set<string>()
   const telefonos = new Map<string, string>()
-  // Lugares libres según el tope del fraccionamiento; cada fila "crear" ocupa uno.
-  let libres = snap.maxDomicilios === undefined ? Infinity : Math.max(0, snap.maxDomicilios - snap.direcciones.size)
+  // Lugares libres según el tope del fraccionamiento; cada fila "crear" ocupa uno. Las cuentas de servicio
+  // están en `direcciones` pero no ocupan lugar (el trigger de la base tampoco las cuenta).
+  const ocupados = snap.domiciliosOcupados ?? snap.direcciones.size
+  let libres = snap.maxDomicilios === undefined ? Infinity : Math.max(0, snap.maxDomicilios - ocupados)
   return filas.map((f, i) => {
     const direccion = normalizarDireccion(f.direccion ?? '')
     const residente = nulo(f.residente) ? toTitleCase(f.residente) : null

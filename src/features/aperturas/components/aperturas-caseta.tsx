@@ -21,7 +21,8 @@ type Abrir = (
   nota?: string | null,
 ) => Promise<ActionResult<{ status: 'opened' | 'denied' | 'failed' | 'timeout' }>>
 
-export type DomicilioOpcion = { id: number; direccion: string; residente: string | null }
+/** `esServicio`: cuenta de servicio (basura, gas, personal); se muestra con la etiqueta "Servicio". */
+export type DomicilioOpcion = { id: number; direccion: string; residente: string | null; esServicio?: boolean }
 
 /** Columnas en pantallas grandes: 4 por fila como máximo; con menos salidas se reparten el ancho. */
 const COLUMNAS_LG: Record<number, string> = {
@@ -125,6 +126,7 @@ export function AperturasCaseta({
   const opciones = visibles.map((d) => ({
     value: String(d.id),
     label: d.residente ? `${d.direccion} · ${d.residente}` : d.direccion,
+    badge: d.esServicio ? 'Servicio' : undefined,
   }))
 
   return (

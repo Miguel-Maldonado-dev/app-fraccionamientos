@@ -19,6 +19,12 @@ export type FraccionamientoResumen = {
 const SELECT =
   'id, nombre, slug, activo, instalacion_id, instalacion_nombre, max_domicilios, perfiles(count), domicilios(count)'
 
+/**
+ * Filtro sobre el conteo embebido: las cuentas de servicio no cuentan como domicilios (igual que el tope
+ * `max_domicilios` de la base).
+ */
+const SIN_CUENTAS_SERVICIO = 'domicilios.es_servicio' as never
+
 type Conteo = { count: number }[] | { count: number } | null
 type Fila = {
   id: number
@@ -57,6 +63,7 @@ export async function listFraccionamientos(supabase: SupabaseClient<Database>): 
   const { data, error } = await supabase
     .from('fraccionamientos')
     .select(SELECT)
+    .eq(SIN_CUENTAS_SERVICIO, false)
     .order('nombre', { ascending: true })
   if (error) throw new Error(`No se pudieron leer los fraccionamientos: ${error.message}`)
   return ((data ?? []) as unknown as Fila[]).map(aResumen)
@@ -66,7 +73,12 @@ export async function getFraccionamiento(
   supabase: SupabaseClient<Database>,
   id: number,
 ): Promise<FraccionamientoResumen | null> {
-  const { data, error } = await supabase.from('fraccionamientos').select(SELECT).eq('id', id).maybeSingle()
+  const { data, error } = await supabase
+    .from('fraccionamientos')
+    .select(SELECT)
+    .eq('id', id)
+    .eq(SIN_CUENTAS_SERVICIO, false)
+    .maybeSingle()
   if (error) throw new Error(`No se pudo leer el fraccionamiento: ${error.message}`)
   return data ? aResumen(data as unknown as Fila) : null
 }

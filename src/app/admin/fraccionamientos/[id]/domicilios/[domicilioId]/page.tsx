@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button'
 import { AccesosSection } from '@/features/accesos/components/accesos-section'
 import { listTarjetas, listTelefonos } from '@/features/accesos/queries'
 import { SyncEstado } from '@/features/accesos/components/sync-estado'
+import { listarPerfilesDe } from '@/features/catalogos/access-core'
 import { listBotonesConfigurados, listControles } from '@/features/controles/queries'
+import { CambiarPerfilServicioDialog } from '@/features/domicilios/components/cambiar-perfil-servicio-dialog'
 import { DomicilioInfoCard } from '@/features/domicilios/components/domicilio-info-card'
 import { EditDomicilioDialog } from '@/features/domicilios/components/edit-domicilio-dialog'
 import { getDomicilioConsola } from '@/features/domicilios/queries'
@@ -15,6 +17,7 @@ import {
   actualizarDomicilioEnFraccionamiento,
   actualizarResidenteEnFraccionamiento,
   actualizarTarjetaEnFraccionamiento,
+  cambiarPerfilServicioEnFraccionamiento,
   crearControlEnFraccionamiento,
   crearResidenteEnFraccionamiento,
   crearTarjetaEnFraccionamiento,
@@ -102,6 +105,17 @@ export default async function DomicilioConsolaPage({
   ])
   const reintentar = reintentarTareaEnFraccionamiento.bind(null, fid)
 
+  // Cuenta de servicio: su perfil de acceso no revela estado de pago (no tiene cobranza), así que la consola lo
+  // muestra y permite cambiarlo con los perfiles del panel.
+  const accionPerfil = domicilio.es_servicio ? (
+    <CambiarPerfilServicioDialog
+      domicilioId={domicilioId}
+      perfiles={fraccionamiento.instalacionId ? await listarPerfilesDe(fraccionamiento.instalacionId) : null}
+      perfilActualNombre={domicilio.perfil_servicio_nombre}
+      cambiar={cambiarPerfilServicioEnFraccionamiento.bind(null, fid)}
+    />
+  ) : undefined
+
   const volver = `/admin/fraccionamientos/${fid}?tab=domicilios`
 
   return (
@@ -124,6 +138,7 @@ export default async function DomicilioConsolaPage({
       <DomicilioInfoCard
         domicilio={domicilio}
         mostrarEstatus={false}
+        accionPerfil={accionPerfil}
         sincronizacion={estadoDom ? <SyncEstado estado={estadoDom} reintentar={reintentar} /> : undefined}
         action={
           <EditDomicilioDialog

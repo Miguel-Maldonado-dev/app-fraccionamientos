@@ -33,4 +33,20 @@ describe('SearchableSelect', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Limpiar' }))
     expect(onChange).toHaveBeenCalledWith(null)
   })
+
+  it('muestra la etiqueta opcional de la opción en la lista y en la selección, sin cambiar el filtro', async () => {
+    const conEtiqueta = [...options, { value: 'd', label: 'Basura', badge: 'Servicio' }]
+    const { rerender } = render(
+      <SearchableSelect options={conEtiqueta} value={null} onChange={vi.fn()} placeholder="Elige" />,
+    )
+    await userEvent.click(screen.getByRole('combobox'))
+    expect(screen.getByRole('option', { name: /Basura/ })).toHaveTextContent('Servicio')
+    expect(screen.getByRole('option', { name: 'Lago Norte' })).not.toHaveTextContent('Servicio')
+    await userEvent.type(screen.getByPlaceholderText('Buscar...'), 'servicio')
+    expect(screen.queryByRole('option', { name: /Basura/ })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    rerender(<SearchableSelect options={conEtiqueta} value="d" onChange={vi.fn()} placeholder="Elige" />)
+    expect(screen.getByRole('combobox')).toHaveTextContent('Servicio')
+  })
 })
+

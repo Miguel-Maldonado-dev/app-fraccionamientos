@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { DomicilioInfo } from '../queries'
-import { domiciliosMetrics, filterDomicilios, opcionesTipoCuota, SIN_TIPO_CUOTA } from './domicilios-filters'
+import { CUENTAS_SERVICIO, domiciliosMetrics, filterDomicilios, opcionesTipoCuota, SIN_TIPO_CUOTA } from './domicilios-filters'
 
 const row = (o: Partial<DomicilioInfo>): DomicilioInfo => ({
   id: 1,
@@ -14,6 +14,8 @@ const row = (o: Partial<DomicilioInfo>): DomicilioInfo => ({
   estatus: 'Al corriente',
   acceso: null,
   acceso_manual: false,
+  es_servicio: false,
+  perfil_servicio_nombre: null,
   ...o,
 })
 const base = { query: '', estatus: null }
@@ -50,6 +52,28 @@ describe('filterDomicilios', () => {
   test('busca residente sin acentos', () => {
     const rows = [row({ id: 1 }), row({ id: 2, residente_principal: 'Ever Hernandez' })]
     expect(filterDomicilios(rows, { ...base, query: 'hernández' }).map((r) => r.id)).toEqual([2])
+  })
+})
+
+describe('cuentas de servicio', () => {
+  const servicio = row({ id: 9, es_servicio: true, perfil_servicio_nombre: 'Servicios' })
+  test('el filtro "Cuentas de servicio" deja solo esas; "Sin asignar" ya no las incluye', () => {
+    const rows = [row({ id: 1, tipo_cuota: 'Mensual' }), row({ id: 2 }), servicio]
+    expect(filterDomicilios(rows, { ...base, tipoCuota: CUENTAS_SERVICIO }).map((r) => r.id)).toEqual([9])
+    expect(filterDomicilios(rows, { ...base, tipoCuota: SIN_TIPO_CUOTA }).map((r) => r.id)).toEqual([2])
+    expect(filterDomicilios(rows, { ...base, tipoCuota: null })).toHaveLength(3)
+  })
+  test('opciones: "Cuentas de servicio" al final solo si hay alguna', () => {
+    expect(opcionesTipoCuota([row({ tipo_cuota: 'Mensual' }), servicio])).toEqual([
+      { value: 'Mensual', label: 'Mensual' },
+      { value: CUENTAS_SERVICIO, label: 'Cuentas de servicio' },
+    ])
+    expect(opcionesTipoCuota([row({ tipo_cuota: 'Mensual' })]).map((o) => o.label)).not.toContain('Cuentas de servicio')
+  })
+  test('las métricas no cuentan cuentas de servicio', () => {
+    expect(domiciliosMetrics([row({}), row({ estatus: 'Moroso' }), servicio])).toMatchObject({
+      total: 2, alCorriente: 1, morosos: 1,
+    })
   })
 })
 

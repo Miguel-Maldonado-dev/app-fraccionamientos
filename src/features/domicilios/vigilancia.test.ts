@@ -8,6 +8,7 @@ const fila = (id: number, total: number) => ({
   telefono_mascara: null,
   tiene_telefono: false,
   acceso_activo: true,
+  es_servicio: false,
   total,
 })
 
@@ -49,3 +50,18 @@ describe('buscarDomiciliosVigilancia', () => {
     expect(rpc).toHaveBeenCalledWith('domicilios_vigilancia', { p_busqueda: 'lago', p_desde: 0, p_limite: 50 })
   })
 })
+
+describe('cuentas de servicio en vigilancia', () => {
+  test('la búsqueda las incluye y marca esServicio', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [{ ...fila(1, 2), es_servicio: true }, fila(2, 2)], error: null })
+    const filas = await buscarDomiciliosVigilancia({ rpc } as never, null)
+    expect(filas.map((f) => [f.domicilioId, f.esServicio])).toEqual([[1, true], [2, false]])
+  })
+
+  test('la lista paginada también marca esServicio', async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: [{ ...fila(1, 1), es_servicio: true }], error: null })
+    const r = await listDomiciliosVigilancia({ rpc } as never, null)
+    expect(r.filas[0].esServicio).toBe(true)
+  })
+})
+

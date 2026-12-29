@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { revalidatePath } from 'next/cache'
-import { getCurrentUser } from '@/lib/auth/tenant-context'
+import { getCurrentUser, getTenantContext } from '@/lib/auth/tenant-context'
 import { MSG_NO_PERMISO } from '@/lib/auth/run-action'
+import { todayISO } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/server'
 import { callsOf, fakeQuery, fakeSupabase } from '@/test/fake-query'
 import { encolar, instalacionDe } from '@/features/sincronizacion/cola'
 import { dispararSincronizacion } from '@/features/sincronizacion/disparar'
-import { actualizarDomicilio, crearDomicilio, eliminarDomicilio, forzarAcceso, resumenEliminarDomicilio } from './actions'
+import { actualizarDomicilio, cambiarPerfilServicio, crearCuentaServicio, crearDomicilio, eliminarDomicilio, forzarAcceso, resumenEliminarDomicilio } from './actions'
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 vi.mock('@/features/residentes/telefono-acceso', () => ({ registrarTelefonosDomicilio: vi.fn() }))
@@ -14,7 +15,11 @@ const eliminarCuentaSiSinDomicilios = vi.hoisted(() => vi.fn())
 vi.mock('@/features/residentes/cuentas', () => ({ eliminarCuentaSiSinDomicilios }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ admin: true }) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
-vi.mock('@/lib/auth/tenant-context', () => ({ getCurrentUser: vi.fn() }))
+vi.mock('@/lib/auth/tenant-context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth/tenant-context')>()),
+  getCurrentUser: vi.fn(),
+  getTenantContext: vi.fn(),
+}))
 vi.mock('@/features/sincronizacion/cola', () => ({ encolar: vi.fn(), instalacionDe: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/features/sincronizacion/disparar', () => ({ dispararSincronizacion: vi.fn() }))
 
@@ -247,3 +252,100 @@ describe('resumenEliminarDomicilio', () => {
     expect(createClient).not.toHaveBeenCalled()
   })
 })
+
+describe('crearCuentaServicio', () => {
+  const cuenta = { nombre: 'Basura', perfilId: '3f2b1c0e-8a4d-4c1b-9d5e-6a7b8c9d0e1f', perfilNombre: 'Servicios' }
+  const hoy = todayISO()
+
+  test('rechaza a residente y vigilancia sin tocar la base', async () => {
+    for (const roleName of ['tesorero', 'vigilancia', 'comite']) {
+      vi.mocked(getCurrentUser).mockResolvedValue({ ...user, roleName } as never)
+      expect(await crearCuentaServicio(cuenta)).toEqual({ ok: false, error: MSG_NO_PERMISO })
+    }
+    expect(createClient).not.toHaveBeenCalled()
+  })
+
+  test('administrador inserta con los campos exactos y revalida', async () => {
+    const domicilios = fakeQuery({ data: { id: 9 } })
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase({ domicilios_info: fakeQuery({ data: [] }), domicilios }) as never,
+    )
+    expect(await crearCuentaServicio(cuenta)).toEqual({ ok: true, data: { id: 9 } })
+    expect(callsOf(domicilios, 'insert')[0].args).toEqual([
+      {
+        direccion: 'Basura',
+        fecha_alta: hoy,
+        es_servicio: true,
+        perfil_servicio_id: cuenta.perfilId,
+        perfil_servicio_nombre: 'Servicios',
+        created_by: 'u1',
+      },
+    ])
+    expect(revalidatePath).toHaveBeenCalledWith('/domicilios')
+  })
+
+  test('nombre repetido devuelve el aviso', async () => {
+    const domicilios = fakeQuery()
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase({ domicilios_info: fakeQuery({ data: [{ id: 1 }] }), domicilios }) as never,
+    )
+    expect(await crearCuentaServicio(cuenta)).toEqual({
+      ok: false,
+      error: 'Ya existe un domicilio o cuenta con ese nombre',
+    })
+    expect(callsOf(domicilios, 'insert')).toHaveLength(0)
+  })
+
+  test('super admin con fraccionamientoId inserta en ese fraccionamiento', async () => {
+    vi.mocked(getTenantContext).mockResolvedValue({
+      userId: 'u0',
+      email: 'root@x.mx',
+      perfil: { nombre: 'Root', email: 'root@x.mx', rol: 'super_admin', activo: true, fraccionamientoId: null },
+    } as never)
+    const domicilios = [fakeQuery({ data: [] }), fakeQuery({ data: { id: 12 } })]
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase({ domicilios }) as never)
+    expect(await crearCuentaServicio(cuenta, 5)).toEqual({ ok: true, data: { id: 12 } })
+    expect(callsOf(domicilios[1], 'insert')[0].args[0]).toMatchObject({ fraccionamiento_id: 5, es_servicio: true, created_by: 'u0' })
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/fraccionamientos/5')
+  })
+
+  test('un administrador no puede apuntar a otro fraccionamiento', async () => {
+    vi.mocked(getTenantContext).mockResolvedValue(null)
+    expect(await crearCuentaServicio(cuenta, 5)).toMatchObject({ ok: false })
+    expect(createClient).not.toHaveBeenCalled()
+  })
+
+  test('valida la entrada', async () => {
+    expect((await crearCuentaServicio({ ...cuenta, nombre: ' ' })).ok).toBe(false)
+  })
+})
+
+describe('cambiarPerfilServicio', () => {
+  const PERFIL = '3f2b1c0e-8a4d-4c1b-9d5e-6a7b8c9d0e1f'
+
+  test('solo administrador', async () => {
+    for (const roleName of ['tesorero', 'vigilancia', 'comite']) {
+      vi.mocked(getCurrentUser).mockResolvedValue({ ...user, roleName } as never)
+      expect(await cambiarPerfilServicio(5, PERFIL, 'Servicios')).toEqual({ ok: false, error: MSG_NO_PERMISO })
+    }
+    expect(createClient).not.toHaveBeenCalled()
+  })
+
+  test('administrador actualiza el perfil de su cuenta de servicio y revalida', async () => {
+    const update = fakeQuery({ data: [{ id: 5 }] })
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase({ domicilios: [fakeQuery({ data: { es_servicio: true, perfil_servicio_id: PERFIL } }), update] }) as never,
+    )
+    expect(await cambiarPerfilServicio(5, PERFIL, 'Servicios')).toEqual({ ok: true, data: undefined })
+    expect(callsOf(update, 'update')[0].args).toEqual([{ perfil_servicio_id: PERFIL, perfil_servicio_nombre: 'Servicios' }])
+    expect(revalidatePath).toHaveBeenCalledWith('/domicilios/5')
+  })
+
+  test('rechaza un domicilio normal', async () => {
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase({ domicilios: fakeQuery({ data: { es_servicio: false, perfil_servicio_id: null } }) }) as never,
+    )
+    expect((await cambiarPerfilServicio(5, PERFIL, 'Servicios')).ok).toBe(false)
+  })
+})
+
