@@ -24,11 +24,12 @@ function columnas(
   mostrarTipoCuota: boolean,
   mostrarAcceso: boolean,
   onEliminar?: (r: DomicilioInfo) => void,
+  modoServicio = false,
 ): Column<DomicilioInfo>[] {
   return [
     {
       key: 'direccion',
-      header: 'Dirección',
+      header: modoServicio ? 'Nombre' : 'Dirección',
       cell: (r) => {
         const direccion =
           r.id == null ? (
@@ -41,7 +42,8 @@ function columnas(
               {r.direccion}
             </Link>
           )
-        if (!r.es_servicio) return direccion
+        // En la vista de cuentas de servicio la etiqueta sobra.
+        if (!r.es_servicio || modoServicio) return direccion
         return (
           <span className="inline-flex flex-wrap items-center gap-1.5">
             {direccion}
@@ -72,10 +74,10 @@ function columnas(
       ? [
           {
             key: 'tipo_cuota',
-            header: 'Tipo de cuota',
+            header: modoServicio ? 'Perfil de acceso' : 'Tipo de cuota',
             // Una cuenta de servicio no tiene tipo de cuota: se muestra su perfil de acceso.
             cell: (r: DomicilioInfo) => (r.es_servicio ? (r.perfil_servicio_nombre ?? '—') : (r.tipo_cuota ?? 'Sin asignar')),
-            sortValue: (r: DomicilioInfo) => r.tipo_cuota ?? '',
+            sortValue: (r: DomicilioInfo) => (r.es_servicio ? (r.perfil_servicio_nombre ?? '') : (r.tipo_cuota ?? '')),
             hideBelow: 'md' as const,
           },
         ]
@@ -138,6 +140,7 @@ export function DomiciliosTable({
   emptyDescription = 'Registra el primer domicilio con el botón Nuevo Domicilio.',
   acciones,
   paginacionLocal = true,
+  modoServicio = false,
 }: {
   rows: DomicilioInfo[]
   /** La consola del super admin no muestra el estado de pago. */
@@ -152,6 +155,8 @@ export function DomiciliosTable({
   acciones?: AccionesDomicilios
   /** `false`: las filas ya vienen paginadas del servidor. */
   paginacionLocal?: boolean
+  /** Lista de cuentas de servicio: "Nombre" y "Perfil de acceso" en vez de dirección y tipo de cuota. */
+  modoServicio?: boolean
 }) {
   const [objetivo, setObjetivo] = useState<DomicilioInfo | null>(null)
   const [abierto, setAbierto] = useState(false)
@@ -160,7 +165,7 @@ export function DomiciliosTable({
     setAbierto(true)
   }, [])
   const detalleHref = (id: number) => `${hrefBase}/${id}`
-  const columns = columnas(detalleHref, mostrarEstatus, mostrarTipoCuota, mostrarAcceso, acciones ? onEliminar : undefined)
+  const columns = columnas(detalleHref, mostrarEstatus, mostrarTipoCuota, mostrarAcceso, acciones ? onEliminar : undefined, modoServicio)
   return (
     <>
     <DataTable
@@ -168,8 +173,8 @@ export function DomiciliosTable({
       rows={rows}
       getRowKey={(r) => r.id ?? r.direccion ?? ''}
       rowHref={(r) => (r.id == null ? undefined : detalleHref(r.id))}
-      entityLabel="domicilios"
-      emptyTitle="Sin domicilios"
+      entityLabel={modoServicio ? 'cuentas de servicio' : 'domicilios'}
+      emptyTitle={modoServicio ? 'Sin cuentas de servicio' : 'Sin domicilios'}
       emptyDescription={emptyDescription}
       paginacionLocal={paginacionLocal}
     />

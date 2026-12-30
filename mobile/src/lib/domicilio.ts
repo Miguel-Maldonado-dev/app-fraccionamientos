@@ -71,17 +71,11 @@ export async function cargarPago(id: number): Promise<Pago | null> {
   return filas<Pago>(await supabase.from('pagos_info').select(CAMPOS_PAGO).eq('id', id))[0] ?? null
 }
 
-/** Medios que permite el tipo de cuota del domicilio (RLS de residente en ambas tablas). */
+/** Medios del domicilio según el servidor (tipo de cuota, o todos los del fraccionamiento si es cuenta de servicio). */
 async function cargarMedios(domicilioId: number): Promise<MedioAcceso[]> {
-  const conceptos = filas<{ concepto_id: number }>(
-    await supabase.from('domicilio_concepto').select('concepto_id').eq('domicilio_id', domicilioId),
-  )
-  const conceptoId = conceptos[0]?.concepto_id
-  if (conceptoId === undefined) return []
-  const accesos = filas<{ medios: MedioAcceso[] | null }>(
-    await supabase.from('concepto_pago_acceso').select('medios').eq('concepto_pago_id', conceptoId),
-  )
-  return accesos[0]?.medios ?? []
+  const { data, error } = await supabase.rpc('medios_domicilio', { p_domicilio_id: domicilioId })
+  if (error) throw new Error(MENSAJE_CARGA)
+  return (data as MedioAcceso[] | null) ?? []
 }
 
 export async function cargarAccesos(domicilioId: number): Promise<Accesos> {

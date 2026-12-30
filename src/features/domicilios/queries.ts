@@ -5,22 +5,28 @@ import { leerTodo } from '@/lib/supabase/leer-todo'
 import { paginar, type Pagina } from '@/lib/supabase/paginar'
 import type { Tables, Views } from '@/lib/supabase/types'
 import { accesoAplicado } from './acceso-aplicado'
-import { CUENTAS_SERVICIO, SIN_TIPO_CUOTA } from './components/domicilios-filters'
+import type { VistaDomicilios } from './components/domicilios-filters'
 import { mediosDeDomicilio } from './medios-domicilio'
 
 export type DomicilioInfo = Views<'domicilios_info'>
 
 /**
  * Filtros de la vista de gestión; `tipoCuota = '__sin_tipo__'` = sin tipo (sin cuentas de servicio),
- * `tipoCuota = '__servicio__'` = solo cuentas de servicio, `acceso = 'manual'` = ajuste manual.
+ * `acceso = 'manual'` = ajuste manual; `vista = 'servicio'` lista solo cuentas de servicio (sin estatus ni tipo).
  */
-export type FiltrosDomicilios = { q: string; estatus: string | null; tipoCuota: string | null; acceso: string | null }
+export type FiltrosDomicilios = {
+  q: string
+  estatus: string | null
+  tipoCuota: string | null
+  acceso: string | null
+  vista: VistaDomicilios
+}
 
 const argsDomicilios = (f: FiltrosDomicilios) => ({
   p_q: f.q || undefined,
-  p_estatus: f.estatus ?? undefined,
-  // `buscar_domicilios` no filtra por cuenta de servicio: se filtra sobre su resultado (`es_servicio`).
-  p_tipo_cuota: f.tipoCuota === CUENTAS_SERVICIO ? undefined : (f.tipoCuota ?? undefined),
+  // Estatus y tipo de cuota no aplican a las cuentas de servicio.
+  p_estatus: f.vista === 'servicio' ? undefined : (f.estatus ?? undefined),
+  p_tipo_cuota: f.vista === 'servicio' ? undefined : (f.tipoCuota ?? undefined),
   p_acceso: f.acceso ?? undefined,
 })
 
@@ -33,15 +39,32 @@ export async function listDomiciliosPagina(
   try {
     return await paginar((a, b) => {
       let q = supabase.rpc('buscar_domicilios', argsDomicilios(filtros), { count: 'exact' })
-      // Una cuenta de servicio no tiene tipo de cuota, pero no es un domicilio "Sin asignar".
-      if (filtros.tipoCuota === CUENTAS_SERVICIO) q = q.eq('es_servicio', true)
-      else if (filtros.tipoCuota === SIN_TIPO_CUOTA) q = q.eq('es_servicio', false)
+      // `buscar_domicilios` no distingue cuentas de servicio: cada vista filtra su resultado.
+      q = q.eq('es_servicio', filtros.vista === 'servicio')
       // `orden`: row_number por dirección natural (collation natural_es) e id, calculado en la RPC.
       return q.order('orden', { ascending: true }).range(a, b)
     }, pagina)
   } catch (e) {
     throw new Error(`No se pudieron leer los domicilios: ${(e as Error).message}`)
   }
+}
+
+/** Cuántos domicilios y cuántas cuentas de servicio tiene el fraccionamiento (para el selector de vista). */
+export async function contarDomiciliosPorVista(
+  supabase: SupabaseClient<Database>,
+  fraccionamientoId: number,
+): Promise<Record<VistaDomicilios, number>> {
+  // El super admin ve todos los fraccionamientos por RLS: se acota al del contexto.
+  const contar = (servicio: boolean) =>
+    supabase
+      .from('domicilios')
+      .select('id', { count: 'exact', head: true })
+      .eq('fraccionamiento_id', fraccionamientoId)
+      .eq('es_servicio', servicio)
+  const [domicilios, servicio] = await Promise.all([contar(false), contar(true)])
+  const error = domicilios.error ?? servicio.error
+  if (error) throw new Error(`No se pudieron contar los domicilios: ${error.message}`)
+  return { domicilios: domicilios.count ?? 0, servicio: servicio.count ?? 0 }
 }
 
 export type ResumenDomicilios = { total: number; alCorriente: number; morosos: number }
@@ -51,8 +74,8 @@ export async function resumenDomicilios(
   supabase: SupabaseClient<Database>,
   filtros: FiltrosDomicilios,
 ): Promise<ResumenDomicilios> {
-  // Solo cuentas de servicio: no son unidades, no hay nada que contar.
-  if (filtros.tipoCuota === CUENTAS_SERVICIO) return { total: 0, alCorriente: 0, morosos: 0 }
+  // Cuentas de servicio: no son unidades, no hay nada que contar.
+  if (filtros.vista === 'servicio') return { total: 0, alCorriente: 0, morosos: 0 }
   const { data, error } = await supabase.rpc('resumen_domicilios', argsDomicilios(filtros))
   if (error) throw new Error(`No se pudo leer el resumen de domicilios: ${error.message}`)
   const r = data?.[0]

@@ -109,6 +109,20 @@ describe('DomiciliosTable', () => {
     expect(within(screen.getByRole('row', { name: /LAGO DOS/ })).queryByText('Servicio')).not.toBeInTheDocument()
   })
 
+  test('en modo servicio: encabezados "Nombre" y "Perfil de acceso", sin etiqueta y vacío propio', () => {
+    const servicio = { ...rows[0], id: 9, direccion: 'BASURA', es_servicio: true, perfil_servicio_nombre: 'Servicios' }
+    const { unmount } = render(<DomiciliosTable rows={[servicio]} mostrarTipoCuota mostrarEstatus={false} modoServicio />)
+    expect(screen.getByRole('columnheader', { name: /Nombre/ })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /Perfil de acceso/ })).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /Tipo de cuota/ })).not.toBeInTheDocument()
+    const fila = screen.getByRole('row', { name: /BASURA/ })
+    expect(within(fila).getByText('Servicios')).toBeInTheDocument()
+    expect(within(fila).queryByText('Servicio')).not.toBeInTheDocument()
+    unmount()
+    render(<DomiciliosTable rows={[]} modoServicio emptyDescription="Crea una." />)
+    expect(screen.getByText('Sin cuentas de servicio')).toBeInTheDocument()
+  })
+
   test('el menú de acciones no tiene "Eliminar" sin acciones', async () => {
     const user = userEvent.setup()
     render(<DomiciliosTable rows={rows} />)

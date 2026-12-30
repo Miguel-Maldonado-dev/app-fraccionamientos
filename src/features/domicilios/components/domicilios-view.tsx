@@ -16,8 +16,10 @@ import {
   domiciliosMetrics,
   filterDomicilios,
   opcionesTipoCuota,
+  type VistaDomicilios,
 } from './domicilios-filters'
 import { DomiciliosTable, type AccionesDomicilios } from './domicilios-table'
+import { VistaDomiciliosSelector } from './vista-domicilios'
 
 const ESTATUS_OPTIONS = [
   { value: 'Al corriente', label: 'Al corriente' },
@@ -46,16 +48,33 @@ export function DomiciliosView({
   emptyDescription?: string
   acciones?: AccionesDomicilios
 }) {
+  const [vista, setVista] = useState<VistaDomicilios>('domicilios')
+  const servicio = vista === 'servicio'
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebouncedValue(query, 300)
   const [estatus, setEstatus] = useState<string | null>(null)
   const [tipoCuota, setTipoCuota] = useState<string | null>(null)
   const [acceso, setAcceso] = useState<string | null>(null)
-  const tiposCuota = useMemo(() => opcionesTipoCuota(rows), [rows])
+  const tiposCuota = useMemo(() => opcionesTipoCuota(rows.filter((r) => !r.es_servicio)), [rows])
+  const conteos = useMemo(() => {
+    const nServicio = rows.filter((r) => r.es_servicio).length
+    return { domicilios: rows.length - nServicio, servicio: nServicio }
+  }, [rows])
+  const limpiar = () => {
+    setQuery('')
+    setEstatus(null)
+    setTipoCuota(null)
+    setAcceso(null)
+  }
+  // Cada vista tiene sus propios filtros: cambiar de vista empieza en limpio.
+  const cambiarVista = (v: VistaDomicilios) => {
+    limpiar()
+    setVista(v)
+  }
 
   const filtradas = useMemo(
-    () => filterDomicilios(rows, { query: debouncedQuery, estatus, tipoCuota, acceso: mostrarAcceso ? acceso : null }),
-    [rows, debouncedQuery, estatus, tipoCuota, acceso, mostrarAcceso],
+    () => filterDomicilios(rows, { query: debouncedQuery, estatus, tipoCuota, acceso: mostrarAcceso ? acceso : null, vista }),
+    [rows, debouncedQuery, estatus, tipoCuota, acceso, mostrarAcceso, vista],
   )
   const m = useMemo(() => domiciliosMetrics(filtradas), [filtradas])
 
@@ -90,17 +109,23 @@ export function DomiciliosView({
 
   return (
     <div className="space-y-6">
-      <MetricGroup items={items} />
-      <FilterBar
-        onClear={() => {
-          setQuery('')
-          setEstatus(null)
-          setTipoCuota(null)
-          setAcceso(null)
-        }}
-      >
-        <SearchInput id="dom-q" value={query} onChange={setQuery} placeholder="Buscar por dirección o residente..." />
-        {mostrarTipoCuota && (
+      <VistaDomiciliosSelector vista={vista} conteos={conteos} onChange={cambiarVista} />
+      {servicio ? (
+        <p className="max-w-prose text-sm text-secondary-foreground">
+          Accesos para proveedores y personal, como recolección de basura o mantenimiento. No generan cuotas ni
+          cuentan en los indicadores.
+        </p>
+      ) : (
+        <MetricGroup items={items} />
+      )}
+      <FilterBar onClear={limpiar}>
+        <SearchInput
+          id="dom-q"
+          value={query}
+          onChange={setQuery}
+          placeholder={servicio ? 'Buscar por nombre o residente...' : 'Buscar por dirección o residente...'}
+        />
+        {mostrarTipoCuota && !servicio && (
           <LabeledSelect
             id="dom-tipo-cuota"
             label="Tipo de cuota"
@@ -111,7 +136,7 @@ export function DomiciliosView({
             options={tiposCuota}
           />
         )}
-        {mostrarEstatus && (
+        {mostrarEstatus && !servicio && (
           <LabeledSelect
             id="dom-estatus"
             label="Estatus"
@@ -137,11 +162,14 @@ export function DomiciliosView({
       <Card className="p-0">
         <DomiciliosTable
           rows={filtradas}
-          mostrarEstatus={mostrarEstatus}
-          mostrarTipoCuota={mostrarTipoCuota}
+          mostrarEstatus={mostrarEstatus && !servicio}
+          mostrarTipoCuota={mostrarTipoCuota || servicio}
+          modoServicio={servicio}
           mostrarAcceso={mostrarAcceso}
           hrefBase={hrefBase}
-          emptyDescription={emptyDescription}
+          emptyDescription={
+            servicio ? 'Da acceso a proveedores y personal con el botón Crear cuenta de servicio.' : emptyDescription
+          }
           acciones={acciones}
         />
       </Card>

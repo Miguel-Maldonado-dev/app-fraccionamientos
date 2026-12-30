@@ -76,13 +76,24 @@ describe('DomiciliosView', () => {
     expect(screen.getByText('1 de 1')).toBeInTheDocument()
   })
 
-  it('ofrece el filtro "Cuentas de servicio" en el tipo de cuota', async () => {
+  it('por omisión solo lista domicilios; el selector muestra cuántas cuentas de servicio hay', () => {
+    const svc = { ...row, id: 8, direccion: 'BASURA', es_servicio: true, perfil_servicio_nombre: 'Servicios' }
+    render(<DomiciliosView rows={[row, svc]} />)
+    expect(screen.getByRole('link', { name: 'LAGO UNO' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'BASURA' })).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Cuentas de servicio/ })).toHaveTextContent('1')
+  })
+
+  it('la vista de servicio lista solo esas cuentas, sin métricas ni filtros de cobranza', async () => {
     const { default: userEvent } = await import('@testing-library/user-event')
     const user = userEvent.setup()
-    render(<DomiciliosView rows={[row, { ...row, id: 8, direccion: 'BASURA', es_servicio: true, perfil_servicio_nombre: 'Servicios' }]} />)
-    await user.click(screen.getByLabelText('Tipo de cuota'))
-    await user.click(await screen.findByRole('option', { name: 'Cuentas de servicio' }))
-    expect(screen.queryByRole('link', { name: 'LAGO UNO' })).not.toBeInTheDocument()
+    const svc = { ...row, id: 8, direccion: 'BASURA', es_servicio: true, perfil_servicio_nombre: 'Servicios' }
+    render(<DomiciliosView rows={[row, svc]} maxDomicilios={10} />)
+    await user.click(screen.getByRole('radio', { name: /Cuentas de servicio/ }))
     expect(screen.getByRole('link', { name: 'BASURA' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'LAGO UNO' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Total de unidades')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Tipo de cuota')).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /Perfil de acceso/ })).toBeInTheDocument()
   })
 })

@@ -8,4 +8,5 @@ export const supabase = {
     onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
   },
   from: jest.fn(),
+  rpc: jest.fn(),
 }

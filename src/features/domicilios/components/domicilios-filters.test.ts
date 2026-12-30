@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { DomicilioInfo } from '../queries'
-import { CUENTAS_SERVICIO, domiciliosMetrics, filterDomicilios, opcionesTipoCuota, SIN_TIPO_CUOTA } from './domicilios-filters'
+import { domiciliosMetrics, filterDomicilios, opcionesTipoCuota, SIN_TIPO_CUOTA } from './domicilios-filters'
 
 const row = (o: Partial<DomicilioInfo>): DomicilioInfo => ({
   id: 1,
@@ -57,18 +57,20 @@ describe('filterDomicilios', () => {
 
 describe('cuentas de servicio', () => {
   const servicio = row({ id: 9, es_servicio: true, perfil_servicio_nombre: 'Servicios' })
-  test('el filtro "Cuentas de servicio" deja solo esas; "Sin asignar" ya no las incluye', () => {
-    const rows = [row({ id: 1, tipo_cuota: 'Mensual' }), row({ id: 2 }), servicio]
-    expect(filterDomicilios(rows, { ...base, tipoCuota: CUENTAS_SERVICIO }).map((r) => r.id)).toEqual([9])
+  const rows = [row({ id: 1, tipo_cuota: 'Mensual' }), row({ id: 2 }), servicio]
+  test('por defecto (vista domicilios) deja fuera las cuentas de servicio', () => {
+    expect(filterDomicilios(rows, base).map((r) => r.id)).toEqual([1, 2])
+    expect(filterDomicilios(rows, { ...base, vista: 'domicilios' }).map((r) => r.id)).toEqual([1, 2])
     expect(filterDomicilios(rows, { ...base, tipoCuota: SIN_TIPO_CUOTA }).map((r) => r.id)).toEqual([2])
-    expect(filterDomicilios(rows, { ...base, tipoCuota: null })).toHaveLength(3)
   })
-  test('opciones: "Cuentas de servicio" al final solo si hay alguna', () => {
-    expect(opcionesTipoCuota([row({ tipo_cuota: 'Mensual' }), servicio])).toEqual([
-      { value: 'Mensual', label: 'Mensual' },
-      { value: CUENTAS_SERVICIO, label: 'Cuentas de servicio' },
-    ])
-    expect(opcionesTipoCuota([row({ tipo_cuota: 'Mensual' })]).map((o) => o.label)).not.toContain('Cuentas de servicio')
+  test('la vista servicio deja solo las cuentas de servicio e ignora tipo de cuota y estatus', () => {
+    expect(filterDomicilios(rows, { ...base, vista: 'servicio' }).map((r) => r.id)).toEqual([9])
+    expect(
+      filterDomicilios(rows, { ...base, vista: 'servicio', tipoCuota: 'Mensual', estatus: 'Moroso' }).map((r) => r.id),
+    ).toEqual([9])
+  })
+  test('opciones de tipo de cuota sin "Cuentas de servicio"', () => {
+    expect(opcionesTipoCuota([row({ tipo_cuota: 'Mensual' }), servicio])).toEqual([{ value: 'Mensual', label: 'Mensual' }])
   })
   test('las métricas no cuentan cuentas de servicio', () => {
     expect(domiciliosMetrics([row({}), row({ estatus: 'Moroso' }), servicio])).toMatchObject({

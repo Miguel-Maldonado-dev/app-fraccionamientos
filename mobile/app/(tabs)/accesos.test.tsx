@@ -7,12 +7,14 @@ import Accesos from './accesos'
 jest.mock('../../src/lib/supabase')
 const auth = supabase.auth as unknown as Record<string, jest.Mock>
 const from = supabase.from as unknown as jest.Mock
+const rpc = supabase.rpc as unknown as jest.Mock
 const fetchMock = jest.fn()
 
 beforeEach(() => {
   jest.clearAllMocks()
   global.fetch = fetchMock as unknown as typeof fetch
   auth.getSession.mockResolvedValue(sesion('t'))
+  rpc.mockResolvedValue({ data: [], error: null })
   fetchMock.mockResolvedValue(
     respuesta(200, {
       telefono: '3300000001',
@@ -22,14 +24,13 @@ beforeEach(() => {
 })
 
 test('muestra tarjetas, controles, PIN oculto y teléfonos del domicilio', async () => {
+  rpc.mockResolvedValue({ data: ['tarjeta', 'control', 'pin', 'telefono'], error: null })
   from.mockImplementation(
     tablas({
       tarjetas_acceso: [{ id: 1, numero: '0012345', descripcion: 'Auto rojo' }],
       controles_acceso: [{ id: 2, control_id: 'C-99', descripcion: 'Control cochera' }],
       pines_acceso: [{ pin: '4839' }],
       telefonos_acceso: [{ id: 3, telefono: '3311112222' }],
-      domicilio_concepto: [{ concepto_id: 5 }],
-      concepto_pago_acceso: [{ medios: ['tarjeta', 'control', 'pin', 'telefono'] }],
     }),
   )
   await render(
@@ -46,22 +47,23 @@ test('muestra tarjetas, controles, PIN oculto y teléfonos del domicilio', async
   expect(screen.getByTestId('pin-accesos').props.children).toBe('4839')
   const tablasPedidas = from.mock.calls.map(([t]) => t)
   expect(tablasPedidas).toEqual(
-    expect.arrayContaining(['tarjetas_acceso', 'controles_acceso', 'pines_acceso', 'telefonos_acceso', 'domicilio_concepto']),
+    expect.arrayContaining(['tarjetas_acceso', 'controles_acceso', 'pines_acceso', 'telefonos_acceso']),
   )
-  from.mock.calls.forEach(([t], i) => {
-    const filtro = t === 'concepto_pago_acceso' ? ['concepto_pago_id', 5] : ['domicilio_id', 12]
-    expect(from.mock.results[i].value.eq).toHaveBeenCalledWith(...filtro)
+  expect(tablasPedidas).not.toContain('domicilio_concepto')
+  expect(tablasPedidas).not.toContain('concepto_pago_acceso')
+  from.mock.calls.forEach((_, i) => {
+    expect(from.mock.results[i].value.eq).toHaveBeenCalledWith('domicilio_id', 12)
   })
+  expect(rpc).toHaveBeenCalledWith('medios_domicilio', { p_domicilio_id: 12 })
 })
 
 test('solo muestra los medios del tipo de cuota', async () => {
+  rpc.mockResolvedValue({ data: ['tarjeta'], error: null })
   from.mockImplementation(
     tablas({
       tarjetas_acceso: [{ id: 1, numero: '0012345', descripcion: null }],
       pines_acceso: [{ pin: '4839' }],
       telefonos_acceso: [{ id: 3, telefono: '3311112222' }],
-      domicilio_concepto: [{ concepto_id: 5 }],
-      concepto_pago_acceso: [{ medios: ['tarjeta'] }],
     }),
   )
   await render(
@@ -75,6 +77,35 @@ test('solo muestra los medios del tipo de cuota', async () => {
   expect(screen.queryByText('33 1111 2222')).toBeNull()
   expect(screen.queryByTestId('pin-accesos')).toBeNull()
   expect(screen.queryByText('PIN de acceso')).toBeNull()
+})
+
+test('cuenta de servicio: muestra sus medios aunque no tenga tipo de cuota', async () => {
+  rpc.mockResolvedValue({ data: ['tarjeta', 'telefono'], error: null })
+  from.mockImplementation(
+    tablas({
+      tarjetas_acceso: [{ id: 1, numero: '0099887', descripcion: 'Camión' }],
+      telefonos_acceso: [{ id: 3, telefono: '3311112222' }],
+    }),
+  )
+  await render(
+    <SesionProvider>
+      <Accesos />
+    </SesionProvider>,
+  )
+  expect(await screen.findByText('0099887')).toBeTruthy()
+  expect(screen.getByText('33 1111 2222')).toBeTruthy()
+  expect(screen.queryByText('Tu domicilio no tiene medios de acceso configurados.')).toBeNull()
+})
+
+test('error al leer los medios muestra el error de carga', async () => {
+  rpc.mockResolvedValue({ data: null, error: { message: 'x' } })
+  from.mockImplementation(tablas({}))
+  await render(
+    <SesionProvider>
+      <Accesos />
+    </SesionProvider>,
+  )
+  expect(await screen.findByText('Reintentar')).toBeTruthy()
 })
 
 test('sin tipo de cuota no muestra medios', async () => {
@@ -91,10 +122,9 @@ test('sin tipo de cuota no muestra medios', async () => {
 })
 
 test('sin registros muestra vacíos', async () => {
+  rpc.mockResolvedValue({ data: ['tarjeta', 'control', 'pin', 'telefono'], error: null })
   from.mockImplementation(
     tablas({
-      domicilio_concepto: [{ concepto_id: 5 }],
-      concepto_pago_acceso: [{ medios: ['tarjeta', 'control', 'pin', 'telefono'] }],
     }),
   )
   await render(
@@ -112,10 +142,9 @@ const yoApi = {
   domicilios: [{ id: 12, direccion: 'Calle Demo 1', fraccionamiento: 'Fracc Demo', es_principal: true, nombre: 'Ana' }],
 }
 const conPinEnMedios = () =>
+  rpc.mockResolvedValue({ data: ['pin'], error: null })
   from.mockImplementation(
     tablas({
-      domicilio_concepto: [{ concepto_id: 5 }],
-      concepto_pago_acceso: [{ medios: ['pin'] }],
     }),
   )
 const montar = () =>
